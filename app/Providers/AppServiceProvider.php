@@ -4,15 +4,33 @@ namespace App\Providers;
 
 use App\Models\Card;
 use App\Models\User;
+use App\Policies\CardPolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /**
+     * Aşağıdaki Gate'ler MODEL'E BAĞLI DEĞİL — hiçbiri bir Eloquent örneği almıyor,
+     * hepsi salt rol kontrolü. Laravel'de Policy çözümlemesi ability'nin ilk
+     * argümanındaki modele göre yapıldığı için, argümansız bu yetkilerin bir
+     * Policy'de karşılığı olamaz; Gate olarak kalmaları doğru yer.
+     * Model'e bağlı olan 'edit-task' / 'delete-task' / 'complete-task'
+     * ise App\Policies\CardPolicy'ye taşındı.
+     */
     public function boot(): void
     {
+        // Gizli N+1'leri sessiz bir performans sorunu olmaktan çıkarıp GÖRÜNÜR
+        // hataya çeviriyor: yüklenmemiş bir ilişkiye erişildiğinde Eloquent artık
+        // arka planda ek sorgu atmak yerine LazyLoadingViolationException fırlatıyor.
+        // Sadece production DIŞINDA açık — canlıda bir eager-load unutmak kullanıcıya
+        // 500 döndürmemeli, orada yavaşlamak patlamaktan iyidir. Böylece ihlal
+        // geliştirme ve test aşamasında yakalanıyor, canlıda değil.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
         // 1. Sprint Oluşturma İzni (Sadece Admin)
         // Not: Observer görebilir ama oluşturamaz, o yüzden burası admin kalabilir.
         Gate::define('create-sprint', function (User $user) {
@@ -36,35 +54,20 @@ class AppServiceProvider extends ServiceProvider
             return $user->role !== 'observer';
         });
 
-        // 5. Görevi Düzenleme İzni (Sadece Admin VEYA Görevi Oluşturan Kişi)
-        Gate::define('edit-task', function (User $user, Card $card) {
-            return ($user->isAdmin() || $user->id === $card->user_id) && $user->role !== 'observer';
-        });
-
-        // 6. Görevi Silme İzni (Sadece Admin VEYA Görevi Oluşturan Kişi)
-        Gate::define('delete-task', function (User $user, Card $card) {
-            return ($user->isAdmin() || $user->id === $card->user_id) && $user->role !== 'observer';
-        });
-
-        // 7. Görevi Tamamlama İzni
-        // 🔒 DEĞİŞTİRİLDİ: Eskiden sadece "observer değilse" idi. Tamamlama işlemi
-        // rozet + XP + level-up motorunu tetikleyip karta ATANMIŞ kişilere ödül
-        // dağıttığı için, alakasız bir kullanıcının başkasının kartını bitirmesi
-        // ödül enflasyonuna açık bir delikti.
-        // Yeni kural: Observer asla; Admin her zaman; diğerleri sadece karta
-        // atanmışlarsa VEYA kartı kendileri oluşturmuşlarsa.
-        // $card null geçilirse (karttan bağımsız genel kontrol) eski davranış korunur.
+        // 5-6-7. Görev (Card) bazlı izinler ARTIK App\Policies\CardPolicy'de.
+        //   'edit-task'     -> CardPolicy::editTask()
+        //   'delete-task'   -> CardPolicy::deleteTask()
+        //   'complete-task' -> CardPolicy::completeTask()
+        // Gate, ability adını camelCase'e çevirip ilk argümanın modeline ait
+        // Policy'yi otomatik bulduğu için SprintController'daki
+        // Gate::authorize('edit-task', $card) çağrıları değişmeden çalışır.
+        //
+        // Tek istisna: Gate, ilk argüman YOKSA Policy'yi hiç devreye sokmaz.
+        // 'complete-task' karttan bağımsız (argümansız) da çağrılabilecek şekilde
+        // tanımlıydı; o yolu kaybetmemek için burada duruyor ama kuralı kendisi
+        // taşımıyor, doğrudan Policy'ye devrediyor. Mantık tek yerde kalıyor.
         Gate::define('complete-task', function (User $user, ?Card $card = null) {
-            if ($user->role === 'observer') {
-                return false;
-            }
-
-            if ($user->isAdmin() || $card === null) {
-                return true;
-            }
-
-            return $user->id === $card->user_id
-                || $card->users()->whereKey($user->id)->exists();
+            return app(CardPolicy::class)->completeTask($user, $card);
         });
 
         // Şifre Sıfırlama Mail Yapılandırması

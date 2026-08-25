@@ -11,6 +11,7 @@ use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 class ChatController extends Controller
@@ -92,11 +93,9 @@ class ChatController extends Controller
     // 🌟 MANUEL GÖRÜLDÜ TETİKLEYİCİ
     public function markAsRead(Conversation $conversation)
     {
-        $userId = Auth::id();
+        Gate::authorize('markAsRead', $conversation);
 
-        if ($conversation->user_one_id !== $userId && $conversation->user_two_id !== $userId) {
-            abort(403);
-        }
+        $userId = Auth::id();
 
         Message::where('conversation_id', $conversation->id)
             ->where('sender_id', '!=', $userId)
@@ -111,11 +110,9 @@ class ChatController extends Controller
     // 🌟 MESAJ GÖNDERME
     public function store(Request $request, Conversation $conversation)
     {
-        $userId = Auth::id();
+        Gate::authorize('sendMessage', $conversation);
 
-        if ($conversation->user_one_id !== $userId && $conversation->user_two_id !== $userId) {
-            abort(403);
-        }
+        $userId = Auth::id();
 
         $request->validate(['body' => 'required|string|max:5000']);
 

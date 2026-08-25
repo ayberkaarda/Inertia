@@ -3,26 +3,55 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\DashboardStatsResource;
 use App\Models\Card;
 use App\Models\Skill;
 use App\Models\Sprint;
 use App\Models\User;
 use App\Models\Workspace;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function index()
+    /**
+     * Eski (sürümsüz) uçlar için gönderilen kullanımdan kaldırma başlıkları.
+     *
+     * @var array<string, string>
+     */
+    private const DEPRECATION_HEADERS = [
+        'Deprecation' => 'true',
+        'Link' => '</api/v1/dashboard>; rel="successor-version"',
+    ];
+
+    /**
+     * GET /api/v1/dashboard — sürümlenmiş, Resource zarflı gerçek JSON API.
+     */
+    public function index(): DashboardStatsResource
     {
-        // ⏳ ZAMAN BEKÇİSİ (TIME KEEPER): Tarihi geçmiş sprintleri anında "Expired" yap!
-        Sprint::whereIn('status', ['active', 'planned'])
-            ->whereDate('end_date', '<', Carbon::today())
-            ->update(['status' => 'expired']);
+        return new DashboardStatsResource($this->buildStats());
+    }
 
-        // 💀 SESSİZ PASLANMA MOTORUNU ÇALIŞTIR
-        $this->processSkillDecay();
+    /**
+     * GET /dashboard-stats ve GET /api/dashboard — KULLANIMDAN KALDIRILDI.
+     *
+     * Yalnızca geriye dönük uyumluluk için duruyor: tarayıcıda açık kalmış
+     * sekmeler ve önbellekteki eski JS paketleri hâlâ bu yolları çağırıyor.
+     * Zarfsız (düz) eski gövde bilinçli olarak korunuyor; yeni sözleşme
+     * /api/v1/dashboard üzerinde yaşıyor.
+     */
+    public function legacyIndex(): JsonResponse
+    {
+        return response()->json($this->buildStats())
+            ->withHeaders(self::DEPRECATION_HEADERS);
+    }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildStats(): array
+    {
         $user = request()->user();
 
         $user->loadMissing(['skills', 'badges']);
@@ -56,7 +85,7 @@ class DashboardController extends Controller
         // 🌟 AKILLI ÖNERİ MOTORU: Kullanıcının Yetenek + Rozetlerine göre aktif görevleri tara
         $smartSuggestion = $this->getSmartSuggestion($user, $activeSprintIds);
 
-        return response()->json([
+        return [
             'skill_match_rate' => (int) $userMatchRate,
             'avg_complexity' => round(Card::avg('complexity_level'), 1) ?: 5.0,
             'bottleneck_alerts' => Card::where('complexity_level', '>=', 8)->where('is_completed', false)->count(),
@@ -83,7 +112,7 @@ class DashboardController extends Controller
             'search_tasks' => Card::with('requiredSkills')->latest()->take(50)->get(),
             'search_users' => User::latest()->take(50)->get(['id', 'name', 'email', 'avatar']),
             'search_sprints' => Sprint::latest()->take(20)->get(['id', 'name', 'status']),
-        ]);
+        ];
     }
 
     private function getSmartSuggestion($user, $activeSprintIds)
@@ -133,8 +162,15 @@ class DashboardController extends Controller
 
     private function getEfficiencyData()
     {
+        // Taşınabilirlik: MySQL'de MONTH(), SQLite'ta (test veritabanı)
+        // strftime() var. Aynı sorgunun her iki sürücüde de çalışması için
+        // ay ifadesi sürücüye göre seçiliyor; MySQL yolu değişmiyor.
+        $monthExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(strftime('%m', created_at) AS INTEGER)"
+            : 'MONTH(created_at)';
+
         $data = Card::select(
-            DB::raw('MONTH(created_at) as month_num'),
+            DB::raw($monthExpression.' as month_num'),
             DB::raw('SUM(complexity_level * 5) as estimated'),
             DB::raw('SUM(CASE WHEN is_completed = 1 THEN complexity_level * 4.8 ELSE 0 END) as actual')
         )
@@ -213,34 +249,5 @@ class DashboardController extends Controller
         $rate = (count($matches) / count($requiredSkillIds)) * 100;
 
         return min(100, round($rate));
-    }
-
-    private function processSkillDecay()
-    {
-        $expiredSkills = DB::table('user_skill')
-            ->whereNotNull('expires_at')
-            ->where('expires_at', '<', Carbon::now())
-            ->get();
-
-        foreach ($expiredSkills as $skill) {
-            if ($skill->proficiency_level > 1) {
-                $newLevel = $skill->proficiency_level - 1;
-                $newExpiresAt = $newLevel == 1 ? Carbon::now()->addDays(30) : Carbon::now()->addDays(15);
-
-                DB::table('user_skill')
-                    ->where('user_id', $skill->user_id)
-                    ->where('skill_id', $skill->skill_id)
-                    ->update([
-                        'proficiency_level' => $newLevel,
-                        'tasks_completed' => 0,
-                        'expires_at' => $newExpiresAt,
-                    ]);
-            } else {
-                DB::table('user_skill')
-                    ->where('user_id', $skill->user_id)
-                    ->where('skill_id', $skill->skill_id)
-                    ->delete();
-            }
-        }
     }
 }

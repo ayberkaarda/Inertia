@@ -28,8 +28,14 @@ Route::get('/', function () {
 Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard');
-    Route::get('/dashboard-stats', [DashboardController::class, 'index']);
-    Route::get('/api/dashboard', [DashboardController::class, 'index'])->name('api.dashboard');
+    // ⚠️ KULLANIMDAN KALDIRILDI — gerçek JSON API artık /api/v1/dashboard.
+    // Bu iki takma ad yalnızca geriye dönük uyumluluk için duruyor:
+    // tarayıcıda açık kalmış sekmeler ve önbellekteki eski JS paketleri
+    // hâlâ bu yolları çağırıyor (public/build içindeki derlenmiş paketler
+    // dahil). Yanıt gövdesi bilinçli olarak eski, zarfsız hâlinde bırakıldı;
+    // yanıtlar "Deprecation" + "Link: rel=successor-version" başlığı taşır.
+    Route::get('/dashboard-stats', [DashboardController::class, 'legacyIndex']);
+    Route::get('/api/dashboard', [DashboardController::class, 'legacyIndex'])->name('api.dashboard');
     Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
     Route::get('/ai-insights', [AiInsightsController::class, 'index'])->name('ai.index');
     Route::get('/talent-matrix', [TalentMatrixController::class, 'index'])->name('talent-matrix.index');
@@ -78,7 +84,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/chat/{conversation}/message', [ChatController::class, 'store'])->middleware('throttle:30,1')->name('chat.store');
     Route::post('/chat/{conversation}/read', [\App\Http\Controllers\ChatController::class, 'markAsRead']);
 
-    Route::post('/api/ai/recommendations', [\App\Http\Controllers\Api\AiInsightsController::class, 'getRecommendations'])->name('ai.recommendations');
+    // ⚠️ KULLANIMDAN KALDIRILDI — gerçek JSON API artık
+    // POST /api/v1/ai/recommendations. Eski düz gövde ve {"error": "..."}
+    // hata şekli, önbellekteki eski paketler için korunuyor.
+    Route::post('/api/ai/recommendations', [AiInsightsController::class, 'getRecommendations'])->name('ai.recommendations');
 
     // DROPBOXXX
     // DROPBOX ROUTES

@@ -59,27 +59,47 @@ class WorkspaceController extends Controller
         // =====================================================================
         // 3. AUTHORS TABLE (Kullanıcıların Gerçek İş Yükü ve Verileri)
         // =====================================================================
-        $authors = User::take(6)
-            ->get()
-            ->map(function ($user) {
-                // 1. Gerçek İş Yükü (Kullanıcının atandığı görevlerin toplam saatleri)
-                try {
-                    $workload = DB::table('cards')
-                        ->join('card_user', 'cards.id', '=', 'card_user.card_id')
-                        ->where('card_user.user_id', $user->id)
-                        ->sum('estimated_hours') ?? 0;
-                } catch (\Exception $e) {
-                    $workload = 0;
-                }
+        $authorUsers = User::take(6)->get();
+        $authorUserIds = $authorUsers->pluck('id');
 
-                // 2. Gerçek Yetenek (Kullanıcının veritabanındaki ilk yeteneği)
-                try {
-                    $topSkillId = DB::table('user_skill')->where('user_id', $user->id)->value('skill_id');
-                    // Eğer skills tablonuz varsa adını çekiyoruz, yoksa varsayılan metin.
-                    $topSkillName = $topSkillId ? DB::table('skills')->where('id', $topSkillId)->value('name') : 'Developer';
-                } catch (\Exception $e) {
-                    $topSkillName = 'Developer';
-                }
+        // 1. Gerçek İş Yükü (N+1 düzeltmesi: her yazar için ayrı sorgu yerine
+        // TEK gruplu toplam sorgusu)
+        try {
+            $workloadByUserId = DB::table('cards')
+                ->join('card_user', 'cards.id', '=', 'card_user.card_id')
+                ->whereIn('card_user.user_id', $authorUserIds)
+                ->select('card_user.user_id', DB::raw('SUM(cards.estimated_hours) as total'))
+                ->groupBy('card_user.user_id')
+                ->pluck('total', 'user_id');
+        } catch (\Exception $e) {
+            $workloadByUserId = collect();
+        }
+
+        // 2. Gerçek Yetenek (N+1 düzeltmesi: her yazar için 2 ayrı sorgu yerine
+        // TEK sorguda tüm ilk yetenekleri, TEK sorguda tüm isimleri çekiyoruz)
+        try {
+            $topSkillIdByUserId = DB::table('user_skill')
+                ->whereIn('user_id', $authorUserIds)
+                ->orderBy('id')
+                ->get(['user_id', 'skill_id'])
+                ->groupBy('user_id')
+                ->map(fn ($rows) => $rows->first()->skill_id);
+
+            $skillNameById = DB::table('skills')
+                ->whereIn('id', $topSkillIdByUserId->values()->filter()->unique())
+                ->pluck('name', 'id');
+        } catch (\Exception $e) {
+            $topSkillIdByUserId = collect();
+            $skillNameById = collect();
+        }
+
+        $authors = $authorUsers
+            ->map(function ($user) use ($workloadByUserId, $topSkillIdByUserId, $skillNameById) {
+                $workload = $workloadByUserId->get($user->id, 0);
+
+                $topSkillId = $topSkillIdByUserId->get($user->id);
+                // Eğer skills tablonuz varsa adını çekiyoruz, yoksa varsayılan metin.
+                $topSkillName = $topSkillId ? $skillNameById->get($topSkillId) : 'Developer';
 
                 return [
                     'name' => $user->name,

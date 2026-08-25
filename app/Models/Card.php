@@ -6,6 +6,28 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
+/**
+ * @property int $id
+ * @property int $list_id
+ * @property int|null $user_id Karti OLUSTURAN kisi; kolon eklenmeden onceki legacy kartlarda null.
+ * @property string $title
+ * @property string|null $description
+ * @property int $position
+ * @property int $complexity_level
+ * @property int|null $estimated_hours
+ * @property int|null $actual_hours
+ * @property int $version
+ * @property int|null $sprint_id
+ * @property bool $is_completed
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \App\Models\BoardList $boardList
+ * @property-read \App\Models\User|null $creator
+ * @property-read \App\Models\Sprint|null $sprint
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $users
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Skill> $requiredSkills
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Badge> $badges
+ */
 class Card extends Model
 {
     protected $fillable = [
@@ -47,12 +69,12 @@ class Card extends Model
             ->withPivot('min_required_level');
     }
 
-    public function sprint()
+    public function sprint(): BelongsTo
     {
         return $this->belongsTo(Sprint::class);
     }
 
-    public function badges()
+    public function badges(): BelongsToMany
     {
         return $this->belongsToMany(Badge::class);
     }

@@ -3,55 +3,75 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\AiRecommendationResource;
 use App\Models\Card;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AiInsightsController extends Controller
 {
+    /**
+     * Eski (sürümsüz) uçlar için gönderilen kullanımdan kaldırma başlıkları.
+     *
+     * @var array<string, string>
+     */
+    private const DEPRECATION_HEADERS = [
+        'Deprecation' => 'true',
+        'Link' => '</api/v1/ai/recommendations>; rel="successor-version"',
+    ];
+
     /**
      * AI Insights Ana Sayfa Verileri
      */
     public function index()
     {
         // 1. Talent Optimization Matrix Verileri (Gerçek Algoritmik Veriler)
-        $dbTalent = User::with('skills')->take(8)->get()->map(function ($user) {
+        $talentUsers = User::with('skills')->take(8)->get();
+        $talentUserIds = $talentUsers->pluck('id');
+
+        // Zaman pencereleri: orijinal koddaki mutasyon zincirini birebir koruyoruz
+        // ($now->subDays(30) sonrasında $now zaten -30 günde; ikinci subDays(60)
+        // onu -90 güne taşıyor, yani $sixtyDaysAgo aslında "now - 90 gün" oluyor).
+        $now = Carbon::now();
+        $thirtyDaysAgo = clone $now->subDays(30);
+        $sixtyDaysAgo = clone $now->subDays(60);
+
+        // N+1 düzeltmesi: 8 kullanıcı için 24 ayrı sorgu yerine, tamamlanmış
+        // görevleri TEK sorguda çekip kullanıcıya göre grupluyoruz.
+        $completedCardRowsByUser = DB::table('cards')
+            ->join('card_user', 'cards.id', '=', 'card_user.card_id')
+            ->whereIn('card_user.user_id', $talentUserIds)
+            ->where('cards.is_completed', true)
+            ->select('card_user.user_id', 'cards.complexity_level', 'cards.updated_at')
+            ->get()
+            ->groupBy('user_id');
+
+        $dbTalent = $talentUsers->map(function ($user) use ($completedCardRowsByUser, $thirtyDaysAgo, $sixtyDaysAgo) {
 
             // --- A. GENEL PERFORMANS İNDEKSİ ---
-            $completedTasks = DB::table('cards')
-                ->join('card_user', 'cards.id', '=', 'card_user.card_id')
-                ->where('card_user.user_id', $user->id)
-                ->where('cards.is_completed', true)
-                ->get();
+            $completedTasks = $completedCardRowsByUser->get($user->id, collect());
 
             $performance = $completedTasks->count() > 0
                 ? min(100, $completedTasks->avg('complexity_level') * 10 + 20)
                 : 30; // Görev yoksa taban puan
 
             // --- B. GERÇEK GELİŞİM (GROWTH) HESAPLAMASI ---
-            $now = Carbon::now();
-            $thirtyDaysAgo = clone $now->subDays(30);
-            $sixtyDaysAgo = clone $now->subDays(60);
 
             // Son 30 günde tamamlanan görevlerin toplam zorluk (efor) puanı
-            $recentScore = DB::table('cards')
-                ->join('card_user', 'cards.id', '=', 'card_user.card_id')
-                ->where('card_user.user_id', $user->id)
-                ->where('cards.is_completed', true)
-                ->where('cards.updated_at', '>=', $thirtyDaysAgo)
+            $recentScore = $completedTasks
+                ->filter(fn ($row) => Carbon::parse($row->updated_at)->gte($thirtyDaysAgo))
                 ->sum('complexity_level');
 
             // Önceki 30 günde (31-60 gün arası) tamamlanan görevlerin toplam efor puanı
-            $pastScore = DB::table('cards')
-                ->join('card_user', 'cards.id', '=', 'card_user.card_id')
-                ->where('card_user.user_id', $user->id)
-                ->where('cards.is_completed', true)
-                ->whereBetween('cards.updated_at', [$sixtyDaysAgo, $thirtyDaysAgo])
+            $pastScore = $completedTasks
+                ->filter(fn ($row) => Carbon::parse($row->updated_at)->between($sixtyDaysAgo, $thirtyDaysAgo))
                 ->sum('complexity_level');
 
             // Büyüme Oranını (Yüzdesini) Hesapla
@@ -146,16 +166,60 @@ class AiInsightsController extends Controller
     }
 
     /**
-     * 🧠 Yapay Zeka Öneri Motoru Entegrasyonu
+     * POST /api/ai/recommendations — KULLANIMDAN KALDIRILDI.
+     *
+     * Zarfsız (düz) eski gövde ve eski hata şekli ({"error": "..."}) geriye
+     * dönük uyumluluk için birebir korunuyor: önbellekteki eski JS paketleri
+     * ve açık kalmış sekmeler hâlâ bu yolu ve bu alan adını okuyor.
+     * Yeni sözleşme /api/v1/ai/recommendations üzerinde yaşıyor.
      */
-    public function getRecommendations(Request $request)
+    public function getRecommendations(Request $request): JsonResponse
     {
         $request->validate([
             'task_description' => 'required|string|min:5',
         ]);
 
-        $taskDescription = $request->input('task_description');
+        try {
+            $payload = $this->recommend((string) $request->input('task_description'));
+        } catch (HttpException $e) {
+            return response()->json(['error' => $e->getMessage()], $e->getStatusCode())
+                ->withHeaders(self::DEPRECATION_HEADERS);
+        }
 
+        return response()->json($payload)->withHeaders(self::DEPRECATION_HEADERS);
+    }
+
+    /**
+     * POST /api/v1/ai/recommendations — sürümlenmiş, Resource zarflı API.
+     *
+     * Hatalar burada bilinçli olarak istisna hâlinde bırakılıyor; sürümlenmiş
+     * uçlarda bunları RFC 7807 (application/problem+json) gövdesine çeviren
+     * tek yer bootstrap/app.php'deki exception handler'dır.
+     */
+    public function store(Request $request): AiRecommendationResource
+    {
+        $request->validate([
+            'task_description' => 'required|string|min:5',
+        ]);
+
+        return new AiRecommendationResource(
+            $this->recommend((string) $request->input('task_description'))
+        );
+    }
+
+    /**
+     * 🧠 Yapay Zeka Öneri Motoru Entegrasyonu.
+     *
+     * Faz 0.5 düzeltmeleri KORUNUYOR: motorun adresi/timeout'u yalnızca
+     * config('services.ai_engine.*') üzerinden okunur ve alt sistemden gelen
+     * istisna mesajı istemciye sızdırılmaz (yalnızca log'a yazılır).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws HttpException
+     */
+    private function recommend(string $taskDescription): array
+    {
         // 1. YAPAY ZEKAYA GİDERKEN: Hem Yetenekleri Hem Rozetleri birleştirip yolla!
         $users = User::with(['skills', 'badges'])->get()->map(function ($user) {
             $userSkills = $user->skills->pluck('name')->toArray();
@@ -175,41 +239,41 @@ class AiInsightsController extends Controller
                     'task_description' => $taskDescription,
                     'users' => $users->toArray(),
                 ]);
-
-            if ($response->successful()) {
-                $aiData = $response->json();
-
-                // 2. YAPAY ZEKADAN DÖNERKEN: UI için Skills ve Badges'i tekrar ayır
-                $userIds = collect($aiData['recommendations'])->pluck('user_id');
-                $usersDb = User::with(['skills', 'badges'])->whereIn('id', $userIds)->get()->keyBy('id');
-
-                foreach ($aiData['recommendations'] as &$rec) {
-                    $user = $usersDb->get($rec['user_id']);
-
-                    if ($user) {
-                        $actualSkills = $user->skills->pluck('name')->toArray();
-                        $actualBadges = $user->badges->pluck('name')->toArray();
-
-                        // Eğer ikisi de boşsa Rookie rozetini bas
-                        if (empty($actualSkills) && empty($actualBadges)) {
-                            $rec['matched_skills'] = [];
-                            $rec['badges'] = ['🛡️ Rookie', '🌱 Fast Learner'];
-                        } else {
-                            // Değilse gerçek verileri ata
-                            $rec['matched_skills'] = $actualSkills;
-                            $rec['badges'] = $actualBadges;
-                        }
-                    }
-                }
-
-                return response()->json($aiData);
-            }
-
-            return response()->json(['error' => 'FastAPI server is not responding.'], 502);
         } catch (\Exception $e) {
             Log::error('AI engine request failed: '.$e->getMessage());
 
-            return response()->json(['error' => 'AI Server Down.'], 500);
+            throw new HttpException(500, 'AI Server Down.');
         }
+
+        if (! $response->successful()) {
+            throw new HttpException(502, 'FastAPI server is not responding.');
+        }
+
+        $aiData = $response->json();
+
+        // 2. YAPAY ZEKADAN DÖNERKEN: UI için Skills ve Badges'i tekrar ayır
+        $userIds = collect($aiData['recommendations'])->pluck('user_id');
+        $usersDb = User::with(['skills', 'badges'])->whereIn('id', $userIds)->get()->keyBy('id');
+
+        foreach ($aiData['recommendations'] as &$rec) {
+            $user = $usersDb->get($rec['user_id']);
+
+            if ($user) {
+                $actualSkills = $user->skills->pluck('name')->toArray();
+                $actualBadges = $user->badges->pluck('name')->toArray();
+
+                // Eğer ikisi de boşsa Rookie rozetini bas
+                if (empty($actualSkills) && empty($actualBadges)) {
+                    $rec['matched_skills'] = [];
+                    $rec['badges'] = ['🛡️ Rookie', '🌱 Fast Learner'];
+                } else {
+                    // Değilse gerçek verileri ata
+                    $rec['matched_skills'] = $actualSkills;
+                    $rec['badges'] = $actualBadges;
+                }
+            }
+        }
+
+        return $aiData;
     }
 }

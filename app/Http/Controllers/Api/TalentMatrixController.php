@@ -42,6 +42,14 @@ class TalentMatrixController extends Controller
 
         $groupedBadges = $activeBadges->groupBy('category');
 
+        // N+1 düzeltmesi: her kategori için ayrı bir COUNT sorgusu atmak yerine,
+        // kullanıcının tamamlanmış görevlerini rozetleriyle birlikte TEK sorguda
+        // (+ eager-loaded badges) çekip, kategori bazlı sayımı bellekte yapıyoruz.
+        $completedCardsWithBadges = $user->cards()
+            ->where('is_completed', true)
+            ->with('badges:id')
+            ->get();
+
         foreach ($groupedBadges as $categoryKey => $badgesInCat) {
 
             // O kategorideki tüm rozet isimlerini virgülle birleştir (Örn: "React, Vue")
@@ -52,12 +60,14 @@ class TalentMatrixController extends Controller
 
             // Gerçek senaryoda bu, $user->cards()->whereHas('badges', ...) ile hesaplanabilir
 
-            $totalTasks = $user->cards()
-                ->where('is_completed', true) // Sadece onaylanmış (bitmiş) görevleri sayıyoruz
-                ->whereHas('badges', function ($query) use ($badgesInCat) {
+            $badgeIdsInCat = $badgesInCat->pluck('id');
+
+            $totalTasks = $completedCardsWithBadges
+                ->filter(function ($card) use ($badgeIdsInCat) {
                     // Bu kategorideki rozetlerin ID'lerini al ve görevin rozetleriyle eşleştir
-                    $query->whereIn('badges.id', $badgesInCat->pluck('id'));
-                })->count();
+                    return $card->badges->pluck('id')->intersect($badgeIdsInCat)->isNotEmpty();
+                })
+                ->count();
 
             $competencies[] = [
 
@@ -93,7 +103,7 @@ class TalentMatrixController extends Controller
 
         $yesterdayEnd = clone $now->subDays(1)->endOfDay();
 
-        foreach ($allBadgeHistory as $badge) {
+        foreach ($allBadgeHistory as $historyIndex => $badge) {
 
             $lastEarned = Carbon::parse($badge->pivot->last_earned_at);
 
@@ -131,7 +141,13 @@ class TalentMatrixController extends Controller
 
             $item = [
 
-                'id' => $badge->id.'-'.rand(100, 999), // Benzersiz ID
+                // Deterministik ve render'lar arasında sabit benzersiz ID:
+                // rand() her render'da değişip React reconciliation'ı bozuyordu.
+                // badge_user tablosunda (badge_id, user_id) tekilliği garanti
+                // edilmediğinden (aynı rozet birden fazla kez kazanılabiliyor),
+                // sıralı geçmişteki konumu (historyIndex) badge id'ye ekleyerek
+                // hem tekilliği hem de kararlılığı koruyoruz.
+                'id' => $badge->id.'-'.$historyIndex, // Benzersiz ve deterministik ID
 
                 'skill' => $badge->name,
 
