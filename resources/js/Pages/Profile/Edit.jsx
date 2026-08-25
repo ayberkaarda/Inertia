@@ -90,7 +90,7 @@ export default function Edit({ auth, mustVerifyEmail, status }) {
 
                     {/* Tıklanabilir Yuvarlak Fotoğraf Alanı */}
                     <div
-                        className="relative w-32 h-32 rounded-full cursor-pointer group overflow-hidden border-4 border-[#2a1354] hover:border-purple-500 transition-colors shadow-[0_0_20px_rgba(168,85,247,0.3)] flex-shrink-0 z-10"
+                        className="relative w-32 h-32 rounded-full cursor-pointer group overflow-hidden border-4 border-[#2a1354] hover:border-purple-500 transition-colors shadow-[0_0_20px_rgba(168,85,247,0.3)] shrink-0 z-10"
                         onClick={handleImageClick}
                     >
                         <img
@@ -101,7 +101,7 @@ export default function Edit({ auth, mustVerifyEmail, status }) {
 
                         {/* Hover efekti ile çıkan kamera simgesi */}
                         <div
-                            className={`absolute inset-0 bg-[#0f0822]/70 flex items-center justify-center transition-opacity backdrop-blur-sm ${uploadStatus.includes('loading') ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                            className={`absolute inset-0 bg-[#0f0822]/70 flex items-center justify-center transition-opacity backdrop-blur-xs ${uploadStatus.includes('loading') ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                         >
                             <span className="text-purple-300 text-sm font-bold tracking-widest uppercase text-center px-2">
                                 {uploadStatus.includes('loading') ? 'Neural Link...' : '📷 Change'}

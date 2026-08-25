@@ -205,7 +205,7 @@ export default function Dashboard({ auth }) {
 
                     {/* 📊 Global Synergy Gauge */}
                     <div className="bg-[#160d33]/80 backdrop-blur-xl p-6 sm:p-8 rounded-2xl sm:rounded-3xl border border-purple-500/20 flex flex-col items-center justify-center text-center relative overflow-hidden">
-                        <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-purple-500/5 to-transparent pointer-events-none"></div>
+                        <div className="absolute top-0 left-0 w-full h-full bg-linear-to-br from-purple-500/5 to-transparent pointer-events-none"></div>
                         <h3 className="text-white font-black text-base sm:text-lg mb-1 uppercase tracking-tight">
                             Team Synergy
                         </h3>
@@ -254,7 +254,7 @@ export default function Dashboard({ auth }) {
                                 </defs>
                             </svg>
                             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <div className="text-3xl sm:text-4xl mb-1 animate-bounce duration-[2000ms]">
+                                <div className="text-3xl sm:text-4xl mb-1 animate-bounce duration-2000">
                                     {stats.global_synergy >= 80
                                         ? '🤩'
                                         : stats.global_synergy >= 50
@@ -265,7 +265,7 @@ export default function Dashboard({ auth }) {
                                     {stats.global_synergy}%
                                 </span>
                                 <span
-                                    className={`text-[8px] sm:text-[9px] font-black mt-2 sm:mt-3 tracking-[0.1em] sm:tracking-[0.15em] uppercase transition-colors duration-500 ${stats.global_synergy >= 80 ? 'text-emerald-400' : stats.global_synergy >= 50 ? 'text-amber-400' : 'text-red-500'}`}
+                                    className={`text-[8px] sm:text-[9px] font-black mt-2 sm:mt-3 tracking-widest sm:tracking-[0.15em] uppercase transition-colors duration-500 ${stats.global_synergy >= 80 ? 'text-emerald-400' : stats.global_synergy >= 50 ? 'text-amber-400' : 'text-red-500'}`}
                                 >
                                     {stats.global_synergy >= 80
                                         ? 'Optimal ⚡'
@@ -305,7 +305,7 @@ export default function Dashboard({ auth }) {
                         <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-purple-500/20 relative">
                             <table className="w-full text-left min-w-[500px] sm:min-w-full">
                                 <thead>
-                                    <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.1em] sm:tracking-[0.2em] border-b border-white/5">
+                                    <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest sm:tracking-[0.2em] border-b border-white/5">
                                         {activeTab === 'sprints' ? (
                                             <>
                                                 <th className="pb-3 sm:pb-4 pl-2">Active Sprint</th>
@@ -351,7 +351,7 @@ export default function Dashboard({ auth }) {
                                                                     .map((sk, si) => (
                                                                         <span
                                                                             key={si}
-                                                                            className="text-[7px] sm:text-[8px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-1.5 py-0.5 rounded uppercase font-black"
+                                                                            className="text-[7px] sm:text-[8px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-1.5 py-0.5 rounded-sm uppercase font-black"
                                                                         >
                                                                             {sk.trim()}
                                                                         </span>
@@ -448,7 +448,7 @@ export default function Dashboard({ auth }) {
                                                                             (item, idx) => (
                                                                                 <span
                                                                                     key={idx}
-                                                                                    className="text-[7px] sm:text-[8px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-1.5 py-0.5 rounded uppercase font-black shadow-sm"
+                                                                                    className="text-[7px] sm:text-[8px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-1.5 py-0.5 rounded-sm uppercase font-black shadow-xs"
                                                                                 >
                                                                                     {item.name}
                                                                                 </span>
@@ -519,7 +519,7 @@ export default function Dashboard({ auth }) {
                     {/* 💡 SIDE PANEL (AI & Alerts) */}
                     <div className="flex flex-col gap-4 sm:gap-6">
                         {/* Neural Suggestion */}
-                        <div className="bg-gradient-to-br from-purple-900/20 to-transparent backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/30 shadow-2xl">
+                        <div className="bg-linear-to-br from-purple-900/20 to-transparent backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/30 shadow-2xl">
                             <h3 className="text-purple-400 font-black text-[10px] sm:text-xs uppercase tracking-[0.2em] mb-4 sm:mb-6">
                                 Smart Suggestion
                             </h3>

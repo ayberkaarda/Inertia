@@ -90,7 +90,7 @@ export default function Inbox({ auth, conversations }) {
 
                                             {/* İsim ve Son Mesaj */}
                                             <div className="flex flex-col justify-center min-w-0">
-                                                <h4 className="text-sm sm:text-base text-slate-200 font-black tracking-wide group-hover:text-purple-400 transition-colors drop-shadow-sm truncate">
+                                                <h4 className="text-sm sm:text-base text-slate-200 font-black tracking-wide group-hover:text-purple-400 transition-colors drop-shadow-xs truncate">
                                                     {chat.other_user.name}
                                                 </h4>
                                                 <p className="text-xs sm:text-sm text-slate-400 truncate mt-0.5 group-hover:text-slate-300 transition-colors">

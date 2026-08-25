@@ -240,7 +240,7 @@ export default function SprintsIndex({
                                     onChange={(e) =>
                                         setNewSprint({ ...newSprint, name: e.target.value })
                                     }
-                                    className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-500/50 transition-all"
+                                    className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-hidden focus:border-emerald-500/50 transition-all"
                                     placeholder="Project X..."
                                 />
                             </div>
@@ -255,7 +255,7 @@ export default function SprintsIndex({
                                     onChange={(e) =>
                                         setNewSprint({ ...newSprint, end_date: e.target.value })
                                     }
-                                    className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-500/50 transition-all [color-scheme:dark]"
+                                    className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-hidden focus:border-emerald-500/50 transition-all scheme-dark"
                                 />
                             </div>
                         </div>
@@ -301,7 +301,7 @@ export default function SprintsIndex({
                                                     type="checkbox"
                                                     checked={hasSkill}
                                                     readOnly
-                                                    className="rounded border-purple-500/30 bg-[#0d0722] text-blue-500 focus:ring-blue-500/50 w-3 h-3 pointer-events-none"
+                                                    className="rounded-sm border-purple-500/30 bg-[#0d0722] text-blue-500 focus:ring-blue-500/50 w-3 h-3 pointer-events-none"
                                                 />
                                                 <span
                                                     className={`text-[8px] sm:text-[9px] font-black uppercase tracking-widest truncate ${hasSkill ? 'text-blue-300' : 'text-slate-400'}`}
@@ -361,7 +361,7 @@ export default function SprintsIndex({
                                                             name: e.target.value,
                                                         })
                                                     }
-                                                    className="w-full bg-[#1a0b2e] border border-blue-500/40 rounded-lg text-xs text-white px-3 py-2 outline-none focus:ring-1 focus:ring-blue-500"
+                                                    className="w-full bg-[#1a0b2e] border border-blue-500/40 rounded-lg text-xs text-white px-3 py-2 outline-hidden focus:ring-1 focus:ring-blue-500"
                                                 />
                                             </div>
                                             <div className="w-full sm:w-40 shrink-0">
@@ -377,7 +377,7 @@ export default function SprintsIndex({
                                                             end_date: e.target.value,
                                                         })
                                                     }
-                                                    className="w-full bg-[#1a0b2e] border border-blue-500/40 rounded-lg text-xs text-white px-3 py-2 outline-none [color-scheme:dark]"
+                                                    className="w-full bg-[#1a0b2e] border border-blue-500/40 rounded-lg text-xs text-white px-3 py-2 outline-hidden scheme-dark"
                                                 />
                                             </div>
                                         </div>
@@ -430,7 +430,7 @@ export default function SprintsIndex({
                                                                     type="checkbox"
                                                                     checked={hasSkill}
                                                                     readOnly
-                                                                    className="rounded border-purple-500/30 bg-[#0d0722] text-blue-500 focus:ring-blue-500/50 w-2.5 h-2.5 pointer-events-none"
+                                                                    className="rounded-sm border-purple-500/30 bg-[#0d0722] text-blue-500 focus:ring-blue-500/50 w-2.5 h-2.5 pointer-events-none"
                                                                 />
                                                                 <span
                                                                     className={`text-[8px] font-black uppercase tracking-widest truncate ${hasSkill ? 'text-blue-300' : 'text-slate-500'}`}
@@ -514,7 +514,7 @@ export default function SprintsIndex({
                                                 {sprintSkills.map((s, i) => (
                                                     <span
                                                         key={i}
-                                                        className={`text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded border uppercase font-bold tracking-tight ${isSprintOver ? 'bg-slate-900 text-slate-600 border-slate-800' : availableBadges.includes(s) ? 'bg-purple-500/10 text-purple-300 border-purple-500/30' : 'bg-blue-500/10 text-blue-300 border-blue-500/30'}`}
+                                                        className={`text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded-sm border uppercase font-bold tracking-tight ${isSprintOver ? 'bg-slate-900 text-slate-600 border-slate-800' : availableBadges.includes(s) ? 'bg-purple-500/10 text-purple-300 border-purple-500/30' : 'bg-blue-500/10 text-blue-300 border-blue-500/30'}`}
                                                     >
                                                         {s}
                                                     </span>
@@ -660,7 +660,7 @@ export default function SprintsIndex({
                                                                     title: e.target.value,
                                                                 })
                                                             }
-                                                            className="w-full bg-[#0f0822] border border-purple-500/30 rounded-lg text-xs text-white px-3 py-2 outline-none focus:border-blue-500 transition-all"
+                                                            className="w-full bg-[#0f0822] border border-purple-500/30 rounded-lg text-xs text-white px-3 py-2 outline-hidden focus:border-blue-500 transition-all"
                                                         />
 
                                                         <div className="flex justify-between items-center w-full mt-1 shrink-0">
@@ -681,7 +681,7 @@ export default function SprintsIndex({
                                                                                 ),
                                                                         })
                                                                     }
-                                                                    className="bg-[#0f0822] border border-blue-500/30 text-slate-300 text-xs outline-none rounded p-1 font-bold"
+                                                                    className="bg-[#0f0822] border border-blue-500/30 text-slate-300 text-xs outline-hidden rounded-sm p-1 font-bold"
                                                                 >
                                                                     {[...Array(10)].map((_, i) => (
                                                                         <option
@@ -699,7 +699,7 @@ export default function SprintsIndex({
                                                                     onClick={() =>
                                                                         setEditingTaskId(null)
                                                                     }
-                                                                    className="flex items-center justify-center px-3 h-7 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded font-bold transition-all text-xs"
+                                                                    className="flex items-center justify-center px-3 h-7 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-sm font-bold transition-all text-xs"
                                                                 >
                                                                     ✖
                                                                 </button>
@@ -708,7 +708,7 @@ export default function SprintsIndex({
                                                                     onClick={() =>
                                                                         saveTaskEdit(task.id)
                                                                     }
-                                                                    className="flex items-center justify-center px-3 h-7 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 rounded text-xs font-bold transition-all"
+                                                                    className="flex items-center justify-center px-3 h-7 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 rounded-sm text-xs font-bold transition-all"
                                                                 >
                                                                     💾 Save
                                                                 </button>
@@ -803,7 +803,7 @@ export default function SprintsIndex({
                                                                         onClick={() =>
                                                                             handleJoinTask(task.id)
                                                                         }
-                                                                        className="text-[8px] sm:text-[9px] text-emerald-400 border border-emerald-500/30 px-1.5 py-1 rounded hover:bg-emerald-500/20 font-black uppercase tracking-tighter transition-colors shrink-0"
+                                                                        className="text-[8px] sm:text-[9px] text-emerald-400 border border-emerald-500/30 px-1.5 py-1 rounded-sm hover:bg-emerald-500/20 font-black uppercase tracking-tighter transition-colors shrink-0"
                                                                     >
                                                                         JOIN
                                                                     </button>
@@ -829,7 +829,7 @@ export default function SprintsIndex({
                                             type="text"
                                             value={newTaskData[sprint.id]?.title || ''}
                                             placeholder="Add mission..."
-                                            className="flex-1 w-full bg-[#1a0b2e] border border-purple-500/20 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white outline-none focus:border-purple-500/50 transition-colors"
+                                            className="flex-1 w-full bg-[#1a0b2e] border border-purple-500/20 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white outline-hidden focus:border-purple-500/50 transition-colors"
                                             onChange={(e) =>
                                                 setNewTaskData({
                                                     ...newTaskData,
@@ -855,7 +855,7 @@ export default function SprintsIndex({
                                                         },
                                                     })
                                                 }
-                                                className="w-1/2 sm:w-[60px] bg-[#1a0b2e] text-slate-400 border border-purple-500/20 rounded-lg text-[9px] sm:text-xs font-bold outline-none text-center appearance-none shrink-0"
+                                                className="w-1/2 sm:w-[60px] bg-[#1a0b2e] text-slate-400 border border-purple-500/20 rounded-lg text-[9px] sm:text-xs font-bold outline-hidden text-center appearance-none shrink-0"
                                             >
                                                 {[...Array(10)].map((_, i) => (
                                                     <option key={i + 1} value={i + 1}>

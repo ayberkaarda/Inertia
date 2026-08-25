@@ -62,7 +62,7 @@ export default function ResetPassword({ token, email }) {
                                     type="email"
                                     name="email"
                                     value={data.email}
-                                    className={`w-full bg-[#1a0b2e] border ${errors.email ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all`}
+                                    className={`w-full bg-[#1a0b2e] border ${errors.email ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-hidden focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all`}
                                     autoComplete="username"
                                     onChange={(e) => setData('email', e.target.value)}
                                     required
@@ -85,7 +85,7 @@ export default function ResetPassword({ token, email }) {
                                     type="password"
                                     name="password"
                                     value={data.password}
-                                    className={`w-full bg-[#1a0b2e] border ${errors.password ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all`}
+                                    className={`w-full bg-[#1a0b2e] border ${errors.password ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-hidden focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all`}
                                     autoComplete="new-password"
                                     autoFocus
                                     onChange={(e) => setData('password', e.target.value)}
@@ -108,7 +108,7 @@ export default function ResetPassword({ token, email }) {
                                     type="password"
                                     name="password_confirmation"
                                     value={data.password_confirmation}
-                                    className={`w-full bg-[#1a0b2e] border ${errors.password_confirmation ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all`}
+                                    className={`w-full bg-[#1a0b2e] border ${errors.password_confirmation ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-hidden focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/50 transition-all`}
                                     autoComplete="new-password"
                                     onChange={(e) =>
                                         setData('password_confirmation', e.target.value)

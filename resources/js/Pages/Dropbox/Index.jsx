@@ -92,7 +92,7 @@ export default function DropboxIndex({ auth, sprints }) {
                                                 {sprint.name}
                                             </span>
                                             <span
-                                                className={`text-[8px] sm:text-[9px] uppercase font-black mt-1 w-fit px-1.5 py-0.5 rounded ${sprint.status === 'active' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}
+                                                className={`text-[8px] sm:text-[9px] uppercase font-black mt-1 w-fit px-1.5 py-0.5 rounded-sm ${sprint.status === 'active' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}
                                             >
                                                 {sprint.status}
                                             </span>
@@ -164,7 +164,7 @@ export default function DropboxIndex({ auth, sprints }) {
                                         <button
                                             type="submit"
                                             disabled={!data.file || processing}
-                                            className="w-full sm:w-auto px-8 py-3 sm:py-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[10px] sm:text-xs uppercase tracking-widest rounded-xl disabled:opacity-50 transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)] shrink-0 sm:h-[56px]"
+                                            className="w-full sm:w-auto px-8 py-3 sm:py-4 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[10px] sm:text-xs uppercase tracking-widest rounded-xl disabled:opacity-50 transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)] shrink-0 sm:h-[56px]"
                                         >
                                             {processing ? 'UPLOADING...' : 'UPLOAD FILE'}
                                         </button>

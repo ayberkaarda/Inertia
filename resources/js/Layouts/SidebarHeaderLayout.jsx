@@ -153,14 +153,14 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
 
             {isMobileMenuOpen && (
                 <div
-                    className="fixed inset-0 bg-[#0f0822]/80 backdrop-blur-sm z-[60] lg:hidden"
+                    className="fixed inset-0 bg-[#0f0822]/80 backdrop-blur-xs z-60 lg:hidden"
                     onClick={() => setIsMobileMenuOpen(false)}
                 ></div>
             )}
 
             <div className="max-w-[1600px] mx-auto flex lg:gap-6 p-2 sm:p-4 lg:p-6 relative">
                 <aside
-                    className={`fixed inset-y-0 left-0 z-[70] w-64 bg-[#160d33]/95 lg:bg-[#160d33]/80 backdrop-blur-xl border-r border-purple-500/20 p-6 flex flex-col shadow-2xl transition-transform duration-300 lg:relative lg:translate-x-0 lg:rounded-3xl lg:border lg:h-[calc(100vh-48px)] lg:top-6 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+                    className={`fixed inset-y-0 left-0 z-70 w-64 bg-[#160d33]/95 lg:bg-[#160d33]/80 backdrop-blur-xl border-r border-purple-500/20 p-6 flex flex-col shadow-2xl transition-transform duration-300 lg:relative lg:translate-x-0 lg:rounded-3xl lg:border lg:h-[calc(100vh-48px)] lg:top-6 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
                 >
                     <button
                         onClick={() => setIsMobileMenuOpen(false)}
@@ -288,7 +288,7 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
                                             setIsSearchOpen(true);
                                         }}
                                         onFocus={() => setIsSearchOpen(true)}
-                                        className="bg-transparent border-none text-xs sm:text-sm text-white focus:ring-0 w-full outline-none placeholder-slate-600 px-0 py-0"
+                                        className="bg-transparent border-none text-xs sm:text-sm text-white focus:ring-0 w-full outline-hidden placeholder-slate-600 px-0 py-0"
                                     />
                                 </div>
 

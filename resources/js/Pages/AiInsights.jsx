@@ -73,14 +73,14 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                             value={taskDescription}
                             onChange={(e) => setTaskDescription(e.target.value)}
                             placeholder="Example: Develop a responsive web application using React and Node.js..."
-                            className="w-full p-3 sm:p-4 rounded-xl border border-purple-500/30 bg-[#0d0722]/60 text-white placeholder-slate-500 text-xs sm:text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all resize-none"
+                            className="w-full p-3 sm:p-4 rounded-xl border border-purple-500/30 bg-[#0d0722]/60 text-white placeholder-slate-500 text-xs sm:text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-hidden transition-all resize-none"
                             rows="3"
                             required
                         />
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl transition duration-300 disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(168,85,247,0.3)]"
+                            className="w-full sm:w-auto px-6 py-3 bg-linear-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl transition duration-300 disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(168,85,247,0.3)]"
                         >
                             {loading ? 'Analyzing...' : '🎯 Find Best Match'}
                         </button>
@@ -134,7 +134,7 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                                             result.matched_skills.map((s, i) => (
                                                                 <span
                                                                     key={`skill-${i}`}
-                                                                    className="text-[8px] sm:text-[9px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/20 font-bold uppercase shadow-sm"
+                                                                    className="text-[8px] sm:text-[9px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded-sm border border-purple-500/20 font-bold uppercase shadow-xs"
                                                                 >
                                                                     {s}
                                                                 </span>
@@ -145,7 +145,7 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                                             result.badges.map((badge, i) => (
                                                                 <span
                                                                     key={`badge-${i}`}
-                                                                    className="text-[8px] sm:text-[9px] bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20 font-bold uppercase shadow-sm flex items-center gap-1"
+                                                                    className="text-[8px] sm:text-[9px] bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded-sm border border-amber-500/20 font-bold uppercase shadow-xs flex items-center gap-1"
                                                                 >
                                                                     {badge}
                                                                 </span>
@@ -237,7 +237,7 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                     <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-purple-500/20 relative z-10 pb-2">
                         <table className="w-full text-left border-collapse min-w-[600px] sm:min-w-full">
                             <thead>
-                                <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.1em] border-b border-white/10">
+                                <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/10">
                                     <th className="pb-2 sm:pb-3 pl-2 w-1/3">Employee</th>
                                     <th className="pb-2 sm:pb-3 w-1/4">Skill Set</th>
                                     <th className="pb-2 sm:pb-3 w-1/6">Performance Index</th>
@@ -288,7 +288,7 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                                 {employee.skills.map((skill, i) => (
                                                     <span
                                                         key={i}
-                                                        className="text-[9px] sm:text-[10px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/20 font-bold uppercase whitespace-nowrap"
+                                                        className="text-[9px] sm:text-[10px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded-sm border border-purple-500/20 font-bold uppercase whitespace-nowrap"
                                                     >
                                                         {skill}
                                                     </span>
@@ -330,7 +330,7 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                     <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-purple-500/20 relative z-10 pb-2">
                         <table className="w-full text-left border-collapse min-w-[500px] sm:min-w-full">
                             <thead>
-                                <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.1em] border-b border-white/10">
+                                <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/10">
                                     <th className="pb-2 sm:pb-3 pl-2 w-1/4">Task Name</th>
                                     <th className="pb-2 sm:pb-3 w-1/4 text-center">Complexity</th>
                                     <th className="pb-2 sm:pb-3 w-1/4 text-center">

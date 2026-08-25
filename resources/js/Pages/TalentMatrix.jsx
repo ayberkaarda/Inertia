@@ -83,7 +83,7 @@ export default function TalentMatrix({
                             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight drop-shadow-md truncate">
                                 {auth.user.name}
                             </h2>
-                            <p className="text-xs sm:text-sm font-bold text-purple-300 sm:text-slate-300 mt-0.5 sm:mt-1 tracking-widest drop-shadow-sm truncate">
+                            <p className="text-xs sm:text-sm font-bold text-purple-300 sm:text-slate-300 mt-0.5 sm:mt-1 tracking-widest drop-shadow-xs truncate">
                                 {auth.user.developer_title}
                             </p>
                         </div>
@@ -104,7 +104,7 @@ export default function TalentMatrix({
                             <h3 className="text-white font-bold text-base sm:text-lg tracking-wide drop-shadow-md">
                                 Talent Score
                             </h3>
-                            <span className="text-slate-300 cursor-pointer text-lg sm:text-xl hover:text-white transition-colors drop-shadow-sm">
+                            <span className="text-slate-300 cursor-pointer text-lg sm:text-xl hover:text-white transition-colors drop-shadow-xs">
                                 •••
                             </span>
                         </div>
@@ -117,7 +117,7 @@ export default function TalentMatrix({
                                         /10
                                     </span>
                                 </h2>
-                                <p className="text-[10px] sm:text-sm font-bold text-purple-300 sm:text-slate-300 mt-1 sm:mt-2 tracking-widest drop-shadow-sm uppercase">
+                                <p className="text-[10px] sm:text-sm font-bold text-purple-300 sm:text-slate-300 mt-1 sm:mt-2 tracking-widest drop-shadow-xs uppercase">
                                     Improve Yourself.
                                 </p>
                             </div>

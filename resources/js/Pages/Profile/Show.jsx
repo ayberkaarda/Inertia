@@ -44,7 +44,7 @@ export default function Show({ auth, userProfile }) {
                             backgroundPosition: 'center',
                         }}
                     >
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#160d33] to-transparent"></div>
+                        <div className="absolute inset-0 bg-linear-to-t from-[#160d33] to-transparent"></div>
                         <div className="absolute top-4 left-4">
                             <Link
                                 href="/ai-insights"
@@ -189,7 +189,7 @@ export default function Show({ auth, userProfile }) {
                                             </span>
                                             {/* Eğer yeteneğin pivotunda level bilgisi varsa göster */}
                                             {skill.pivot?.proficiency_level && (
-                                                <span className="bg-blue-500/20 text-blue-200 text-[9px] px-1.5 py-0.5 rounded font-bold">
+                                                <span className="bg-blue-500/20 text-blue-200 text-[9px] px-1.5 py-0.5 rounded-sm font-bold">
                                                     LVL {skill.pivot.proficiency_level}
                                                 </span>
                                             )}
@@ -214,7 +214,7 @@ export default function Show({ auth, userProfile }) {
                                 {profile.recentActivities && profile.recentActivities.length > 0 ? (
                                     profile.recentActivities.map((activity, idx) => (
                                         <div key={idx} className="relative pl-6">
-                                            <span className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-[#160d33] border-2 border-purple-500 ring-4 ring-[#160d33]"></span>
+                                            <span className="absolute left-[-5px] top-1.5 w-2.5 h-2.5 rounded-full bg-[#160d33] border-2 border-purple-500 ring-4 ring-[#160d33]"></span>
                                             <div className="flex flex-col">
                                                 <div className="flex items-center gap-2 mb-1">
                                                     <span className="text-xs font-black text-slate-200 uppercase tracking-wider">

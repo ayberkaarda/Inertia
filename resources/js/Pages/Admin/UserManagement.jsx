@@ -455,7 +455,7 @@ export default function UserManagement({ auth, users, allBadges, allSkills = [] 
 
                 {/* MODAL: BADGES */}
                 {editingUser && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+                    <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
                         <div className="bg-[#1a0b2e] border border-purple-500/40 rounded-3xl p-6 sm:p-10 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                             <div className="flex justify-between items-center mb-8">
                                 <h3 className="text-lg font-black text-white uppercase italic">
@@ -479,7 +479,7 @@ export default function UserManagement({ auth, users, allBadges, allSkills = [] 
                                             type="checkbox"
                                             checked={selectedBadges.includes(badge.id)}
                                             onChange={() => toggleBadge(badge.id)}
-                                            className="rounded text-purple-600 bg-black/50 border-white/20 focus:ring-0 w-5 h-5"
+                                            className="rounded-sm text-purple-600 bg-black/50 border-white/20 focus:ring-0 w-5 h-5"
                                         />
                                         <img
                                             src={`/storage/${badge.icon}`}
@@ -512,7 +512,7 @@ export default function UserManagement({ auth, users, allBadges, allSkills = [] 
 
                 {/* MODAL: SKILLS */}
                 {editingUserSkills && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+                    <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
                         <div className="bg-[#0f0822] border border-blue-500/40 rounded-3xl p-6 sm:p-10 shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
                             <div className="flex justify-between items-center mb-8">
                                 <h3 className="text-lg font-black text-white uppercase italic">
@@ -540,7 +540,7 @@ export default function UserManagement({ auth, users, allBadges, allSkills = [] 
                                                         type="checkbox"
                                                         checked={active}
                                                         onChange={() => toggleSkill(skill.id)}
-                                                        className="rounded text-blue-600 bg-black/50 border-white/20 focus:ring-0 w-5 h-5"
+                                                        className="rounded-sm text-blue-600 bg-black/50 border-white/20 focus:ring-0 w-5 h-5"
                                                     />
                                                     <span className="text-xs font-black text-white uppercase tracking-widest">
                                                         {skill.name}

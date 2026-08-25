@@ -70,7 +70,7 @@ export default function UpdateProfileInformation({ mustVerifyEmail, status, clas
                                 href={route('verification.send')}
                                 method="post"
                                 as="button"
-                                className="rounded-md text-sm text-purple-400 underline hover:text-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-[#160d33] ml-1 transition-colors"
+                                className="rounded-md text-sm text-purple-400 underline hover:text-purple-300 focus:outline-hidden focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-[#160d33] ml-1 transition-colors"
                             >
                                 Click here to re-send the verification email.
                             </Link>

@@ -100,7 +100,7 @@ export default function Room({ auth, conversation, messages, receiver }) {
                     ></div>
 
                     {/* ÜST BAR */}
-                    <div className="p-3 sm:p-4 border-b border-purple-500/20 bg-[#0f0822]/60 flex items-center justify-between relative z-10 shadow-sm">
+                    <div className="p-3 sm:p-4 border-b border-purple-500/20 bg-[#0f0822]/60 flex items-center justify-between relative z-10 shadow-xs">
                         <div className="flex items-center gap-3 sm:gap-6">
                             <Link
                                 href="/inbox"
@@ -176,11 +176,11 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                         <div
                                             className={`max-w-[85%] sm:max-w-[75%] px-4 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl text-sm md:text-base ${
                                                 isMe
-                                                    ? 'bg-gradient-to-br from-purple-600 to-purple-800 text-white rounded-br-none shadow-[0_0_15px_rgba(147,51,234,0.3)] border border-purple-500/50'
+                                                    ? 'bg-linear-to-br from-purple-600 to-purple-800 text-white rounded-br-none shadow-[0_0_15px_rgba(147,51,234,0.3)] border border-purple-500/50'
                                                     : 'bg-white/5 text-slate-200 rounded-bl-none border border-white/10 backdrop-blur-md'
                                             }`}
                                         >
-                                            <p className="break-words leading-relaxed">
+                                            <p className="wrap-break-word leading-relaxed">
                                                 {msg.body}
                                             </p>
                                         </div>
@@ -221,7 +221,7 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
                                 placeholder="Type..."
-                                className="flex-1 bg-white/5 border border-white/10 text-slate-200 rounded-xl px-4 py-3 sm:px-5 sm:py-4 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all text-sm placeholder-slate-600"
+                                className="flex-1 bg-white/5 border border-white/10 text-slate-200 rounded-xl px-4 py-3 sm:px-5 sm:py-4 focus:outline-hidden focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all text-sm placeholder-slate-600"
                             />
                             <button
                                 type="submit"

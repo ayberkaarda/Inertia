@@ -60,7 +60,7 @@ export default function ForgotPassword({ status }) {
                                     type="email"
                                     name="email"
                                     value={data.email}
-                                    className={`w-full bg-[#1a0b2e] border ${errors.email ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/50 transition-all`}
+                                    className={`w-full bg-[#1a0b2e] border ${errors.email ? 'border-red-500/50' : 'border-purple-500/30'} rounded-xl px-4 py-3.5 text-sm text-white outline-hidden focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/50 transition-all`}
                                     autoFocus
                                     onChange={(e) => setData('email', e.target.value)}
                                     required

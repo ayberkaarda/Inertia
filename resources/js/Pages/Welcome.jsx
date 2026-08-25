@@ -22,7 +22,7 @@ export default function Welcome({ auth }) {
 
                     {/* Başlık */}
                     <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight mb-6 drop-shadow-xl">
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-emerald-400">
+                        <span className="text-transparent bg-clip-text bg-linear-to-r from-purple-400 to-emerald-400">
                             Real Time Workspace
                         </span>
                     </h1>
