@@ -8,6 +8,13 @@ class SprintFile extends Model
 {
     protected $guarded = [];
 
+    /**
+     * Dosyalar private diskte (storage/app/private) tutuluyor ve indirme yalnızca
+     * dropbox.download endpoint'inden yapılıyor. Bu yüzden dahili depolama yolunun
+     * Inertia props'u ile tarayıcıya sızmasına gerek yok.
+     */
+    protected $hidden = ['file_path'];
+
     public function sprint()
     {
         return $this->belongsTo(Sprint::class);

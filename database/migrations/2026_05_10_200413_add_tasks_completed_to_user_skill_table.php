@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('user_skill', function (Blueprint $table) {
             // Eğer sütun yoksa ekle (hata vermemesi için güvenlik önlemi)
-            if (!Schema::hasColumn('user_skill', 'tasks_completed')) {
+            if (! Schema::hasColumn('user_skill', 'tasks_completed')) {
                 $table->integer('tasks_completed')->default(0)->after('proficiency_level');
             }
         });

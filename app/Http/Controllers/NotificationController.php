@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class NotificationController extends Controller
@@ -18,7 +17,7 @@ class NotificationController extends Controller
         if ($user) {
             // Kendi custom modelimiz üzerinden bildirimi bul
             $notification = $user->notifications()->findOrFail($id);
-            
+
             // Okundu işaretini 'read_at' sütununa şu anki zamanı (now) yazarak yapıyoruz
             $notification->update(['read_at' => now()]);
         }

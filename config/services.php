@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'ai_engine' => [
+        'url' => env('AI_ENGINE_URL', 'http://127.0.0.1:5000'),
+        'timeout' => env('AI_ENGINE_TIMEOUT', 5),
+    ],
+
 ];

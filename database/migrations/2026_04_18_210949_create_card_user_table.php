@@ -13,13 +13,13 @@ return new class extends Migration
     {
         Schema::create('card_user', function (Blueprint $table) {
             $table->id();
-            
+
             // Card tablosuna bağlanan sütun
             $table->foreignId('card_id')->constrained()->onDelete('cascade');
-            
+
             // User tablosuna bağlanan sütun
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            
+
             $table->timestamps();
         });
     }

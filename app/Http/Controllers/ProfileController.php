@@ -69,7 +69,7 @@ class ProfileController extends Controller
             // Başarılı yanıtı ve yeni resmin URL'sini React'e dön
             return response()->json([
                 'message' => 'avatar successfully updated!',
-                'avatar_url' => asset('storage/' . $path)
+                'avatar_url' => asset('storage/'.$path),
             ]);
         }
 

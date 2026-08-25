@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Sprint;
 use App\Models\SprintFile;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 
 class DropboxController extends Controller
 {
@@ -24,7 +24,7 @@ class DropboxController extends Controller
             ->get();
 
         return Inertia::render('Dropbox/Index', [
-            'sprints' => $accessibleSprints
+            'sprints' => $accessibleSprints,
         ]);
     }
 
@@ -45,13 +45,13 @@ class DropboxController extends Controller
             $q->where('users.id', Auth::id());
         })->exists();
 
-        if (!$hasAccess) {
+        if (! $hasAccess) {
             abort(403, 'Just the assigned users can upload files to this sprint.');
         }
 
         // 3. Dosyayı sunucuya kaydet
         $file = $request->file('file');
-        $path = $file->store('dropbox/' . $sprint->id, 'public');
+        $path = $file->store('dropbox/'.$sprint->id, 'local');
 
         // 4. Veritabanına işle
         $sprint->files()->create([
@@ -59,10 +59,55 @@ class DropboxController extends Controller
             'file_name' => $file->getClientOriginalName(),
             'file_path' => $path,
             'file_type' => $file->extension(),
-            'file_size' => $file->getSize()
+            'file_size' => $file->getSize(),
         ]);
 
         return back()->with('message', 'File uploaded successfully! 🚀');
+    }
+
+    /**
+     * 🌟 KORUMALI İNDİRME: Dosyalar artık private diskte (storage/app/private) durduğu
+     * için public bir URL'leri yok. İndirme yalnızca bu endpoint üzerinden,
+     * index() ile birebir aynı erişim kuralı uygulanarak yapılır.
+     */
+    public function download(SprintFile $file)
+    {
+        $user = Auth::user();
+
+        // 🌟 GÜVENLİK DUVARI: index() ile AYNI kural — sadece o sprintte görevi olan kullanıcı
+        $hasAccess = Sprint::whereKey($file->sprint_id)
+            ->whereHas('tasks.users', function ($q) use ($user) {
+                $q->where('users.id', $user->id);
+            })
+            ->exists();
+
+        if (! $hasAccess) {
+            abort(403, 'Just the assigned users can download files from this sprint.');
+        }
+
+        if (! Storage::disk('local')->exists($file->file_path)) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->download(
+            $file->file_path,
+            $this->sanitizeDownloadName($file->file_name)
+        );
+    }
+
+    /**
+     * file_name kolonu, kullanıcının yüklediği orijinal adı sanitize edilmeden tutuyor.
+     * Content-Disposition header'ının manipüle edilmesini (CRLF injection, path ayıracı
+     * ile klasör kaçışı) engellemek için indirme anında temizliyoruz.
+     */
+    private function sanitizeDownloadName(?string $name): string
+    {
+        $name = (string) $name;
+        $name = str_replace([DIRECTORY_SEPARATOR, '\\', '/', '"'], '', $name); // path ayıracı + header quote kaçışı
+        $name = preg_replace('/[\x00-\x1F\x7F]/u', '', $name);                // kontrol karakterleri (CR, LF, NUL...)
+        $name = trim($name, ' .');                                            // ".." ve gizli dosya kaçışları
+
+        return $name !== '' ? mb_substr($name, 0, 200) : 'download';
     }
 
     public function destroy(SprintFile $file)
@@ -77,8 +122,8 @@ class DropboxController extends Controller
             abort(403, 'Just the uploader can delete this file.');
         }
 
-        if (Storage::disk('public')->exists($file->file_path)) {
-            Storage::disk('public')->delete($file->file_path);
+        if (Storage::disk('local')->exists($file->file_path)) {
+            Storage::disk('local')->delete($file->file_path);
         }
 
         $file->delete();

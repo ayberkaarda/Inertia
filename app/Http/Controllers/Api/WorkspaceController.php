@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Card;
-use App\Models\User;
 use App\Models\Sprint;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
@@ -17,22 +17,22 @@ class WorkspaceController extends Controller
         // 1. ÜST STAT KARTLARI (Gerçek Veri Agregasyonları)
         // =====================================================================
         $totalHours = Card::sum('estimated_hours') ?? 0;
-        
+
         try {
             // Projedeki benzersiz yetenek gereksinimleri
             $skillCount = DB::table('card_skill')->distinct('skill_id')->count() ?? 0;
         } catch (\Exception $e) {
             $skillCount = 0; // Pivot tablo yoksa veya boşsa 0 döndür
         }
-        
+
         $avgComplexity = round(Card::avg('complexity_level'), 1) ?? 0;
         $activeUsers = User::count();
 
         $stats = [
-            ['title' => 'Total Capacity', 'value' => $totalHours . 'h'],
+            ['title' => 'Total Capacity', 'value' => $totalHours.'h'],
             ['title' => 'Skill Density', 'value' => $skillCount],
             ['title' => 'Avg. Task Complexity', 'value' => $avgComplexity],
-            ['title' => 'Resource Allocation', 'value' => $activeUsers . ' Users']
+            ['title' => 'Resource Allocation', 'value' => $activeUsers.' Users'],
         ];
 
         // =====================================================================
@@ -41,18 +41,18 @@ class WorkspaceController extends Controller
         $activeBoards = Sprint::whereIn('status', ['active', 'planned'])
             ->latest()
             ->get()
-            ->map(function($sprint) {
+            ->map(function ($sprint) {
                 // Bu sprinte ait görevlerin ortalama zorluğunu al (Görev yoksa 0)
                 $avgSprintComplexity = round($sprint->tasks()->avg('complexity_level')) ?: 0;
-                
-                // Dinamik AI Match Skoru: Sprint zorluğu ortalama bir seviyeye (ör: 7) 
+
+                // Dinamik AI Match Skoru: Sprint zorluğu ortalama bir seviyeye (ör: 7)
                 // ne kadar yakınsa eşleşme o kadar yüksektir. (Gerçek veriden türetilir)
                 $matchScore = max(0, 100 - (abs($avgSprintComplexity - 7) * 10));
 
                 return [
                     'name' => $sprint->name,
                     'match' => $matchScore,
-                    'complexity' => $avgSprintComplexity
+                    'complexity' => $avgSprintComplexity,
                 ];
             });
 
@@ -61,7 +61,7 @@ class WorkspaceController extends Controller
         // =====================================================================
         $authors = User::take(6)
             ->get()
-            ->map(function($user) {
+            ->map(function ($user) {
                 // 1. Gerçek İş Yükü (Kullanıcının atandığı görevlerin toplam saatleri)
                 try {
                     $workload = DB::table('cards')
@@ -84,11 +84,11 @@ class WorkspaceController extends Controller
                 return [
                     'name' => $user->name,
                     'skill' => $topSkillName ?? 'Developer',
-                    'workload' => $workload . 'h estimated'
+                    'workload' => $workload.'h estimated',
                 ];
             })
             // En çok iş yükü olan yazılımcıyı listenin en üstüne çıkarır
-            ->sortByDesc(function($author) {
+            ->sortByDesc(function ($author) {
                 return (int) str_replace('h estimated', '', $author['workload']);
             })
             ->values();
@@ -99,7 +99,7 @@ class WorkspaceController extends Controller
         return Inertia::render('Workspaces/Index', [
             'dbStats' => $stats,
             'dbBoards' => $activeBoards,
-            'dbAuthors' => $authors
+            'dbAuthors' => $authors,
         ]);
     }
 }

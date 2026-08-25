@@ -10,11 +10,11 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-{
-    Schema::table('cards', function (Blueprint $table) {
-        $table->boolean('is_completed')->default(false); // Yeni sütun
-    });
-}
+    {
+        Schema::table('cards', function (Blueprint $table) {
+            $table->boolean('is_completed')->default(false); // Yeni sütun
+        });
+    }
 
     /**
      * Reverse the migrations.

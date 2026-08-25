@@ -1,15 +1,15 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Api\AiInsightsController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\TalentMatrixController;
+use App\Http\Controllers\Api\WorkspaceController;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SprintController;
 use App\Http\Controllers\UserController;
-use App\Http\Controllers\Api\AiInsightsController; 
-use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\ChatController;
-use App\Http\Controllers\Api\WorkspaceController;
-use App\Http\Controllers\Api\TalentMatrixController;
-use App\Http\Controllers\Admin\UserManagementController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -27,7 +27,7 @@ Route::get('/', function () {
 // 🔒 AUTH REQUIRED
 Route::middleware(['auth', 'verified'])->group(function () {
 
-    Route::get('/dashboard', fn() => Inertia::render('Dashboard'))->name('dashboard');
+    Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard');
     Route::get('/dashboard-stats', [DashboardController::class, 'index']);
     Route::get('/api/dashboard', [DashboardController::class, 'index'])->name('api.dashboard');
     Route::get('/workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
@@ -59,7 +59,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
     Route::put('/admin/users/{user}/role', [UserManagementController::class, 'updateRole'])->name('admin.users.role');
     Route::delete('/admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
-    
+
     // Skill Management
     Route::post('/admin/skills', [UserManagementController::class, 'storeSkill'])->name('admin.skills.store');
     Route::delete('/admin/skills/{skill}', [UserManagementController::class, 'destroySkill'])->name('admin.skills.destroy');
@@ -75,7 +75,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
     Route::get('/inbox', [ChatController::class, 'index'])->name('chat.inbox');
     Route::get('/chat/{receiver}', [ChatController::class, 'show'])->name('chat.show');
-    Route::post('/chat/{conversation}/message', [ChatController::class, 'store'])->name('chat.store');
+    Route::post('/chat/{conversation}/message', [ChatController::class, 'store'])->middleware('throttle:30,1')->name('chat.store');
     Route::post('/chat/{conversation}/read', [\App\Http\Controllers\ChatController::class, 'markAsRead']);
 
     Route::post('/api/ai/recommendations', [\App\Http\Controllers\Api\AiInsightsController::class, 'getRecommendations'])->name('ai.recommendations');
@@ -84,6 +84,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // DROPBOX ROUTES
     Route::get('/dropbox', [\App\Http\Controllers\DropboxController::class, 'index'])->name('dropbox.index');
     Route::post('/dropbox/{sprint}', [\App\Http\Controllers\DropboxController::class, 'store'])->name('dropbox.store');
+    // Dosyalar private diskte (storage/app/private) tutulur; indirme SADECE bu korumalı endpoint'ten.
+    Route::get('/dropbox/file/{file}/download', [\App\Http\Controllers\DropboxController::class, 'download'])->name('dropbox.download');
     Route::delete('/dropbox/file/{file}', [\App\Http\Controllers\DropboxController::class, 'destroy'])->name('dropbox.destroy');
 
 });

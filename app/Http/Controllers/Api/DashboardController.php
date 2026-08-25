@@ -4,13 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Card;
-use App\Models\Workspace; 
-use App\Models\User;
-use App\Models\Sprint;
 use App\Models\Skill;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Models\Sprint;
+use App\Models\User;
+use App\Models\Workspace;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -25,28 +24,28 @@ class DashboardController extends Controller
         $this->processSkillDecay();
 
         $user = request()->user();
-        
+
         $user->loadMissing(['skills', 'badges']);
 
         // 1. GLOBAL SYNERGY
         $globalSynergy = $this->calculateGlobalSynergy();
-        
+
         // 2. SKILL MATCH RATE
         $userMatchRate = $this->calculateUserSkillMatchRate($user);
-        
+
         // 3. SKILL BALANCE
         $totalSystemSkills = Skill::count() ?: 1;
         $userUniqueSkillsCount = DB::table('user_skill')
             ->where('user_id', $user->id)
-            ->where(function($q) {
+            ->where(function ($q) {
                 $q->whereNull('expires_at')
-                  ->orWhere('expires_at', '>', now());
+                    ->orWhere('expires_at', '>', now());
             })
             ->distinct('skill_id')
             ->count();
-            
+
         $balanceScore = round(($userUniqueSkillsCount / $totalSystemSkills) * 10);
-        $balanceDisplay = max(1, $balanceScore) . "/10";
+        $balanceDisplay = max(1, $balanceScore).'/10';
 
         // 4. DİNAMİK GRAFİK VERİSİ
         $chartData = $this->getEfficiencyData();
@@ -58,13 +57,13 @@ class DashboardController extends Controller
         $smartSuggestion = $this->getSmartSuggestion($user, $activeSprintIds);
 
         return response()->json([
-            'skill_match_rate' => (int)$userMatchRate,
+            'skill_match_rate' => (int) $userMatchRate,
             'avg_complexity' => round(Card::avg('complexity_level'), 1) ?: 5.0,
             'bottleneck_alerts' => Card::where('complexity_level', '>=', 8)->where('is_completed', false)->count(),
-            'global_synergy' => (int)$globalSynergy,
+            'global_synergy' => (int) $globalSynergy,
             'skill_balance' => $balanceDisplay,
             'efficiency_data' => $chartData,
-            
+
             // 🌟 FİLTRELENDİ: Sadece aktif/planlanmış sprintteki bitmemiş görevleri tabloya bas
             'tasks' => Card::with(['users', 'requiredSkills', 'badges'])
                 ->where('is_completed', false)
@@ -72,26 +71,26 @@ class DashboardController extends Controller
                 ->latest()
                 ->take(3)
                 ->get(),
-                
+
             'smart_suggestion' => $smartSuggestion,
 
             'active_sprints_list' => Sprint::where('status', 'active')->with('tasks.users')->latest()->take(3)->get(),
             'active_sprints' => count($activeSprintIds),
             'dbTalent' => User::all(['id', 'name', 'email', 'avatar']),
             'notifications' => $user->notifications()->latest()->take(10)->get(),
-            
+
             'search_workspaces' => Workspace::latest()->take(20)->get(['id', 'name', 'slug']),
-            'search_tasks'      => Card::with('requiredSkills')->latest()->take(50)->get(),
-            'search_users'      => User::latest()->take(50)->get(['id', 'name', 'email', 'avatar']),
-            'search_sprints'    => Sprint::latest()->take(20)->get(['id', 'name', 'status']),
+            'search_tasks' => Card::with('requiredSkills')->latest()->take(50)->get(),
+            'search_users' => User::latest()->take(50)->get(['id', 'name', 'email', 'avatar']),
+            'search_sprints' => Sprint::latest()->take(20)->get(['id', 'name', 'status']),
         ]);
     }
 
     private function getSmartSuggestion($user, $activeSprintIds)
     {
         $userKeywords = array_merge(
-            $user->skills->pluck('name')->map(fn($s) => strtolower($s))->toArray(),
-            $user->badges->pluck('name')->map(fn($b) => strtolower($b))->toArray()
+            $user->skills->pluck('name')->map(fn ($s) => strtolower($s))->toArray(),
+            $user->badges->pluck('name')->map(fn ($b) => strtolower($b))->toArray()
         );
 
         $activeCards = Card::with('requiredSkills')
@@ -100,17 +99,17 @@ class DashboardController extends Controller
             ->get();
 
         if ($activeCards->isEmpty()) {
-            return null; 
+            return null;
         }
 
         $bestCard = null;
         $bestMatchRate = 0;
 
         foreach ($activeCards as $card) {
-            $reqSkills = $card->requiredSkills->pluck('name')->map(fn($s) => strtolower($s))->toArray();
-            
+            $reqSkills = $card->requiredSkills->pluck('name')->map(fn ($s) => strtolower($s))->toArray();
+
             if (empty($reqSkills)) {
-                $matchRate = 50; 
+                $matchRate = 50;
             } else {
                 $intersect = array_intersect($userKeywords, $reqSkills);
                 $matchRate = (count($intersect) / count($reqSkills)) * 100;
@@ -128,7 +127,7 @@ class DashboardController extends Controller
 
         return [
             'card' => $bestCard,
-            'match_rate' => round($bestMatchRate)
+            'match_rate' => round($bestMatchRate),
         ];
     }
 
@@ -139,20 +138,20 @@ class DashboardController extends Controller
             DB::raw('SUM(complexity_level * 5) as estimated'),
             DB::raw('SUM(CASE WHEN is_completed = 1 THEN complexity_level * 4.8 ELSE 0 END) as actual')
         )
-        ->whereYear('created_at', date('Y'))
-        ->groupBy('month_num')
-        ->orderBy('month_num')
-        ->get();
+            ->whereYear('created_at', date('Y'))
+            ->groupBy('month_num')
+            ->orderBy('month_num')
+            ->get();
 
         if ($data->isEmpty()) {
             return [['month' => Carbon::now()->format('M'), 'estimated' => 0, 'actual' => 0]];
         }
 
-        return $data->map(function($item) {
+        return $data->map(function ($item) {
             return [
                 'month' => Carbon::create()->month($item->month_num)->format('M'),
-                'estimated' => (int)$item->estimated,
-                'actual' => (int)$item->actual
+                'estimated' => (int) $item->estimated,
+                'actual' => (int) $item->actual,
             ];
         })->values()->toArray();
     }
@@ -160,24 +159,28 @@ class DashboardController extends Controller
     private function calculateGlobalSynergy()
     {
         $assignedCards = Card::has('users')->with('requiredSkills', 'users')->get();
-        if ($assignedCards->isEmpty()) return 85; 
+        if ($assignedCards->isEmpty()) {
+            return 85;
+        }
 
         $totalRate = 0;
         $totalAssignments = 0;
 
         foreach ($assignedCards as $card) {
             $requiredIds = $card->requiredSkills->pluck('id')->toArray();
-            if (empty($requiredIds)) continue;
+            if (empty($requiredIds)) {
+                continue;
+            }
 
             foreach ($card->users as $u) {
                 $userSkillIds = DB::table('user_skill')
                     ->where('user_id', $u->id)
-                    ->where(function($q) {
+                    ->where(function ($q) {
                         $q->whereNull('expires_at')
-                          ->orWhere('expires_at', '>', now());
+                            ->orWhere('expires_at', '>', now());
                     })
                     ->pluck('skill_id')->toArray();
-                    
+
                 $matches = array_intersect($userSkillIds, $requiredIds);
                 $totalRate += (count($matches) / count($requiredIds)) * 100;
                 $totalAssignments++;
@@ -191,16 +194,20 @@ class DashboardController extends Controller
     {
         $userSkillIds = DB::table('user_skill')
             ->where('user_id', $user->id)
-            ->where(function($q) {
+            ->where(function ($q) {
                 $q->whereNull('expires_at')
-                  ->orWhere('expires_at', '>', now());
+                    ->orWhere('expires_at', '>', now());
             })
             ->pluck('skill_id')->toArray();
-            
-        if (empty($userSkillIds)) return 15;
+
+        if (empty($userSkillIds)) {
+            return 15;
+        }
 
         $requiredSkillIds = DB::table('card_skill')->distinct()->pluck('skill_id')->toArray();
-        if (empty($requiredSkillIds)) return 95;
+        if (empty($requiredSkillIds)) {
+            return 95;
+        }
 
         $matches = array_intersect($userSkillIds, $requiredSkillIds);
         $rate = (count($matches) / count($requiredSkillIds)) * 100;
@@ -225,8 +232,8 @@ class DashboardController extends Controller
                     ->where('skill_id', $skill->skill_id)
                     ->update([
                         'proficiency_level' => $newLevel,
-                        'tasks_completed' => 0, 
-                        'expires_at' => $newExpiresAt
+                        'tasks_completed' => 0,
+                        'expires_at' => $newExpiresAt,
                     ]);
             } else {
                 DB::table('user_skill')

@@ -3,17 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\Auth;
-use App\Models\User;
 use App\Models\Badge;
 use App\Models\Skill;
-use Illuminate\Validation\Rule;
+use App\Models\User;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class UserManagementController extends Controller
 {
@@ -28,7 +28,7 @@ class UserManagementController extends Controller
         return Inertia::render('Admin/UserManagement', [
             'users' => $users,
             'allBadges' => $allBadges,
-            'allSkills' => $allSkills
+            'allSkills' => $allSkills,
         ]);
     }
 
@@ -45,7 +45,7 @@ class UserManagementController extends Controller
             'role' => 'required|string|in:user,admin,observer',
         ], [
             // Laravel'in standart İngilizce hatası yerine bizim mesajımız dönsün
-            'email.unique' => 'Kral, bu e-posta adresi sistemde zaten var, başka dene!' 
+            'email.unique' => 'Kral, bu e-posta adresi sistemde zaten var, başka dene!',
         ]);
 
         // 2. MySQL Duvarına Karşı Kalkan (Try-Catch)
@@ -66,9 +66,9 @@ class UserManagementController extends Controller
                     ->withErrors(['email' => 'Veritabanında bu e-posta ile çakışan bir kayıt var! Lütfen farklı bir e-posta deneyin.'])
                     ->withInput();
             }
-            
+
             // Başka bir SQL hatasıysa sistemi durdur
-            throw $e; 
+            throw $e;
         }
     }
 
@@ -102,7 +102,7 @@ class UserManagementController extends Controller
         ]);
 
         Skill::create([
-            'name' => $validated['name']
+            'name' => $validated['name'],
         ]);
 
         return back()->with('message', 'Skill created successfully! 🎯');
@@ -112,6 +112,7 @@ class UserManagementController extends Controller
     {
         Gate::authorize('manage-users');
         $skill->delete();
+
         return back()->with('message', 'Skill deleted successfully.');
     }
 
@@ -165,7 +166,7 @@ class UserManagementController extends Controller
 
         $request->validate([
             'badge_ids' => 'array',
-            'badge_ids.*' => 'exists:badges,id'
+            'badge_ids.*' => 'exists:badges,id',
         ]);
 
         $syncData = [];
@@ -173,7 +174,7 @@ class UserManagementController extends Controller
             foreach ($request->badge_ids as $id) {
                 $syncData[$id] = [
                     'last_earned_at' => now(),
-                    'expires_at' => now()->addDays(60)
+                    'expires_at' => now()->addDays(60),
                 ];
             }
         }
@@ -199,7 +200,7 @@ class UserManagementController extends Controller
                 $syncData[$skillData['id']] = [
                     'proficiency_level' => $skillData['level'],
                     'tasks_completed' => 0,
-                    'expires_at' => now()->addDays(30)
+                    'expires_at' => now()->addDays(30),
                 ];
             }
         }

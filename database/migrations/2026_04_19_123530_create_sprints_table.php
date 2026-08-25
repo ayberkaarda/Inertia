@@ -11,15 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-    Schema::create('sprints', function (Blueprint $table) {
-        $table->id();
-        $table->string('name');
-        $table->enum('status', ['planned', 'active', 'completed', 'expired'])->default('planned');
-        $table->date('end_date')->nullable(); // Bitiş tarihi
-        $table->string('required_skill')->nullable(); // Basitçe yeteneği string tutalım
-        $table->timestamps();
-    });
-}
+        Schema::create('sprints', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->enum('status', ['planned', 'active', 'completed', 'expired'])->default('planned');
+            $table->date('end_date')->nullable(); // Bitiş tarihi
+            $table->string('required_skill')->nullable(); // Basitçe yeteneği string tutalım
+            $table->timestamps();
+        });
+    }
 
     /**
      * Reverse the migrations.

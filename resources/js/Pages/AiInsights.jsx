@@ -25,11 +25,14 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
 
         try {
             const response = await axios.post('/api/ai/recommendations', {
-                task_description: taskDescription
+                task_description: taskDescription,
             });
             setAiResults(response.data.recommendations);
         } catch (err) {
-            setError(err.response?.data?.error || 'Yapay Zeka motoruyla iletişim kurulurken bir hata oluştu.');
+            setError(
+                err.response?.data?.error ||
+                    'Yapay Zeka motoruyla iletişim kurulurken bir hata oluştu.',
+            );
         } finally {
             setLoading(false);
         }
@@ -37,7 +40,9 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
 
     // 🌟 SAYFALAMA HESAPLAMALARI
     const totalPages = aiResults ? Math.ceil(aiResults.length / itemsPerPage) : 0;
-    const currentResults = aiResults ? aiResults.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage) : [];
+    const currentResults = aiResults
+        ? aiResults.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+        : [];
 
     const handleNextPage = () => {
         if (currentPage < totalPages) setCurrentPage(currentPage + 1);
@@ -52,14 +57,15 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
             <Head title="AI Insights" />
 
             <div className="flex flex-col gap-4 sm:gap-8 pb-6 sm:pb-10 px-1 sm:px-0 mt-2 sm:mt-0">
-                
                 {/* 🧠 KAGGER ML GÖREV EŞLEŞTİRME MOTORU BİLEŞENİ */}
                 <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col relative overflow-hidden">
                     <h3 className="text-white font-black text-base sm:text-lg tracking-tight mb-2 uppercase relative z-10 flex items-center gap-2">
                         🧠 Kaggle Predictive Matcher
                     </h3>
                     <p className="text-slate-400 text-xs sm:text-sm mb-4 relative z-10">
-                        Choose a project task and let our AI analyze the required skills to recommend the best-suited team members from your talent pool. Just describe the task, and watch the magic happen!
+                        Choose a project task and let our AI analyze the required skills to
+                        recommend the best-suited team members from your talent pool. Just describe
+                        the task, and watch the magic happen!
                     </p>
 
                     <form onSubmit={handleAiMatch} className="space-y-4 relative z-10">
@@ -90,7 +96,6 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                     {/* 🚀 AI SONUÇLARI PANELİ */}
                     {aiResults && (
                         <div className="mt-6 space-y-4 relative z-10 border-t border-white/10 pt-4 animate-fadeIn">
-                            
                             <div className="flex justify-between items-center mb-2">
                                 <h4 className="text-xs sm:text-sm font-black text-purple-400 uppercase tracking-wider">
                                     Match Results:
@@ -107,12 +112,12 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                     const isTopMatch = absoluteIdx === 0;
 
                                     return (
-                                        <Link 
+                                        <Link
                                             href={route('user.profile', result.user_id)}
-                                            key={result.user_id} 
+                                            key={result.user_id}
                                             className={`group block p-3 sm:p-4 rounded-xl border transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_20px_rgba(168,85,247,0.15)] cursor-pointer ${
-                                                isTopMatch 
-                                                    ? 'border-emerald-500/40 bg-emerald-500/5 shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
+                                                isTopMatch
+                                                    ? 'border-emerald-500/40 bg-emerald-500/5 shadow-[0_0_15px_rgba(16,185,129,0.1)]'
                                                     : 'border-white/5 bg-white/5 hover:bg-white/10'
                                             }`}
                                         >
@@ -121,37 +126,48 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                                     <span className="font-bold text-xs sm:text-sm text-slate-200 block truncate group-hover:text-purple-400 transition-colors">
                                                         {result.name} {isTopMatch && '👑'}
                                                     </span>
-                                                    
+
                                                     {/* YETENEK VE ROZETLERİN BİRLEŞTİĞİ ALAN */}
                                                     <div className="flex flex-wrap gap-1 mt-1.5">
                                                         {/* 1. Önce Yetenekleri (Skills) Mor Renkte Bas */}
-                                                        {result.matched_skills && result.matched_skills.map((s, i) => (
-                                                            <span key={`skill-${i}`} className="text-[8px] sm:text-[9px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/20 font-bold uppercase shadow-sm">
-                                                                {s}
-                                                            </span>
-                                                        ))}
-                                                        
-                                                        {/* 2. Sonra Rozetleri (Badges) Turuncu Renkte Bas */}
-                                                        {result.badges && result.badges.map((badge, i) => (
-                                                            <span key={`badge-${i}`} className="text-[8px] sm:text-[9px] bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20 font-bold uppercase shadow-sm flex items-center gap-1">
-                                                                {badge}
-                                                            </span>
-                                                        ))}
-                                                    </div>
+                                                        {result.matched_skills &&
+                                                            result.matched_skills.map((s, i) => (
+                                                                <span
+                                                                    key={`skill-${i}`}
+                                                                    className="text-[8px] sm:text-[9px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/20 font-bold uppercase shadow-sm"
+                                                                >
+                                                                    {s}
+                                                                </span>
+                                                            ))}
 
+                                                        {/* 2. Sonra Rozetleri (Badges) Turuncu Renkte Bas */}
+                                                        {result.badges &&
+                                                            result.badges.map((badge, i) => (
+                                                                <span
+                                                                    key={`badge-${i}`}
+                                                                    className="text-[8px] sm:text-[9px] bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20 font-bold uppercase shadow-sm flex items-center gap-1"
+                                                                >
+                                                                    {badge}
+                                                                </span>
+                                                            ))}
+                                                    </div>
                                                 </div>
                                                 <div className="text-right shrink-0">
-                                                    <span className={`text-base sm:text-lg font-black ${result.match_score > 70 ? 'text-emerald-400' : result.match_score > 40 ? 'text-amber-400' : 'text-slate-400'}`}>
+                                                    <span
+                                                        className={`text-base sm:text-lg font-black ${result.match_score > 70 ? 'text-emerald-400' : result.match_score > 40 ? 'text-amber-400' : 'text-slate-400'}`}
+                                                    >
                                                         %{result.match_score}
                                                     </span>
-                                                    <span className="text-[8px] text-slate-500 block uppercase font-bold tracking-tighter">Match</span>
+                                                    <span className="text-[8px] text-slate-500 block uppercase font-bold tracking-tighter">
+                                                        Match
+                                                    </span>
                                                 </div>
                                             </div>
-                                            
+
                                             {/* İlerleme Çubuğu */}
                                             <div className="w-full bg-white/5 h-1 rounded-full mt-3 overflow-hidden">
-                                                <div 
-                                                    className={`h-full transition-all duration-1000 ${isTopMatch ? 'bg-emerald-500' : 'bg-purple-500'}`} 
+                                                <div
+                                                    className={`h-full transition-all duration-1000 ${isTopMatch ? 'bg-emerald-500' : 'bg-purple-500'}`}
                                                     style={{ width: `${result.match_score}%` }}
                                                 />
                                             </div>
@@ -168,8 +184,18 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                         disabled={currentPage === 1}
                                         className="p-2 sm:p-2.5 rounded-full bg-[#160d33] hover:bg-purple-500/20 border border-purple-500/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300"
                                     >
-                                        <svg className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M15 19l-7-7 7-7" />
+                                        <svg
+                                            className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                strokeWidth="3"
+                                                d="M15 19l-7-7 7-7"
+                                            />
                                         </svg>
                                     </button>
 
@@ -182,20 +208,31 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                         disabled={currentPage === totalPages}
                                         className="p-2 sm:p-2.5 rounded-full bg-[#160d33] hover:bg-purple-500/20 border border-purple-500/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300"
                                     >
-                                        <svg className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M9 5l7 7-7 7" />
+                                        <svg
+                                            className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                strokeWidth="3"
+                                                d="M9 5l7 7-7 7"
+                                            />
                                         </svg>
                                     </button>
                                 </div>
                             )}
-
                         </div>
                     )}
                 </div>
 
                 {/* 📌 Talent Optimization Matrix (Gerçek Veri) */}
                 <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col relative overflow-hidden">
-                    <h3 className="text-white font-black text-base sm:text-lg tracking-tight mb-4 sm:mb-6 uppercase relative z-10">Talent Optimization Matrix</h3>
+                    <h3 className="text-white font-black text-base sm:text-lg tracking-tight mb-4 sm:mb-6 uppercase relative z-10">
+                        Talent Optimization Matrix
+                    </h3>
 
                     <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-purple-500/20 relative z-10 pb-2">
                         <table className="w-full text-left border-collapse min-w-[600px] sm:min-w-full">
@@ -210,13 +247,28 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                             </thead>
                             <tbody className="divide-y divide-white/5">
                                 {dbTalent.map((employee, idx) => (
-                                    <tr key={idx} className="group hover:bg-white/5 transition-colors">
+                                    <tr
+                                        key={idx}
+                                        className="group hover:bg-white/5 transition-colors"
+                                    >
                                         <td className="py-3 sm:py-4 pl-2">
-                                            <Link href={employee.id ? route('user.profile', employee.id) : '#'} className="flex items-center gap-3 sm:gap-4 group/profile w-fit">
+                                            <Link
+                                                href={
+                                                    employee.id
+                                                        ? route('user.profile', employee.id)
+                                                        : '#'
+                                                }
+                                                className="flex items-center gap-3 sm:gap-4 group/profile w-fit"
+                                            >
                                                 <div className="relative transform transition-transform duration-300 group-hover/profile:scale-105 shrink-0">
-                                                    <img 
-                                                        src={employee.avatar ? `/storage/${employee.avatar}` : `https://ui-avatars.com/api/?name=${employee.name}&background=1a0b2e&color=8b5cf6&bold=true`} 
-                                                        className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl border border-purple-500/30 object-cover shadow-[0_0_10px_rgba(168,85,247,0)] group-hover/profile:shadow-[0_0_15px_rgba(168,85,247,0.4)] transition-shadow"/>
+                                                    <img
+                                                        src={
+                                                            employee.avatar
+                                                                ? `/storage/${employee.avatar}`
+                                                                : `https://ui-avatars.com/api/?name=${employee.name}&background=1a0b2e&color=8b5cf6&bold=true`
+                                                        }
+                                                        className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl border border-purple-500/30 object-cover shadow-[0_0_10px_rgba(168,85,247,0)] group-hover/profile:shadow-[0_0_15px_rgba(168,85,247,0.4)] transition-shadow"
+                                                    />
                                                     <div className="absolute -bottom-1 -right-1 w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 bg-[#160d33] rounded-full flex items-center justify-center">
                                                         <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-emerald-500 rounded-full animate-pulse"></div>
                                                     </div>
@@ -234,17 +286,26 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                         <td className="py-3 sm:py-4">
                                             <div className="flex flex-wrap gap-1">
                                                 {employee.skills.map((skill, i) => (
-                                                    <span key={i} className="text-[9px] sm:text-[10px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/20 font-bold uppercase whitespace-nowrap">{skill}</span>
+                                                    <span
+                                                        key={i}
+                                                        className="text-[9px] sm:text-[10px] bg-purple-500/10 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/20 font-bold uppercase whitespace-nowrap"
+                                                    >
+                                                        {skill}
+                                                    </span>
                                                 ))}
                                             </div>
                                         </td>
                                         <td className="py-3 sm:py-4">
-                                            <span className={`text-xs font-black ${employee.performance > 70 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                                            <span
+                                                className={`text-xs font-black ${employee.performance > 70 ? 'text-emerald-400' : 'text-amber-400'}`}
+                                            >
                                                 %{employee.performance}
                                             </span>
                                         </td>
                                         <td className="py-3 sm:py-4">
-                                            <span className={`text-xs font-bold whitespace-nowrap ${employee.growth_raw > 0 ? 'text-emerald-400' : employee.growth_raw < 0 ? 'text-pink-500' : 'text-slate-400'}`}>
+                                            <span
+                                                className={`text-xs font-bold whitespace-nowrap ${employee.growth_raw > 0 ? 'text-emerald-400' : employee.growth_raw < 0 ? 'text-pink-500' : 'text-slate-400'}`}
+                                            >
                                                 {employee.growth} Skill Gain
                                             </span>
                                         </td>
@@ -258,8 +319,12 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                 {/* 📌 Projects Insights (Gerçek Veri) */}
                 <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col relative overflow-hidden">
                     <div className="flex justify-between items-center mb-4 sm:mb-6 relative z-10">
-                        <h3 className="text-white font-black text-base sm:text-lg tracking-tight uppercase">Project Insights</h3>
-                        <span className="text-slate-500 cursor-pointer hover:text-white text-lg sm:text-xl">⋮</span>
+                        <h3 className="text-white font-black text-base sm:text-lg tracking-tight uppercase">
+                            Project Insights
+                        </h3>
+                        <span className="text-slate-500 cursor-pointer hover:text-white text-lg sm:text-xl">
+                            ⋮
+                        </span>
                     </div>
 
                     <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-purple-500/20 relative z-10 pb-2">
@@ -268,31 +333,48 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                 <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.1em] border-b border-white/10">
                                     <th className="pb-2 sm:pb-3 pl-2 w-1/4">Task Name</th>
                                     <th className="pb-2 sm:pb-3 w-1/4 text-center">Complexity</th>
-                                    <th className="pb-2 sm:pb-3 w-1/4 text-center">Assignment Reason</th>
+                                    <th className="pb-2 sm:pb-3 w-1/4 text-center">
+                                        Assignment Reason
+                                    </th>
                                     <th className="pb-2 sm:pb-3 w-1/4">Success Confidence</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-white/5">
                                 {dbProjects.map((task, idx) => (
-                                    <tr key={idx} className="group hover:bg-white/5 transition-colors">
+                                    <tr
+                                        key={idx}
+                                        className="group hover:bg-white/5 transition-colors"
+                                    >
                                         <td className="py-3 sm:py-4 pl-2">
-                                            <span className="text-xs font-bold text-slate-200 uppercase tracking-wider truncate block max-w-[140px] sm:max-w-[200px]">{task.name}</span>
+                                            <span className="text-xs font-bold text-slate-200 uppercase tracking-wider truncate block max-w-[140px] sm:max-w-[200px]">
+                                                {task.name}
+                                            </span>
                                         </td>
                                         <td className="py-3 sm:py-4 text-center">
-                                            <span className="text-xs font-black text-white">{task.complexity}★</span>
+                                            <span className="text-xs font-black text-white">
+                                                {task.complexity}★
+                                            </span>
                                         </td>
                                         <td className="py-3 sm:py-4 text-center">
-                                            <span className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-tighter bg-white/5 px-2 py-1 rounded-md whitespace-nowrap">{task.reason}</span>
+                                            <span className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-tighter bg-white/5 px-2 py-1 rounded-md whitespace-nowrap">
+                                                {task.reason}
+                                            </span>
                                         </td>
                                         <td className="py-3 sm:py-4 pr-4">
                                             <div className="flex flex-col gap-1.5 w-full">
                                                 <div className="flex justify-between">
-                                                    <span className={`text-[9px] sm:text-[10px] font-black ${task.confidence > 50 ? 'text-emerald-400' : 'text-pink-400'}`}>%{task.confidence}</span>
-                                                    <span className="text-[7px] sm:text-[8px] text-slate-500 font-bold uppercase tracking-widest">Calculated Risk</span>
+                                                    <span
+                                                        className={`text-[9px] sm:text-[10px] font-black ${task.confidence > 50 ? 'text-emerald-400' : 'text-pink-400'}`}
+                                                    >
+                                                        %{task.confidence}
+                                                    </span>
+                                                    <span className="text-[7px] sm:text-[8px] text-slate-500 font-bold uppercase tracking-widest">
+                                                        Calculated Risk
+                                                    </span>
                                                 </div>
                                                 <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
-                                                    <div 
-                                                        className={`h-full transition-all duration-1000 ${task.confidence > 50 ? 'bg-emerald-500' : 'bg-pink-500'}`} 
+                                                    <div
+                                                        className={`h-full transition-all duration-1000 ${task.confidence > 50 ? 'bg-emerald-500' : 'bg-pink-500'}`}
                                                         style={{ width: `${task.confidence}%` }}
                                                     ></div>
                                                 </div>
@@ -304,7 +386,6 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                         </table>
                     </div>
                 </div>
-
             </div>
         </SidebarHeader>
     );

@@ -1,17 +1,17 @@
 <?php
+
 namespace App\Http\Controllers;
 
+use App\Events\MessageSent;
+use App\Events\MessagesRead;
+use App\Events\NewNotification;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Notification;
 use App\Models\User;
-use App\Models\Notification; 
-use App\Events\MessageSent;
-use App\Events\NewNotification; 
-use App\Events\MessagesRead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
-use Carbon\Carbon;
 
 class ChatController extends Controller
 {
@@ -19,32 +19,32 @@ class ChatController extends Controller
     public function index()
     {
         $userId = Auth::id();
-        
+
         $conversations = Conversation::where('user_one_id', $userId)
             ->orWhere('user_two_id', $userId)
-            ->with(['userOne', 'userTwo', 'messages' => function($query) {
-                $query->latest()->limit(1); 
+            ->with(['userOne', 'userTwo', 'messages' => function ($query) {
+                $query->latest()->limit(1);
             }])
             ->get()
             ->map(function ($conv) use ($userId) {
                 $otherUser = $conv->user_one_id === $userId ? $conv->userTwo : $conv->userOne;
                 $lastMessage = $conv->messages->first();
-                
+
                 return [
                     'id' => $conv->id,
                     'other_user' => [
                         'id' => $otherUser->id,
                         'name' => $otherUser->name,
-                        'avatar' => $otherUser->avatar, 
+                        'avatar' => $otherUser->avatar,
                     ],
                     'last_message' => $lastMessage ? $lastMessage->body : 'No messages yet...',
                     // Uygulama timezone'u ayarlandığı için sadece diffForHumans yeterli
-                    'time' => $lastMessage ? $lastMessage->created_at->diffForHumans() : '', 
+                    'time' => $lastMessage ? $lastMessage->created_at->diffForHumans() : '',
                 ];
             });
 
         return Inertia::render('Chat/Inbox', [
-            'conversations' => $conversations
+            'conversations' => $conversations,
         ]);
     }
 
@@ -59,7 +59,7 @@ class ChatController extends Controller
             $query->where('user_one_id', $receiver->id)->where('user_two_id', $userId);
         })->first();
 
-        if (!$conversation) {
+        if (! $conversation) {
             $conversation = Conversation::create([
                 'user_one_id' => $userId,
                 'user_two_id' => $receiver->id,
@@ -73,10 +73,11 @@ class ChatController extends Controller
 
         broadcast(new MessagesRead($conversation->id, $userId))->toOthers();
 
-        // 🌟 Eski mesajları çekerken sadece H:i formatında alıyoruz. 
+        // 🌟 Eski mesajları çekerken sadece H:i formatında alıyoruz.
         // config/app.php 'Europe/Istanbul' olduğu için otomatik Türkiye saati gelecek.
-        $messages = $conversation->messages()->with('sender')->get()->map(function($msg) {
+        $messages = $conversation->messages()->with('sender')->get()->map(function ($msg) {
             $msg->time = $msg->created_at->format('H:i');
+
             return $msg;
         });
 
@@ -92,7 +93,11 @@ class ChatController extends Controller
     public function markAsRead(Conversation $conversation)
     {
         $userId = Auth::id();
-        
+
+        if ($conversation->user_one_id !== $userId && $conversation->user_two_id !== $userId) {
+            abort(403);
+        }
+
         Message::where('conversation_id', $conversation->id)
             ->where('sender_id', '!=', $userId)
             ->whereNull('read_at')
@@ -106,14 +111,18 @@ class ChatController extends Controller
     // 🌟 MESAJ GÖNDERME
     public function store(Request $request, Conversation $conversation)
     {
-        $request->validate(['body' => 'required|string']);
-
         $userId = Auth::id();
+
+        if ($conversation->user_one_id !== $userId && $conversation->user_two_id !== $userId) {
+            abort(403);
+        }
+
+        $request->validate(['body' => 'required|string|max:5000']);
 
         $message = $conversation->messages()->create([
             'sender_id' => $userId,
             'body' => $request->body,
-            'read_at' => null, 
+            'read_at' => null,
         ]);
 
         $message->load('sender');
@@ -127,14 +136,14 @@ class ChatController extends Controller
 
         $receiverId = $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id;
         $notificationData = json_encode([
-            'text' => Auth::user()->name . " sent you an encrypted message.",
-            'link' => '/chat/' . $userId 
+            'text' => Auth::user()->name.' sent you a message.',
+            'link' => '/chat/'.$userId,
         ]);
 
         $notification = Notification::create([
             'user_id' => $receiverId,
             'type' => 'message',
-            'message' => $notificationData 
+            'message' => $notificationData,
         ]);
 
         broadcast(new NewNotification($notification))->toOthers();
@@ -144,10 +153,10 @@ class ChatController extends Controller
             'conversation_id' => $message->conversation_id,
             'sender_id' => $message->sender_id,
             'body' => $message->body,
-            'read_at' => null, 
+            'read_at' => null,
             'time' => $messageTime,
             'created_at' => $message->created_at->toISOString(),
-            'sender' => $message->sender
-        ]); 
+            'sender' => $message->sender,
+        ]);
     }
 }

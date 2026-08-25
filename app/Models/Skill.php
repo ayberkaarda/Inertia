@@ -13,15 +13,15 @@ class Skill extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'user_skill')
-                    ->withPivot('proficiency_level') // 1-10 arası seviye
-                    ->withTimestamps();
+            ->withPivot('proficiency_level') // 1-10 arası seviye
+            ->withTimestamps();
     }
 
     // Bu yeteneği gerektiren kartlar (görevler)
     public function cards(): BelongsToMany
     {
         return $this->belongsToMany(Card::class, 'card_skill')
-                    ->withPivot('min_required_level')
-                    ->withTimestamps();
+            ->withPivot('min_required_level')
+            ->withTimestamps();
     }
 }

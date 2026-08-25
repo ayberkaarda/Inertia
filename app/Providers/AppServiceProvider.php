@@ -2,12 +2,12 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Notifications\Messages\MailMessage;
 use App\Models\Card;
 use App\Models\User;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
         // 4. Görev (Task) Oluşturma İzni (Admin veya User - Observer hariç)
         // 🌟 DEĞİŞTİRİLDİ: Observer'ın görev oluşturmasını engellemek için kısıtladık.
         Gate::define('create-task', function (User $user) {
-            return $user->role !== 'observer'; 
+            return $user->role !== 'observer';
         });
 
         // 5. Görevi Düzenleme İzni (Sadece Admin VEYA Görevi Oluşturan Kişi)
@@ -46,9 +46,25 @@ class AppServiceProvider extends ServiceProvider
             return ($user->isAdmin() || $user->id === $card->user_id) && $user->role !== 'observer';
         });
 
-        // 7. Görevi Tamamlama İzni (Observer Hariç Herkes)
-        Gate::define('complete-task', function (User $user) {
-            return $user->role !== 'observer'; 
+        // 7. Görevi Tamamlama İzni
+        // 🔒 DEĞİŞTİRİLDİ: Eskiden sadece "observer değilse" idi. Tamamlama işlemi
+        // rozet + XP + level-up motorunu tetikleyip karta ATANMIŞ kişilere ödül
+        // dağıttığı için, alakasız bir kullanıcının başkasının kartını bitirmesi
+        // ödül enflasyonuna açık bir delikti.
+        // Yeni kural: Observer asla; Admin her zaman; diğerleri sadece karta
+        // atanmışlarsa VEYA kartı kendileri oluşturmuşlarsa.
+        // $card null geçilirse (karttan bağımsız genel kontrol) eski davranış korunur.
+        Gate::define('complete-task', function (User $user, ?Card $card = null) {
+            if ($user->role === 'observer') {
+                return false;
+            }
+
+            if ($user->isAdmin() || $card === null) {
+                return true;
+            }
+
+            return $user->id === $card->user_id
+                || $card->users()->whereKey($user->id)->exists();
         });
 
         // Şifre Sıfırlama Mail Yapılandırması
@@ -63,7 +79,7 @@ class AppServiceProvider extends ServiceProvider
                 ], false)))
                 ->line('This password reset link will expire in 60 minutes.')
                 ->line('If you did not request a password reset or did it by mistake, no further action is required.')
-                ->salutation('Best regards, ' . config('app.name'));
+                ->salutation('Best regards, '.config('app.name'));
         });
     }
 }

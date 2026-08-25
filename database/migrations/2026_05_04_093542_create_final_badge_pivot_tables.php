@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         // Eğer badge_card tablosu yoksa oluştur
-        if (!Schema::hasTable('badge_card')) {
+        if (! Schema::hasTable('badge_card')) {
             Schema::create('badge_card', function (Blueprint $table) {
                 $table->foreignId('badge_id')->constrained()->cascadeOnDelete();
                 $table->foreignId('card_id')->constrained()->cascadeOnDelete();
@@ -18,7 +18,7 @@ return new class extends Migration
         }
 
         // Eğer badge_user tablosu yoksa oluştur
-        if (!Schema::hasTable('badge_user')) {
+        if (! Schema::hasTable('badge_user')) {
             Schema::create('badge_user', function (Blueprint $table) {
                 $table->foreignId('badge_id')->constrained()->cascadeOnDelete();
                 $table->foreignId('user_id')->constrained()->cascadeOnDelete();

@@ -9,19 +9,28 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Card extends Model
 {
     protected $fillable = [
-        'list_id', 'title', 'description', 
-        'position', 'complexity_level', 'estimated_hours','actual_hours', 'version', 'sprint_id', 'is_completed'
+        'list_id', 'user_id', 'title', 'description',
+        'position', 'complexity_level', 'estimated_hours', 'actual_hours', 'version', 'sprint_id', 'is_completed',
     ];
 
     protected $casts = [
         'due_date' => 'date',
-        'is_completed' => 'boolean'
+        'is_completed' => 'boolean',
     ];
 
     // Kartın ait olduğu liste
     public function boardList(): BelongsTo
     {
         return $this->belongsTo(BoardList::class, 'list_id');
+    }
+
+    // Kartı oluşturan kullanıcı (creator).
+    // Dikkat: aşağıdaki users() pivot ilişkisi "karta ATANAN" kişilerdir,
+    // bu ilişki ise "kartı OLUŞTURAN" tek kişidir. İsimler bilerek ayrıldı.
+    // NULL olabilir: user_id kolonu eklenmeden önce oluşturulmuş legacy kartlar.
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     // İŞTE EKSİK OLAN VE YENİ EKLEDİĞİMİZ KISIM BURASI:
@@ -35,14 +44,17 @@ class Card extends Model
     public function requiredSkills(): BelongsToMany
     {
         return $this->belongsToMany(Skill::class, 'card_skill')
-                    ->withPivot('min_required_level');
+            ->withPivot('min_required_level');
     }
-    public function sprint() {
-    return $this->belongsTo(Sprint::class);
-}
+
+    public function sprint()
+    {
+        return $this->belongsTo(Sprint::class);
+    }
+
     public function badges()
     {
-    return $this->belongsToMany(Badge::class);
+        return $this->belongsToMany(Badge::class);
     }
 
     /**
@@ -53,8 +65,10 @@ class Card extends Model
     {
         $required = $this->requiredSkills;
         $userSkills = $user->skills->pluck('pivot.proficiency_level', 'id');
-        
-        if ($required->isEmpty()) return 100;
+
+        if ($required->isEmpty()) {
+            return 100;
+        }
 
         $totalMatch = 0;
         foreach ($required as $skill) {

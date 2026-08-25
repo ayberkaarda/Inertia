@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Models\Card;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class AiInsightsController extends Controller
@@ -19,8 +20,8 @@ class AiInsightsController extends Controller
     public function index()
     {
         // 1. Talent Optimization Matrix Verileri (Gerçek Algoritmik Veriler)
-        $dbTalent = User::with('skills')->take(8)->get()->map(function($user) {
-            
+        $dbTalent = User::with('skills')->take(8)->get()->map(function ($user) {
+
             // --- A. GENEL PERFORMANS İNDEKSİ ---
             $completedTasks = DB::table('cards')
                 ->join('card_user', 'cards.id', '=', 'card_user.card_id')
@@ -28,8 +29,8 @@ class AiInsightsController extends Controller
                 ->where('cards.is_completed', true)
                 ->get();
 
-            $performance = $completedTasks->count() > 0 
-                ? min(100, $completedTasks->avg('complexity_level') * 10 + 20) 
+            $performance = $completedTasks->count() > 0
+                ? min(100, $completedTasks->avg('complexity_level') * 10 + 20)
                 : 30; // Görev yoksa taban puan
 
             // --- B. GERÇEK GELİŞİM (GROWTH) HESAPLAMASI ---
@@ -57,22 +58,22 @@ class AiInsightsController extends Controller
             if ($pastScore > 0) {
                 $growthValue = (($recentScore - $pastScore) / $pastScore) * 100;
             } else {
-                $growthValue = $recentScore > 0 ? 15 : 0; 
+                $growthValue = $recentScore > 0 ? 15 : 0;
             }
 
             // Değeri yuvarla ve UI için formatla
             $growthValue = round($growthValue);
-            $growthDisplay = ($growthValue > 0 ? '+' : '') . $growthValue . '%';
+            $growthDisplay = ($growthValue > 0 ? '+' : '').$growthValue.'%';
 
             return [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'avatar' => $user->avatar,  
+                'avatar' => $user->avatar,
                 'skills' => $user->skills->pluck('name')->take(2)->toArray() ?: ['Generalist'],
                 'performance' => round($performance),
                 'growth' => $growthDisplay,
-                'growth_raw' => $growthValue
+                'growth_raw' => $growthValue,
             ];
         });
 
@@ -85,17 +86,17 @@ class AiInsightsController extends Controller
             ->latest()
             ->take(6)
             ->get()
-            ->map(function($card) {
-                
+            ->map(function ($card) {
+
                 // --- 1. Eşleşme Skoru (Confidence) Hesaplama ---
-                $reqSkills = $card->requiredSkills->pluck('name')->map(fn($s) => strtolower($s))->toArray();
+                $reqSkills = $card->requiredSkills->pluck('name')->map(fn ($s) => strtolower($s))->toArray();
                 $assignedUsers = $card->users;
 
                 if ($assignedUsers->isEmpty()) {
                     // Görev kimseye atanmamışsa güven skoru düşük olur (Örn: 20 ile 40 arası)
                     $confidence = max(15, 50 - ($card->complexity_level * 5));
                     $reason = 'Unassigned Risk';
-                } else if (empty($reqSkills)) {
+                } elseif (empty($reqSkills)) {
                     // Görev atanmış ama özel bir yetenek gerektirmiyorsa, zorluğa göre ortalama bir güven ver
                     $confidence = max(50, 90 - ($card->complexity_level * 4));
                     $reason = 'General Task';
@@ -104,25 +105,29 @@ class AiInsightsController extends Controller
                     $totalMatchRate = 0;
                     foreach ($assignedUsers as $user) {
                         $userKeywords = array_merge(
-                            $user->skills->pluck('name')->map(fn($s) => strtolower($s))->toArray(),
-                            $user->badges->pluck('name')->map(fn($b) => strtolower($b))->toArray()
+                            $user->skills->pluck('name')->map(fn ($s) => strtolower($s))->toArray(),
+                            $user->badges->pluck('name')->map(fn ($b) => strtolower($b))->toArray()
                         );
-                        
+
                         $intersect = array_intersect($userKeywords, $reqSkills);
                         $totalMatchRate += (count($intersect) / count($reqSkills)) * 100;
                     }
-                    
+
                     // Atanan kişilerin ortalama eşleşme yüzdesi
                     $avgMatchRate = $totalMatchRate / $assignedUsers->count();
-                    
+
                     // Zorluk çarpanı ekle (Görev kolaysa güven biraz daha artar, zorsa azalır)
-                    $difficultyModifier = (5 - $card->complexity_level) * 2; 
-                    
+                    $difficultyModifier = (5 - $card->complexity_level) * 2;
+
                     $confidence = min(99, max(10, round($avgMatchRate + $difficultyModifier)));
-                    
-                    if ($confidence >= 80) $reason = 'High Synergy';
-                    elseif ($confidence >= 50) $reason = 'Skill Balanced';
-                    else $reason = 'Skill Gap Detected';
+
+                    if ($confidence >= 80) {
+                        $reason = 'High Synergy';
+                    } elseif ($confidence >= 50) {
+                        $reason = 'Skill Balanced';
+                    } else {
+                        $reason = 'Skill Gap Detected';
+                    }
                 }
 
                 // Ekrana yansıt
@@ -130,13 +135,13 @@ class AiInsightsController extends Controller
                     'name' => $card->title,
                     'complexity' => $card->complexity_level,
                     'reason' => $reason,
-                    'confidence' => $confidence
+                    'confidence' => $confidence,
                 ];
             });
 
         return Inertia::render('AiInsights', [
             'dbTalent' => $dbTalent,
-            'dbProjects' => $dbProjects
+            'dbProjects' => $dbProjects,
         ]);
     }
 
@@ -146,7 +151,7 @@ class AiInsightsController extends Controller
     public function getRecommendations(Request $request)
     {
         $request->validate([
-            'task_description' => 'required|string|min:5'
+            'task_description' => 'required|string|min:5',
         ]);
 
         $taskDescription = $request->input('task_description');
@@ -155,19 +160,21 @@ class AiInsightsController extends Controller
         $users = User::with(['skills', 'badges'])->get()->map(function ($user) {
             $userSkills = $user->skills->pluck('name')->toArray();
             $userBadges = $user->badges->pluck('name')->toArray();
+
             return [
                 'id' => $user->id,
                 'name' => $user->name,
                 // AI'nin ikisini de taraması için birleştiriyoruz
-                'skills' => array_merge($userSkills, $userBadges) ?: ['Generalist'] 
+                'skills' => array_merge($userSkills, $userBadges) ?: ['Generalist'],
             ];
         });
 
         try {
-            $response = Http::timeout(5)->post('http://127.0.0.1:5000/api/recommend-user', [
-                'task_description' => $taskDescription,
-                'users' => $users->toArray()
-            ]);
+            $response = Http::timeout(config('services.ai_engine.timeout'))
+                ->post(config('services.ai_engine.url').'/api/recommend-user', [
+                    'task_description' => $taskDescription,
+                    'users' => $users->toArray(),
+                ]);
 
             if ($response->successful()) {
                 $aiData = $response->json();
@@ -178,7 +185,7 @@ class AiInsightsController extends Controller
 
                 foreach ($aiData['recommendations'] as &$rec) {
                     $user = $usersDb->get($rec['user_id']);
-                    
+
                     if ($user) {
                         $actualSkills = $user->skills->pluck('name')->toArray();
                         $actualBadges = $user->badges->pluck('name')->toArray();
@@ -189,17 +196,20 @@ class AiInsightsController extends Controller
                             $rec['badges'] = ['🛡️ Rookie', '🌱 Fast Learner'];
                         } else {
                             // Değilse gerçek verileri ata
-                            $rec['matched_skills'] = $actualSkills; 
-                            $rec['badges'] = $actualBadges; 
+                            $rec['matched_skills'] = $actualSkills;
+                            $rec['badges'] = $actualBadges;
                         }
                     }
                 }
 
                 return response()->json($aiData);
             }
+
             return response()->json(['error' => 'FastAPI server is not responding.'], 502);
         } catch (\Exception $e) {
-            return response()->json(['error' => 'AI Server Down.', 'details' => $e->getMessage()], 500);
+            Log::error('AI engine request failed: '.$e->getMessage());
+
+            return response()->json(['error' => 'AI Server Down.'], 500);
         }
     }
 }

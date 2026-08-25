@@ -16,10 +16,10 @@ class Badge extends Model
     {
         if ($this->icon) {
             // Eğer resim yüklendiyse public/storage klasöründen yolunu ver
-            return asset('storage/' . $this->icon);
+            return asset('storage/'.$this->icon);
         }
-        
+
         // Eğer resim yüklenmemişse varsayılan bir yıldız veya boş rozet resmi göster
-        return asset('assets/images/default-badge.png'); 
+        return asset('assets/images/default-badge.png');
     }
 }
