@@ -1,0 +1,142 @@
+name: CI
+
+on:
+    push:
+    pull_request:
+
+# Aynı ref üzerinde üst üste binen koşuları iptal et (ilk koşu yine de tamamlanır).
+concurrency:
+    group: ci-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    # ---------------------------------------------------------------------------
+    # PHP / Laravel 12 (PHP 8.4)
+    # ---------------------------------------------------------------------------
+    php:
+        name: PHP (lint + phpstan + tests)
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Setup PHP 8.4
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  # pdo_sqlite + sqlite3: phpunit.xml testleri sqlite :memory: üzerinde
+                  # zorluyor (<env force="true"> + <server> girdileri), bu yüzden MySQL
+                  # service container'a gerek yok.
+                  extensions: pdo_mysql, pdo_sqlite, sqlite3, mbstring, bcmath, gd, zip, intl, pcntl
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Install Composer dependencies
+              uses: ramsey/composer-install@v4
+              with:
+                  composer-options: '--prefer-dist --no-interaction --no-progress'
+
+            - name: Prepare .env
+              run: |
+                  cp .env.example .env
+                  php artisan key:generate
+
+            - name: composer lint (pint --test)
+              run: composer lint
+
+            - name: composer analyse (phpstan level 5 + baseline)
+              run: composer analyse
+
+            - name: php artisan test
+              run: php artisan test
+
+    # ---------------------------------------------------------------------------
+    # JS / React + Vite (Node 24) — lint, format, test ve build tek job'ta.
+    # node_modules bir kez kurulup dört adımda da kullanılıyor.
+    # ---------------------------------------------------------------------------
+    js:
+        name: JS (lint + format + tests + build)
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Setup Node 24
+              uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+                  cache: npm
+
+            # Peer çakışması (eslint-plugin-react@7.37.5 peer olarak eslint ^9.7'de
+            # kalmış, proje eslint@10.x kullanıyor) repo kökündeki .npmrc'deki
+            # `legacy-peer-deps=true` ile çözülüyor. Bayrak burada tekrarlanmıyor:
+            # .npmrc tek kaynak, böylece CI ile geliştiricinin yerel `npm ci`'ı
+            # birebir aynı davranıyor. Eklenti ESLint 10'u destekleyince .npmrc
+            # kaldırılacak ve bu adımda değişiklik gerekmeyecek.
+            - name: Install npm dependencies
+              run: npm ci
+
+            - name: npm run lint (eslint)
+              run: npm run lint
+
+            - name: npm run format:check (prettier)
+              run: npm run format:check
+
+            - name: npm run test (vitest run)
+              run: npm run test
+
+            # vite build sırasında VITE_APP_NAME / VITE_REVERB_* değişkenlerinin
+            # bundle'a gerçek değerlerle inline edilmesi için .env gerekli.
+            # APP_KEY Vite tarafından kullanılmıyor -> key:generate gerekmiyor.
+            - name: Prepare .env for the build
+              run: cp .env.example .env
+
+            - name: npm run build (vite build)
+              run: npm run build
+
+    # ---------------------------------------------------------------------------
+    # Python / FastAPI ai-engine (Python 3.13)
+    # ---------------------------------------------------------------------------
+    python:
+        name: Python (ruff + mypy + pytest)
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: ai-engine
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Setup Python 3.13
+              uses: actions/setup-python@v7
+              with:
+                  python-version: '3.13'
+                  cache: pip
+                  cache-dependency-path: |
+                      ai-engine/requirements.txt
+                      ai-engine/requirements-dev.txt
+
+            # Dev araçları (ruff/mypy/pytest) runtime imajına gömülü DEĞİL —
+            # her ikisi de açıkça kurulmalı.
+            - name: Install dependencies
+              run: |
+                  python -m pip install --upgrade pip
+                  pip install -r requirements.txt -r requirements-dev.txt
+
+            - name: ruff check
+              run: ruff check .
+
+            - name: ruff format --check
+              run: ruff format --check .
+
+            - name: mypy
+              run: mypy .
+
+            - name: pytest
+              run: pytest
