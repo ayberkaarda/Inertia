@@ -42,32 +42,7 @@ class DatabaseIntegrityTest extends TestCase
     {
         $owner = User::factory()->create(['role' => 'admin']);
 
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'DI Workspace',
-            'slug' => 'di-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'DI Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $listId = DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         return DB::table('cards')->insertGetId([
-            'list_id' => $listId,
             'title' => 'DI Card',
             'position' => 0,
             'complexity_level' => 1,

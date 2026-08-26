@@ -25,8 +25,6 @@ use Illuminate\Notifications\Notifiable;
  * @property-read float|int $average_skill_level
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Skill> $active_skills
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Badge> $active_badges
- * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Workspace> $ownedWorkspaces
- * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Board> $boards
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Skill> $skills
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Badge> $badges
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Card> $tasks
@@ -46,21 +44,6 @@ class User extends Authenticatable
     ];
 
     protected $appends = ['developer_title', 'talent_score'];
-
-    public function ownedWorkspaces(): HasMany
-    {
-        return $this->hasMany(Workspace::class, 'owner_id');
-    }
-
-    // withTimestamps(): board_user şeması timestamps() ile geldi ve
-    // Board::users() tarafı zaten withTimestamps() kullanıyordu; bu taraf
-    // (User::boards()) eksikti — user_skill'de görülenle aynı asimetri deseni.
-    public function boards(): BelongsToMany
-    {
-        return $this->belongsToMany(Board::class)
-            ->withPivot('role')
-            ->withTimestamps();
-    }
 
     // 🌟 GÜNCELLENDİ: expires_at pivot tablosuna eklendi
     //

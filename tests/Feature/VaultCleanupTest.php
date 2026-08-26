@@ -8,7 +8,6 @@ use App\Models\Sprint;
 use App\Models\SprintFile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -26,35 +25,6 @@ class VaultCleanupTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Cleanup Workspace',
-            'slug' => 'cleanup-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Cleanup Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -68,10 +38,9 @@ class VaultCleanupTest extends TestCase
         ], $attributes));
     }
 
-    private function assignUserToSprint(Sprint $sprint, User $user, int $listId): void
+    private function assignUserToSprint(Sprint $sprint, User $user): void
     {
         Card::create([
-            'list_id' => $listId,
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
             'description' => '',
@@ -107,10 +76,9 @@ class VaultCleanupTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $file = $this->makeStoredFile($sprint, $member);
         $path = $file->file_path;
 
@@ -135,10 +103,9 @@ class VaultCleanupTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $file = $this->makeStoredFile($sprint, $member);
 
         $fired = [];
@@ -167,10 +134,9 @@ class VaultCleanupTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $first = $this->makeStoredFile($sprint, $member);
         $second = $this->makeStoredFile($sprint, $member);
 
@@ -185,12 +151,11 @@ class VaultCleanupTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $doomed = $this->makeSprint(['name' => 'Doomed']);
         $survivor = $this->makeSprint(['name' => 'Survivor']);
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($doomed, $member, $listId);
-        $this->assignUserToSprint($survivor, $member, $listId);
+        $this->assignUserToSprint($doomed, $member);
+        $this->assignUserToSprint($survivor, $member);
 
         $doomedFile = $this->makeStoredFile($doomed, $member);
         $survivingFile = $this->makeStoredFile($survivor, $member);
@@ -229,10 +194,9 @@ class VaultCleanupTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $tracked = $this->makeStoredFile($sprint, $member);
 
         Storage::disk('local')->put('dropbox/9/orphan.pdf', 'NOBODY OWNS ME');

@@ -29,35 +29,6 @@ class QueryEfficiencyTest extends TestCase
     // Model::create kullanılıyor)
     // ------------------------------------------------------------------
 
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'QE Workspace',
-            'slug' => 'qe-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'QE Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function makeSkill(): int
     {
         return DB::table('skills')->insertGetId([
@@ -107,7 +78,7 @@ class QueryEfficiencyTest extends TestCase
      * (böylece ölçümler yalnızca "kullanıcı/kart sayısı" değişkenini test eder,
      * kapsam dışı diğer N+1'leri -sprint sayısı gibi- kirletmez).
      */
-    private function equipUser(User $user, int $listId, int $sprintId, int $skillId, array $badgeIds, int $cardCount = 2): void
+    private function equipUser(User $user, int $sprintId, int $skillId, array $badgeIds, int $cardCount = 2): void
     {
         DB::table('user_skill')->insert([
             'user_id' => $user->id,
@@ -133,7 +104,6 @@ class QueryEfficiencyTest extends TestCase
 
         for ($i = 0; $i < $cardCount; $i++) {
             $card = Card::create([
-                'list_id' => $listId,
                 'sprint_id' => $sprintId,
                 'title' => 'Task '.$user->id.'-'.$i,
                 'description' => '',
@@ -181,17 +151,15 @@ class QueryEfficiencyTest extends TestCase
 
     public function test_ai_insights_endpoint_returns_ok_with_expected_shape(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill();
         $badgeIds = $this->makeBadgesPerCategory();
 
         $me = User::factory()->create(['role' => 'user']);
-        $this->equipUser($me, $listId, $sprintId, $skillId, $badgeIds, 2);
+        $this->equipUser($me, $sprintId, $skillId, $badgeIds, 2);
 
         // dbProjects için tamamlanmamış, aktif sprinte bağlı bir görev daha
         Card::create([
-            'list_id' => $listId,
             'sprint_id' => $sprintId,
             'title' => 'Open Task',
             'description' => '',
@@ -225,18 +193,17 @@ class QueryEfficiencyTest extends TestCase
 
     public function test_ai_insights_query_count_does_not_grow_with_user_count(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill();
         $badgeIds = $this->makeBadgesPerCategory();
 
         $me = User::factory()->create(['role' => 'user']);
-        $this->equipUser($me, $listId, $sprintId, $skillId, $badgeIds, 2);
+        $this->equipUser($me, $sprintId, $skillId, $badgeIds, 2);
 
         // "ben" dahil toplam 3 kullanıcı (User::take(8) sınırının altında)
         for ($i = 0; $i < 2; $i++) {
             $u = User::factory()->create(['role' => 'user']);
-            $this->equipUser($u, $listId, $sprintId, $skillId, $badgeIds, 2);
+            $this->equipUser($u, $sprintId, $skillId, $badgeIds, 2);
         }
 
         $countWith3Users = $this->countQueries(function () use ($me) {
@@ -246,7 +213,7 @@ class QueryEfficiencyTest extends TestCase
         // 3 kullanıcı daha ekle (toplam 6, hâlâ take(8) sınırının altında)
         for ($i = 0; $i < 3; $i++) {
             $u = User::factory()->create(['role' => 'user']);
-            $this->equipUser($u, $listId, $sprintId, $skillId, $badgeIds, 2);
+            $this->equipUser($u, $sprintId, $skillId, $badgeIds, 2);
         }
 
         $countWith6Users = $this->countQueries(function () use ($me) {
@@ -267,13 +234,12 @@ class QueryEfficiencyTest extends TestCase
 
     public function test_talent_matrix_endpoint_returns_ok_with_expected_shape(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill();
         $badgeIds = $this->makeBadgesPerCategory();
 
         $me = User::factory()->create(['role' => 'user']);
-        $this->equipUser($me, $listId, $sprintId, $skillId, $badgeIds, 2);
+        $this->equipUser($me, $sprintId, $skillId, $badgeIds, 2);
 
         $response = $this->actingAs($me)->get(route('talent-matrix.index'));
 
@@ -302,7 +268,6 @@ class QueryEfficiencyTest extends TestCase
 
     public function test_talent_matrix_query_count_does_not_grow_with_category_or_card_count(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill();
 
@@ -315,7 +280,7 @@ class QueryEfficiencyTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ])];
-        $this->equipUser($me, $listId, $sprintId, $skillId, $oneCategory, 2);
+        $this->equipUser($me, $sprintId, $skillId, $oneCategory, 2);
 
         $countWith1Category = $this->countQueries(function () use ($me) {
             $this->actingAs($me)->get(route('talent-matrix.index'))->assertOk();
@@ -344,7 +309,6 @@ class QueryEfficiencyTest extends TestCase
         }
         for ($i = 0; $i < 20; $i++) {
             $card = Card::create([
-                'list_id' => $listId,
                 'sprint_id' => $sprintId,
                 'title' => 'Extra Task '.$i,
                 'description' => '',
@@ -371,7 +335,6 @@ class QueryEfficiencyTest extends TestCase
 
     public function test_talent_matrix_badge_history_ids_are_deterministic_and_unique(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill();
 
@@ -384,7 +347,7 @@ class QueryEfficiencyTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->equipUser($me, $listId, $sprintId, $skillId, ['frontend' => $badgeId], 1);
+        $this->equipUser($me, $sprintId, $skillId, ['frontend' => $badgeId], 1);
 
         // badge_user tablosunda (user_id, badge_id) unique constraint ile
         // korunuyor, yani aynı rozet için ikinci bir satır açılamaz. Burada
@@ -438,13 +401,12 @@ class QueryEfficiencyTest extends TestCase
 
     public function test_workspace_endpoint_returns_ok_with_expected_shape(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill();
         $badgeIds = $this->makeBadgesPerCategory();
 
         $me = User::factory()->create(['role' => 'user']);
-        $this->equipUser($me, $listId, $sprintId, $skillId, $badgeIds, 2);
+        $this->equipUser($me, $sprintId, $skillId, $badgeIds, 2);
 
         $response = $this->actingAs($me)->get(route('workspaces.index'));
 
@@ -452,7 +414,7 @@ class QueryEfficiencyTest extends TestCase
         $response->assertInertia(fn ($page) => $page
             ->component('Workspaces/Index')
             ->has('dbStats')
-            ->has('dbBoards')
+            ->has('dbSprints')
             ->has('dbAuthors')
         );
 
@@ -471,7 +433,6 @@ class QueryEfficiencyTest extends TestCase
 
     public function test_workspace_query_count_does_not_grow_with_author_count(): void
     {
-        $listId = $this->seedBoardList();
         // Tek bir sprint'i yeniden kullanıyoruz: WorkspaceController'daki
         // "Active Boards" bölümü (satır 41-57) bu görevin kapsamı dışında
         // (audit'te işaretlenmedi) ve sprint sayısıyla ayrı bir N+1 taşıyor;
@@ -482,12 +443,12 @@ class QueryEfficiencyTest extends TestCase
         $badgeIds = $this->makeBadgesPerCategory();
 
         $me = User::factory()->create(['role' => 'user']);
-        $this->equipUser($me, $listId, $sprintId, $skillId, $badgeIds, 2);
+        $this->equipUser($me, $sprintId, $skillId, $badgeIds, 2);
 
         // Toplam 3 kullanıcı (User::take(6) sınırının altında)
         for ($i = 0; $i < 2; $i++) {
             $u = User::factory()->create(['role' => 'user']);
-            $this->equipUser($u, $listId, $sprintId, $skillId, $badgeIds, 2);
+            $this->equipUser($u, $sprintId, $skillId, $badgeIds, 2);
         }
 
         $countWith3Authors = $this->countQueries(function () use ($me) {
@@ -497,7 +458,7 @@ class QueryEfficiencyTest extends TestCase
         // Toplam 6 kullanıcı (User::take(6) sınırına tam ulaşır)
         for ($i = 0; $i < 3; $i++) {
             $u = User::factory()->create(['role' => 'user']);
-            $this->equipUser($u, $listId, $sprintId, $skillId, $badgeIds, 2);
+            $this->equipUser($u, $sprintId, $skillId, $badgeIds, 2);
         }
 
         $countWith6Authors = $this->countQueries(function () use ($me) {

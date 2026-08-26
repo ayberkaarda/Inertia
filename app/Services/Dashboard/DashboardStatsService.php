@@ -6,7 +6,6 @@ use App\Models\Card;
 use App\Models\Skill;
 use App\Models\Sprint;
 use App\Models\User;
-use App\Models\Workspace;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -90,7 +89,6 @@ class DashboardStatsService
             'dbTalent' => User::all(['id', 'name', 'email', 'avatar']),
             'notifications' => $user->notifications()->latest()->take(10)->get(),
 
-            'search_workspaces' => Workspace::latest()->take(20)->get(['id', 'name', 'slug']),
             'search_tasks' => Card::with('requiredSkills')->latest()->take(50)->get(),
             'search_users' => User::latest()->take(50)->get(['id', 'name', 'email', 'avatar']),
             'search_sprints' => Sprint::latest()->take(20)->get(['id', 'name', 'status']),

@@ -9,7 +9,8 @@ use App\Models\Sprint;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
+use Illuminate\Support\Facades\Schema;
+use ReflectionClass;
 use Tests\TestCase;
 
 /**
@@ -24,39 +25,6 @@ class CreateSprintTaskActionTest extends TestCase
         return app(CreateSprintTaskAction::class);
     }
 
-    /**
-     * Sprint görevleri sabit list_id'ye yazıldığı için testte o id'yi taşıyan
-     * workspace -> board -> list zincirini elle kuruyoruz.
-     */
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'WS',
-            'slug' => 'ws-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function makeSprint(string $requiredSkill = ''): Sprint
     {
         return Sprint::create([
@@ -69,7 +37,6 @@ class CreateSprintTaskActionTest extends TestCase
 
     public function test_it_creates_the_card_with_its_defaults_and_creator(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
 
@@ -77,8 +44,6 @@ class CreateSprintTaskActionTest extends TestCase
 
         $this->assertSame('My own mission', $card->title);
         $this->assertSame(4, (int) $card->complexity_level);
-        $this->assertSame($listId, $card->list_id);
-        $this->assertSame(CreateSprintTaskAction::DEFAULT_BOARD_LIST_ID, $card->list_id);
         $this->assertSame($sprint->id, $card->sprint_id);
         $this->assertSame($creator->id, $card->user_id);
         $this->assertSame(CreateSprintTaskAction::DEFAULT_POSITION, $card->position);
@@ -87,7 +52,6 @@ class CreateSprintTaskActionTest extends TestCase
 
     public function test_a_task_can_be_created_without_a_creator(): void
     {
-        $this->seedBoardList();
         $sprint = $this->makeSprint();
 
         $card = ($this->action())($sprint, 'Ownerless mission', 2, null);
@@ -97,7 +61,6 @@ class CreateSprintTaskActionTest extends TestCase
 
     public function test_it_inherits_the_sprint_skills_with_the_default_minimum_level(): void
     {
-        $this->seedBoardList();
         $php = Skill::create(['name' => 'PHP', 'category' => 'hard']);
         $react = Skill::create(['name' => 'React', 'category' => 'hard']);
         $sprint = $this->makeSprint('PHP, React');
@@ -120,7 +83,6 @@ class CreateSprintTaskActionTest extends TestCase
 
     public function test_it_inherits_the_sprint_badges(): void
     {
-        $this->seedBoardList();
         $badge = Badge::create(['name' => 'Takım Oyuncusu', 'category' => 'general']);
         $sprint = $this->makeSprint('Takım Oyuncusu');
 
@@ -134,7 +96,6 @@ class CreateSprintTaskActionTest extends TestCase
 
     public function test_the_same_name_can_be_both_a_skill_and_a_badge(): void
     {
-        $this->seedBoardList();
         $skill = Skill::create(['name' => 'PHP', 'category' => 'hard']);
         $badge = Badge::create(['name' => 'PHP', 'category' => 'backend']);
         $sprint = $this->makeSprint('PHP');
@@ -147,7 +108,6 @@ class CreateSprintTaskActionTest extends TestCase
 
     public function test_unknown_requirement_names_are_ignored(): void
     {
-        $this->seedBoardList();
         $sprint = $this->makeSprint('Telepati');
 
         $card = ($this->action())($sprint, 'Impossible mission', 5, null);
@@ -156,27 +116,50 @@ class CreateSprintTaskActionTest extends TestCase
         $this->assertSame(0, DB::table('badge_card')->where('card_id', $card->id)->count());
     }
 
-    public function test_it_fails_loudly_when_the_default_board_list_is_missing(): void
+    // ------------------------------------------------------------------
+    // Olu board katmani gercekten dustu mu?
+    //
+    // Burada eskiden iki test vardi:
+    // test_it_fails_loudly_when_the_default_board_list_is_missing ve
+    // test_no_card_is_written_when_the_default_board_list_is_missing.
+    // Ikisi de `lists.id = 1` yoksa gorev acilamamasini -- yani
+    // resolveBoardListId()'nin fail-fast'ini -- dogruluyordu. O hata modu
+    // artik YOK: kolon da, tablo da, sabit de dustu. Silinen iki testin
+    // yerine, kaldirilan seyin gercekten kalktigini ve sessizce geri
+    // gelemeyecegini dogrulayan uc test geliyor.
+    // ------------------------------------------------------------------
+
+    public function test_cards_no_longer_carry_a_board_list_column(): void
     {
-        // Hiç liste yok: eskiden anlamsız bir foreign key hatası veriyordu.
-        $sprint = $this->makeSprint();
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessageMatches('/lists\.id=1/');
-
-        ($this->action())($sprint, 'Doomed mission', 3, null);
+        $this->assertFalse(
+            Schema::hasColumn('cards', 'list_id'),
+            'cards.list_id hala semada: olu board katmani tam dusmemis.'
+        );
     }
 
-    public function test_no_card_is_written_when_the_default_board_list_is_missing(): void
+    public function test_the_dead_board_tables_are_gone(): void
     {
-        $sprint = $this->makeSprint();
-
-        try {
-            ($this->action())($sprint, 'Doomed mission', 3, null);
-        } catch (RuntimeException) {
-            // beklenen
+        foreach (['workspaces', 'boards', 'lists', 'board_user'] as $table) {
+            $this->assertFalse(
+                Schema::hasTable($table),
+                "'{$table}' tablosu hala duruyor."
+            );
         }
+    }
 
-        $this->assertDatabaseMissing('cards', ['title' => 'Doomed mission']);
+    public function test_the_default_board_list_guard_is_gone_for_good(): void
+    {
+        // Sabit ya da cozucu geri gelirse bu test duser: ikisi de yalnizca
+        // cards.list_id yuzunden vardi ve o kolon artik yok.
+        $action = new ReflectionClass(CreateSprintTaskAction::class);
+
+        $this->assertFalse($action->hasConstant('DEFAULT_BOARD_LIST_ID'));
+        $this->assertFalse($action->hasMethod('resolveBoardListId'));
+
+        // Ve gorev acmak hicbir board iskelesi olmadan calisiyor.
+        $card = ($this->action())($this->makeSprint(), 'No scaffolding needed', 3, null);
+
+        $this->assertTrue($card->exists);
+        $this->assertSame('No scaffolding needed', $card->title);
     }
 }

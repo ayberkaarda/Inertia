@@ -44,32 +44,7 @@ class EvalDatasetExportTest extends TestCase
             'created_at' => '2020-01-01 00:00:00',
         ]);
 
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Eval Workspace',
-            'slug' => 'eval-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Eval Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $listId = DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         return DB::table('cards')->insertGetId([
-            'list_id' => $listId,
             'sprint_id' => $sprintId,
             'title' => $title,
             'description' => $description,

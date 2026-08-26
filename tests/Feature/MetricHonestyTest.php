@@ -41,35 +41,6 @@ class MetricHonestyTest extends TestCase
     // aynı desen: Card ve Sprint için factory yok)
     // ------------------------------------------------------------------
 
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Honesty Workspace',
-            'slug' => 'honesty-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Honesty Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function makeSprint(string $status = 'active'): int
     {
         return DB::table('sprints')->insertGetId([
@@ -82,10 +53,9 @@ class MetricHonestyTest extends TestCase
         ]);
     }
 
-    private function makeCard(int $listId, int $sprintId, string $title, int $complexity, bool $completed = false): Card
+    private function makeCard(int $sprintId, string $title, int $complexity, bool $completed = false): Card
     {
         return Card::create([
-            'list_id' => $listId,
             'sprint_id' => $sprintId,
             'title' => $title,
             'description' => '',
@@ -120,18 +90,17 @@ class MetricHonestyTest extends TestCase
 
     public function test_board_metric_is_not_presented_as_ai(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
 
         // Ortalama complexity 7 -> sapma 0 -> endeks 100
-        $this->makeCard($listId, $sprintId, 'A', 6);
-        $this->makeCard($listId, $sprintId, 'B', 8);
+        $this->makeCard($sprintId, 'A', 6);
+        $this->makeCard($sprintId, 'B', 8);
 
         $user = User::factory()->create(['role' => 'user']);
         $response = $this->actingAs($user)->get(route('workspaces.index'));
 
         $response->assertOk();
-        $boards = $response->inertiaProps('dbBoards');
+        $boards = $response->inertiaProps('dbSprints');
 
         $this->assertNotEmpty($boards);
         $this->assertArrayNotHasKey(
@@ -146,17 +115,16 @@ class MetricHonestyTest extends TestCase
 
     public function test_board_metric_is_a_pure_function_of_complexity(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
 
         // Ortalama complexity 4 -> |4 - 7| * 10 = 30 -> endeks 70
-        $this->makeCard($listId, $sprintId, 'A', 3);
-        $this->makeCard($listId, $sprintId, 'B', 5);
+        $this->makeCard($sprintId, 'A', 3);
+        $this->makeCard($sprintId, 'B', 5);
 
         $user = User::factory()->create(['role' => 'user']);
         $boards = $this->actingAs($user)
             ->get(route('workspaces.index'))
-            ->inertiaProps('dbBoards');
+            ->inertiaProps('dbSprints');
 
         $this->assertSame(4, $boards[0]['complexity']);
         $this->assertSame(70, $boards[0]['balance']);
@@ -168,7 +136,7 @@ class MetricHonestyTest extends TestCase
 
         $this->assertStringNotContainsString('AI Health', $source);
         $this->assertStringContainsString('Complexity Balance', $source);
-        $this->assertStringContainsString('board.balance', $source);
+        $this->assertStringContainsString('sprint.balance', $source);
     }
 
     // ==================================================================
@@ -177,11 +145,10 @@ class MetricHonestyTest extends TestCase
 
     public function test_efficiency_chart_no_longer_reports_a_fabricated_actual_series(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
 
-        $this->makeCard($listId, $sprintId, 'done', 10, true);
-        $this->makeCard($listId, $sprintId, 'open', 2, false);
+        $this->makeCard($sprintId, 'done', 10, true);
+        $this->makeCard($sprintId, 'open', 2, false);
 
         $user = User::factory()->create(['role' => 'user']);
         $payload = $this->actingAs($user)->getJson('/api/v1/dashboard')->json('data');
@@ -219,9 +186,8 @@ class MetricHonestyTest extends TestCase
         // ...ama uygulama kodunda onu yazan bir yol yok. Bir kart normal
         // yoldan oluşturulduğunda değer NULL kalır; dolayısıyla grafikte
         // "gerçekleşen" diye gösterilecek bir ölçüm mevcut değildir.
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
-        $card = $this->makeCard($listId, $sprintId, 'measure me', 5, true);
+        $card = $this->makeCard($sprintId, 'measure me', 5, true);
 
         $this->assertNull($card->fresh()->actual_hours);
     }

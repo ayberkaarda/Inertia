@@ -52,35 +52,8 @@ class SeederSafetyTest extends TestCase
      */
     private function makeRealAssignedCard(User $user, ?int $sprintId = null): Card
     {
-        $listId = DB::table('lists')->value('id');
-
-        if ($listId === null) {
-            $workspaceId = DB::table('workspaces')->insertGetId([
-                'name' => 'Gercek Workspace',
-                'slug' => 'gercek-workspace',
-                'owner_id' => $user->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            $boardId = DB::table('boards')->insertGetId([
-                'workspace_id' => $workspaceId,
-                'title' => 'Gercek Pano',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            $listId = DB::table('lists')->insertGetId([
-                'board_id' => $boardId,
-                'title' => 'Backlog',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
         /** @var Card $card */
         $card = Card::query()->create([
-            'list_id' => $listId,
             'sprint_id' => $sprintId,
             'title' => 'Gercek tamamlanmis gorev',
             'description' => 'Gercekten yapilmis is.',
@@ -225,7 +198,6 @@ class SeederSafetyTest extends TestCase
         // yazilmissa demo veri urun verisine karismis demektir.
         $this->assertSame(0, Card::query()->count());
         $this->assertSame(0, Sprint::query()->count());
-        $this->assertSame(0, DB::table('workspaces')->count());
     }
 
     // ------------------------------------------------------------------

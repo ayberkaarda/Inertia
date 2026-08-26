@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Sprints\ChangeSprintStatusAction;
 use App\Actions\Sprints\CreateSprintAction;
-use App\Actions\Tasks\CompleteTaskAction;
+use App\Actions\Tasks\ChangeTaskStatusAction;
 use App\Actions\Tasks\CreateSprintTaskAction;
 use App\Actions\Tasks\JoinTaskAction;
 use App\Events\SprintUpdated;
@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\Sprints\SprintStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /**
@@ -170,12 +171,32 @@ class SprintController extends Controller
         return redirect()->back();
     }
 
-    public function toggleTaskCompletion(Card $card, CompleteTaskAction $completeTask)
+    /**
+     * Görev durumu geçişi: todo / in_progress / done.
+     *
+     * Rota adı tarihsel olarak `toggle-completion` ve öyle KALIYOR — adı
+     * değiştirmek rota tanımına dokunmayı gerektirir. Uç artık bir toggle
+     * değil, hedef durumu alan bir geçiş ucudur.
+     *
+     * Geriye dönük uyumluluk: gövde boş gelirse hedef `done` kabul edilir, yani
+     * eski çağrı (`PATCH /tasks/{card}/toggle-completion` gövdesiz) birebir eski
+     * davranışı verir.
+     *
+     * Yetki DEĞİŞMEDİ: üç geçişin üçü de aynı 'complete-task' gate'inden geçer.
+     * Ayrı bir "görevi başlat" yetkisi icat etmek mevcut yetki modelini tek
+     * taraflı genişletmek olurdu; UI'daki canComplete kuralı da bu gate'in
+     * birebir aynası.
+     */
+    public function toggleTaskCompletion(Request $request, Card $card, ChangeTaskStatusAction $changeStatus)
     {
         // 🔒 'complete-task' gate'i tanımlıydı ama hiç çağrılmıyordu.
         Gate::authorize('complete-task', $card);
 
-        $completeTask($card);
+        $validated = $request->validate([
+            'status' => ['sometimes', 'string', Rule::in(Card::STATUSES)],
+        ]);
+
+        $changeStatus($card, $validated['status'] ?? Card::STATUS_DONE);
 
         return redirect()->back();
     }

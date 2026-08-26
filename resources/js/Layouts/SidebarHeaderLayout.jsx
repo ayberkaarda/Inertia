@@ -19,7 +19,6 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
     const notifRef = useRef(null);
 
     const [searchData, setSearchData] = useState({
-        workspaces: [],
         tasks: [],
         users: [],
         sprints: [],
@@ -33,7 +32,6 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
             .then((response) => {
                 const data = response.data.data;
                 setSearchData({
-                    workspaces: data.search_workspaces || [],
                     tasks: data.search_tasks || [],
                     users: data.search_users || [],
                     sprints: data.search_sprints || [],
@@ -87,9 +85,6 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
 
     const query = searchTerm.toLowerCase();
     const filteredPages = pages.filter((p) => p.name.toLowerCase().includes(query));
-    const filteredWorkspaces = searchData.workspaces.filter((w) =>
-        (w.name || '').toLowerCase().includes(query),
-    );
     const filteredTasks = searchData.tasks.filter((t) =>
         (t.title || '').toLowerCase().includes(query),
     );
@@ -104,7 +99,6 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
 
     const hasNoResults =
         filteredPages.length === 0 &&
-        filteredWorkspaces.length === 0 &&
         filteredTasks.length === 0 &&
         filteredUsers.length === 0 &&
         filteredSprints.length === 0;
@@ -375,26 +369,6 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
                                                             <span className="ml-auto text-[10px] bg-white/5 px-2 py-0.5 rounded-full text-slate-400">
                                                                 Lvl {task.complexity_level}
                                                             </span>
-                                                        </Link>
-                                                    ))}
-                                                </div>
-                                            )}
-
-                                            {filteredWorkspaces.length > 0 && (
-                                                <div className="mb-3">
-                                                    <div className="text-[10px] font-black tracking-widest text-slate-500 uppercase px-3 mb-1">
-                                                        Workspaces
-                                                    </div>
-                                                    {filteredWorkspaces.map((workspace) => (
-                                                        <Link
-                                                            key={`ws-${workspace.id}`}
-                                                            href={`/workspaces/${workspace.slug}`}
-                                                            className="flex items-center gap-3 p-2 hover:bg-white/5 rounded-xl transition text-sm"
-                                                        >
-                                                            <span className="text-emerald-400">
-                                                                🖥️
-                                                            </span>{' '}
-                                                            {workspace.name}
                                                         </Link>
                                                     ))}
                                                 </div>

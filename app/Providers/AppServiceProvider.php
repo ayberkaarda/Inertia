@@ -9,7 +9,6 @@ use App\Models\Notification;
 use App\Models\Skill;
 use App\Models\Sprint;
 use App\Models\User;
-use App\Models\Workspace;
 use App\Observers\DashboardCacheObserver;
 use App\Observers\SprintVaultObserver;
 use App\Policies\CardPolicy;
@@ -146,8 +145,8 @@ class AppServiceProvider extends ServiceProvider
      *  KATMAN 2 — Model observer'ları.
      *      SprintUpdated atmayan Eloquent yazmalarını yakalar: kullanıcı
      *      kaydı/silinmesi (dbTalent, search_users), bildirim oluşturma
-     *      (notifications), skill/badge/workspace tanımları (skill_balance,
-     *      search_workspaces) ve sprint akışının dışında oluşturulan kartlar.
+     *      (notifications), skill/badge tanımları (skill_balance) ve sprint
+     *      akışının dışında oluşturulan kartlar.
      *
      *  KATMAN 3 — Pivot yazma dinleyicisi.
      *      belongsToMany attach/sync/detach HİÇBİR model olayı üretmez; bir
@@ -180,7 +179,6 @@ class AppServiceProvider extends ServiceProvider
         User::observe(DashboardCacheObserver::class);
         Skill::observe(DashboardCacheObserver::class);
         Badge::observe(DashboardCacheObserver::class);
-        Workspace::observe(DashboardCacheObserver::class);
         Notification::observe(DashboardCacheObserver::class);
 
         // KATMAN 3

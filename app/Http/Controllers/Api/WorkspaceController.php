@@ -36,9 +36,15 @@ class WorkspaceController extends Controller
         ];
 
         // =====================================================================
-        // 2. ACTIVE BOARDS (Gerçek Sprint ve Görev Ortalamaları)
+        // 2. ACTIVE SPRINTS (Gerçek Sprint ve Görev Ortalamaları)
+        //
+        // Bu liste HİÇBİR ZAMAN board okumadı — kaynağı baştan beri
+        // Sprint::whereIn('status', ...). 'Board' adlandırması ölü board
+        // katmanından kalma bir yanlış etiketti ve o katmanla birlikte
+        // düştü. Rota adı (workspaces.index) ve sayfa bileşeni adı
+        // DEĞİŞMEDİ: ikisi de routes/web.php'ye bağlı, o dosya kapsam dışı.
         // =====================================================================
-        $activeBoards = Sprint::whereIn('status', ['active', 'planned'])
+        $activeSprints = Sprint::whereIn('status', ['active', 'planned'])
             ->latest()
             ->get()
             ->map(function ($sprint) {
@@ -126,7 +132,7 @@ class WorkspaceController extends Controller
         // =====================================================================
         return Inertia::render('Workspaces/Index', [
             'dbStats' => $stats,
-            'dbBoards' => $activeBoards,
+            'dbSprints' => $activeSprints,
             'dbAuthors' => $authors,
         ]);
     }

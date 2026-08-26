@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Models\VaultAuditLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -28,40 +27,6 @@ class VaultAuditTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * cards.list_id foreign key'i 'lists' tablosuna bağlı olduğu için
-     * workspace -> board -> list zincirini elle kuruyoruz (VaultSecurityTest
-     * ile aynı desen).
-     */
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Audit Workspace',
-            'slug' => 'audit-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Audit Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
-    /**
      * @param  array<string, mixed>  $attributes
      */
     private function makeSprint(array $attributes = []): Sprint
@@ -74,10 +39,9 @@ class VaultAuditTest extends TestCase
         ], $attributes));
     }
 
-    private function assignUserToSprint(Sprint $sprint, User $user, int $listId): void
+    private function assignUserToSprint(Sprint $sprint, User $user): void
     {
         Card::create([
-            'list_id' => $listId,
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
             'description' => '',
@@ -109,10 +73,9 @@ class VaultAuditTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user', 'name' => 'Vault Member']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
 
         $this->actingAs($member)->post("/dropbox/{$sprint->id}", [
             'file' => UploadedFile::fake()->create('mission.pdf', 40, 'application/pdf'),
@@ -142,10 +105,9 @@ class VaultAuditTest extends TestCase
         Storage::fake('local');
         config(['vault.audit.log_downloads' => true]);
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $file = $this->makeStoredFile($sprint, $member);
 
         $this->actingAs($member)->get("/dropbox/file/{$file->id}/download")->assertOk();
@@ -162,10 +124,9 @@ class VaultAuditTest extends TestCase
         Storage::fake('local');
         config(['vault.audit.log_downloads' => false]);
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $file = $this->makeStoredFile($sprint, $member);
 
         $this->actingAs($member)->get("/dropbox/file/{$file->id}/download")->assertOk();
@@ -181,11 +142,10 @@ class VaultAuditTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
         $outsider = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $file = $this->makeStoredFile($sprint, $member);
 
         $this->actingAs($outsider)->get("/dropbox/file/{$file->id}/download")->assertForbidden();
@@ -201,10 +161,9 @@ class VaultAuditTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user', 'name' => 'Deleter']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $file = $this->makeStoredFile($sprint, $member, 'secret-plan.pdf');
         $fileId = $file->id;
 
@@ -233,11 +192,10 @@ class VaultAuditTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $sprintId = $sprint->id;
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $this->makeStoredFile($sprint, $member, 'one.pdf');
         $this->makeStoredFile($sprint, $member, 'two.pdf');
 
@@ -258,10 +216,9 @@ class VaultAuditTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user', 'name' => 'Gone Soon']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
 
         $this->actingAs($member)->post("/dropbox/{$sprint->id}", [
             'file' => UploadedFile::fake()->create('mission.pdf', 40, 'application/pdf'),
@@ -288,10 +245,9 @@ class VaultAuditTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
 
         // Denetim tablosunu ortadan kaldırarak yazımı garantili patlatıyoruz.
         Schema::drop('vault_audit_logs');
@@ -308,10 +264,9 @@ class VaultAuditTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $file = $this->makeStoredFile($sprint, $member);
 
         Schema::drop('vault_audit_logs');

@@ -3,12 +3,9 @@
 namespace Database\Seeders;
 
 use App\Console\Commands\ExportEvalDatasetCommand;
-use App\Models\Board;
-use App\Models\BoardList;
 use App\Models\Card;
 use App\Models\Sprint;
 use App\Models\User;
-use App\Models\Workspace;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -43,8 +40,6 @@ class DemoSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    public const WORKSPACE_SLUG = 'kultur-uni-projeleri';
-
     public const CARD_COUNT = 6;
 
     public function run(): void
@@ -64,21 +59,6 @@ class DemoSeeder extends Seeder
             ['name' => 'Ayberk Arda', 'role' => 'admin', 'password' => bcrypt('159951')]
         );
 
-        $workspace = Workspace::firstOrCreate(
-            ['slug' => self::WORKSPACE_SLUG],
-            ['name' => 'Kültür Üni Projeleri', 'owner_id' => $user->id]
-        );
-
-        $board = Board::firstOrCreate(
-            ['workspace_id' => $workspace->id],
-            ['title' => 'Yazılım Projesi Panosu']
-        );
-
-        $list = BoardList::firstOrCreate(
-            ['board_id' => $board->id],
-            ['title' => 'Yapılacaklar']
-        );
-
         $sprint = Sprint::firstOrCreate(
             ['name' => ExportEvalDatasetCommand::DEMO_SPRINT_NAME],
             ['status' => 'completed']
@@ -93,7 +73,6 @@ class DemoSeeder extends Seeder
             $moment = Carbon::now()->subMonths(self::CARD_COUNT + 1 - $i)->startOfDay();
 
             $card = Card::create([
-                'list_id' => $list->id,
                 'sprint_id' => $sprint->id,
                 'title' => 'Archived Task System Log #'.$i,
                 'description' => 'Historical demo data for efficiency metrics.',
@@ -106,9 +85,16 @@ class DemoSeeder extends Seeder
             // `created_at` fillable degil: `Card::create([... 'created_at' => ...])`
             // sessizce yok sayilir ve butun kartlar "bugun" olurdu. Grafigin
             // 6 aya yayilmasi icin damga ayri bir yazmayla konuyor.
+            // `completed_at` de burada damgalanıyor: Card::booted() onu kart
+            // yaratılırken now() ile yazdı, ama demo kartının gerçeği geçmişte.
+            // Damga geriye alınmazsa altı demo kartının tamamı "bugün
+            // tamamlandı" görünür ve lead time (created_at -> completed_at)
+            // hepsinde aylarca uzardı. Aynı zamanda determinizm şartı:
+            // seeder'ın iki koşumu byte-eş veri üretmeli.
             Card::query()->whereKey($card->id)->update([
                 'created_at' => $moment,
                 'updated_at' => $moment,
+                'completed_at' => $moment,
             ]);
 
             $card->users()->attach($user->id, [

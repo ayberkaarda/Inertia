@@ -24,35 +24,6 @@ class SprintEndpointsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'WS',
-            'slug' => 'ws-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function makeSprint(string $requiredSkill = ''): Sprint
     {
         return Sprint::create([
@@ -63,10 +34,9 @@ class SprintEndpointsTest extends TestCase
         ]);
     }
 
-    private function makeCard(Sprint $sprint, int $listId, ?User $creator = null): Card
+    private function makeCard(Sprint $sprint, ?User $creator = null): Card
     {
         return Card::create([
-            'list_id' => $listId,
             'user_id' => $creator?->id,
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
@@ -141,7 +111,6 @@ class SprintEndpointsTest extends TestCase
 
     public function test_creating_a_task_inherits_the_sprint_requirements(): void
     {
-        $listId = $this->seedBoardList();
         $skill = Skill::create(['name' => 'PHP', 'category' => 'hard']);
         $badge = Badge::create(['name' => 'Takım Oyuncusu', 'category' => 'general']);
         $sprint = $this->makeSprint('PHP, Takım Oyuncusu');
@@ -153,7 +122,6 @@ class SprintEndpointsTest extends TestCase
         ])->assertRedirect(route('sprints.index'));
 
         $card = Card::where('title', 'Inherited mission')->firstOrFail();
-        $this->assertSame($listId, $card->list_id);
         $this->assertSame($user->id, $card->user_id);
         $this->assertSame(6, $card->complexity_level);
         $this->assertDatabaseHas('card_skill', [
@@ -166,7 +134,6 @@ class SprintEndpointsTest extends TestCase
 
     public function test_a_task_cannot_be_created_with_an_out_of_range_complexity(): void
     {
-        $this->seedBoardList();
         $sprint = $this->makeSprint();
         $user = User::factory()->create(['role' => 'user']);
 
@@ -180,10 +147,9 @@ class SprintEndpointsTest extends TestCase
 
     public function test_updating_a_task_only_writes_validated_fields(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
 
         $this->actingAs($creator)->put("/tasks/{$card->id}", [
             'title' => 'Edited mission',
@@ -203,10 +169,9 @@ class SprintEndpointsTest extends TestCase
 
     public function test_joining_a_task_assigns_the_user_and_grants_the_sprint_skills(): void
     {
-        $listId = $this->seedBoardList();
         $skill = Skill::create(['name' => 'PHP', 'category' => 'hard']);
         $sprint = $this->makeSprint('PHP');
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $user = User::factory()->create(['role' => 'user']);
 
         $this->actingAs($user)->post(route('tasks.join', $card))->assertRedirect();
@@ -222,9 +187,8 @@ class SprintEndpointsTest extends TestCase
 
     public function test_assigning_a_user_requires_an_existing_user_id(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
@@ -247,10 +211,9 @@ class SprintEndpointsTest extends TestCase
 
     public function test_completing_a_task_runs_the_progression_engine(): void
     {
-        $listId = $this->seedBoardList();
         $skill = Skill::create(['name' => 'PHP', 'category' => 'hard']);
         $sprint = $this->makeSprint('PHP');
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $assignee = User::factory()->create(['role' => 'user']);
         $card->users()->attach($assignee->id);
 
@@ -279,10 +242,9 @@ class SprintEndpointsTest extends TestCase
 
     public function test_completing_an_already_completed_task_does_not_award_twice(): void
     {
-        $listId = $this->seedBoardList();
         $skill = Skill::create(['name' => 'PHP', 'category' => 'hard']);
         $sprint = $this->makeSprint('PHP');
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $assignee = User::factory()->create(['role' => 'user']);
         $card->users()->attach($assignee->id);
 
@@ -313,10 +275,9 @@ class SprintEndpointsTest extends TestCase
     public function test_completing_a_sprint_completes_its_tasks_without_awarding_anything(): void
     {
         // Kaskad toplu UPDATE'tir: rozet/XP dağıtmaz (taşınan davranış).
-        $listId = $this->seedBoardList();
         $skill = Skill::create(['name' => 'PHP', 'category' => 'hard']);
         $sprint = $this->makeSprint('PHP');
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $assignee = User::factory()->create(['role' => 'user']);
         $card->users()->attach($assignee->id);
         DB::table('user_skill')->insert([
@@ -345,9 +306,8 @@ class SprintEndpointsTest extends TestCase
 
     public function test_a_non_completed_status_change_leaves_tasks_alone(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)

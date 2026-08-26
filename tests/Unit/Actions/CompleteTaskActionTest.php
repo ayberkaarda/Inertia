@@ -45,39 +45,9 @@ class CompleteTaskActionTest extends TestCase
         ]);
     }
 
-    private function makeBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'WS',
-            'slug' => 'ws-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function makeCard(Sprint $sprint): Card
     {
         return Card::create([
-            'list_id' => $this->makeBoardList(),
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
             'description' => '',

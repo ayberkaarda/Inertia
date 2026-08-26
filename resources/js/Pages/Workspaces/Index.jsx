@@ -1,7 +1,7 @@
 import SidebarHeaderLayout from '@/Layouts/SidebarHeaderLayout';
 import { Head } from '@inertiajs/react';
 
-export default function WorkspacesIndex({ auth, dbStats = [], dbBoards = [], dbAuthors = [] }) {
+export default function WorkspacesIndex({ auth, dbStats = [], dbSprints = [], dbAuthors = [] }) {
     return (
         <SidebarHeaderLayout auth={auth} pageTitle="Workspaces">
             <Head title="Workspaces" />
@@ -27,11 +27,16 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbBoards = [], dbA
 
                 {/* 📊 TABLES SECTION */}
                 <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6 items-start">
-                    {/* SOL TABLO: Active Boards */}
+                    {/* SOL TABLO: Aktif sprintler.
+                        Bu tablo hicbir zaman board listelemedi; kaynagi
+                        WorkspaceController'da Sprint sorgusu. Olu board
+                        katmani dusurulurken prop ve degisken adlari da
+                        gercege uyduruldu (dbBoards -> dbSprints,
+                        board -> sprint). */}
                     <div className="lg:col-span-3 bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col min-h-[300px] sm:min-h-[400px]">
                         <div className="flex justify-between items-center mb-4 sm:mb-6">
                             <h3 className="text-white font-bold text-base sm:text-lg uppercase tracking-tight">
-                                Active Boards
+                                Active Sprints
                             </h3>
                             <span className="text-slate-400 cursor-pointer hover:text-white">
                                 ⋮
@@ -43,33 +48,33 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbBoards = [], dbA
                             <table className="w-full text-left min-w-[450px] sm:min-w-full">
                                 <thead>
                                     <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/5">
-                                        <th className="pb-3 pl-2">Board Name</th>
+                                        <th className="pb-3 pl-2">Sprint Name</th>
                                         <th className="pb-3 text-center">Complexity Balance</th>
                                         <th className="pb-3 text-left">Complexity</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-white/5">
-                                    {dbBoards.map((board, i) => (
+                                    {dbSprints.map((sprint, i) => (
                                         <tr
                                             key={i}
                                             className="group hover:bg-white/5 transition-all"
                                         >
                                             <td className="py-3 sm:py-4 pl-2 text-xs sm:text-sm font-bold text-slate-200">
-                                                {board.name}
+                                                {sprint.name}
                                             </td>
                                             <td className="py-3 sm:py-4 text-center text-xs sm:text-sm font-black text-emerald-400">
-                                                %{board.balance}
+                                                %{sprint.balance}
                                             </td>
                                             <td className="py-3 sm:py-4 pr-3">
                                                 <div className="flex items-center gap-2 sm:gap-3">
                                                     <span className="text-white text-xs font-bold font-mono w-4">
-                                                        {board.complexity}★
+                                                        {sprint.complexity}★
                                                     </span>
                                                     <div className="w-16 sm:w-24 h-1 bg-white/10 rounded-full overflow-hidden">
                                                         <div
-                                                            className={`h-full ${board.complexity > 7 ? 'bg-red-500' : 'bg-purple-500'}`}
+                                                            className={`h-full ${sprint.complexity > 7 ? 'bg-red-500' : 'bg-purple-500'}`}
                                                             style={{
-                                                                width: `${board.complexity * 10}%`,
+                                                                width: `${sprint.complexity * 10}%`,
                                                             }}
                                                         ></div>
                                                     </div>

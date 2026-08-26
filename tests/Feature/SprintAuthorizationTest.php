@@ -6,47 +6,12 @@ use App\Models\Card;
 use App\Models\Sprint;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 class SprintAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
-
-    /**
-     * cards.list_id foreign key'i 'lists' tablosuna bağlı ve SprintController::storeTask
-     * list_id'yi 1 olarak sabit yazıyor. Bu yüzden testlerde id=1 olan bir liste
-     * zincirini (workspace -> board -> list) elle kuruyoruz.
-     */
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Test Workspace',
-            'slug' => 'test-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Test Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
 
     private function makeSprint(array $attributes = []): Sprint
     {
@@ -58,10 +23,9 @@ class SprintAuthorizationTest extends TestCase
         ], $attributes));
     }
 
-    private function makeCard(Sprint $sprint, int $listId, ?User $creator = null): Card
+    private function makeCard(Sprint $sprint, ?User $creator = null): Card
     {
         return Card::create([
-            'list_id' => $listId,
             'user_id' => $creator?->id,
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
@@ -108,10 +72,9 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_non_admin_cannot_mass_complete_tasks_via_sprint_status(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $attacker = User::factory()->create(['role' => 'user']);
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
 
         $this->actingAs($attacker)
             ->put("/sprints/{$sprint->id}/status", ['status' => 'completed'])
@@ -123,10 +86,9 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_admin_can_change_sprint_status_and_completes_its_tasks(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $admin = User::factory()->create(['role' => 'admin']);
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
 
         $this->actingAs($admin)
             ->put("/sprints/{$sprint->id}/status", ['status' => 'completed'])
@@ -214,7 +176,6 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_task_creation_records_the_creator(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $user = User::factory()->create(['role' => 'user']);
 
@@ -226,12 +187,10 @@ class SprintAuthorizationTest extends TestCase
         $card = Card::where('title', 'My own mission')->firstOrFail();
         $this->assertSame($user->id, $card->user_id);
         $this->assertSame($user->id, $card->creator->id);
-        $this->assertSame($listId, $card->list_id);
     }
 
     public function test_observer_cannot_create_task(): void
     {
-        $this->seedBoardList();
         $sprint = $this->makeSprint();
         $observer = User::factory()->create(['role' => 'observer']);
 
@@ -250,10 +209,9 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_creator_can_edit_own_task(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
 
         $this->actingAs($creator)->put("/tasks/{$card->id}", [
             'title' => 'Edited by creator',
@@ -265,11 +223,10 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_non_creator_cannot_edit_someone_elses_task(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
         $stranger = User::factory()->create(['role' => 'user']);
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
 
         $this->actingAs($stranger)->put("/tasks/{$card->id}", [
             'title' => 'Hijacked title',
@@ -281,11 +238,10 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_creator_can_delete_own_task_but_stranger_cannot(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
         $stranger = User::factory()->create(['role' => 'user']);
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
 
         $this->actingAs($stranger)->delete("/tasks/{$card->id}")->assertForbidden();
         $this->assertDatabaseHas('cards', ['id' => $card->id]);
@@ -296,13 +252,12 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_legacy_task_without_creator_is_admin_only(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $user = User::factory()->create(['role' => 'user']);
         $admin = User::factory()->create(['role' => 'admin']);
 
         // user_id NULL = migration öncesi "legacy" kart.
-        $card = $this->makeCard($sprint, $listId, null);
+        $card = $this->makeCard($sprint, null);
         $this->assertNull($card->user_id);
 
         $this->actingAs($user)->put("/tasks/{$card->id}", [
@@ -320,10 +275,9 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_observer_who_created_a_task_still_cannot_edit_it(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $observer = User::factory()->create(['role' => 'observer']);
-        $card = $this->makeCard($sprint, $listId, $observer);
+        $card = $this->makeCard($sprint, $observer);
 
         $this->actingAs($observer)->put("/tasks/{$card->id}", [
             'title' => 'Observer edit',
@@ -341,13 +295,12 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_unrelated_user_cannot_complete_someone_elses_task(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
         $assignee = User::factory()->create(['role' => 'user']);
         $stranger = User::factory()->create(['role' => 'user']);
 
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
         $card->users()->attach($assignee->id);
 
         $this->actingAs($stranger)
@@ -359,10 +312,9 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_assigned_user_can_complete_task(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $assignee = User::factory()->create(['role' => 'user']);
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $card->users()->attach($assignee->id);
 
         $this->actingAs($assignee)
@@ -374,10 +326,9 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_admin_can_complete_any_task(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $admin = User::factory()->create(['role' => 'admin']);
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
 
         $this->actingAs($admin)
             ->patch("/tasks/{$card->id}/toggle-completion")
@@ -388,10 +339,9 @@ class SprintAuthorizationTest extends TestCase
 
     public function test_observer_cannot_complete_task_even_when_assigned(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $observer = User::factory()->create(['role' => 'observer']);
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $card->users()->attach($observer->id);
 
         $this->actingAs($observer)

@@ -27,35 +27,6 @@ class VaultQuotaTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Quota Workspace',
-            'slug' => 'quota-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Quota Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -69,10 +40,9 @@ class VaultQuotaTest extends TestCase
         ], $attributes));
     }
 
-    private function assignUserToSprint(Sprint $sprint, User $user, int $listId): void
+    private function assignUserToSprint(Sprint $sprint, User $user): void
     {
         Card::create([
-            'list_id' => $listId,
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
             'description' => '',
@@ -106,10 +76,9 @@ class VaultQuotaTest extends TestCase
         config(['vault.quota.sprint_bytes' => 60 * 1024]);   // 60 KB
         config(['vault.quota.user_bytes' => 10 * 1024 * 1024]);
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
 
         $this->storeRow($sprint, $member, 50 * 1024);        // 50 KB dolu
 
@@ -131,12 +100,11 @@ class VaultQuotaTest extends TestCase
         config(['vault.quota.sprint_bytes' => 10 * 1024 * 1024]);
         config(['vault.quota.user_bytes' => 60 * 1024]);     // 60 KB kişisel pay
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
         $mate = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
-        $this->assignUserToSprint($sprint, $mate, $listId);
+        $this->assignUserToSprint($sprint, $member);
+        $this->assignUserToSprint($sprint, $mate);
 
         // Takım arkadaşının 5MB'ı kişisel payı etkilememeli.
         $this->storeRow($sprint, $mate, 5 * 1024 * 1024);
@@ -154,10 +122,9 @@ class VaultQuotaTest extends TestCase
         Storage::fake('local');
         config(['vault.quota.sprint_bytes' => 60 * 1024]);
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $this->storeRow($sprint, $member, 50 * 1024);
 
         $response = $this->actingAs($member)->post("/dropbox/{$sprint->id}", [
@@ -181,10 +148,9 @@ class VaultQuotaTest extends TestCase
         config(['vault.quota.sprint_bytes' => 200 * 1024]);
         config(['vault.quota.user_bytes' => 200 * 1024]);
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
         $this->storeRow($sprint, $member, 50 * 1024);
 
         $this->actingAs($member)->post("/dropbox/{$sprint->id}", [
@@ -203,12 +169,11 @@ class VaultQuotaTest extends TestCase
         config(['vault.quota.sprint_bytes' => 60 * 1024]);
         config(['vault.quota.user_bytes' => 60 * 1024]);
 
-        $listId = $this->seedBoardList();
         $full = $this->makeSprint(['name' => 'Full']);
         $empty = $this->makeSprint(['name' => 'Empty']);
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($full, $member, $listId);
-        $this->assignUserToSprint($empty, $member, $listId);
+        $this->assignUserToSprint($full, $member);
+        $this->assignUserToSprint($empty, $member);
 
         $this->storeRow($full, $member, 55 * 1024);
 
@@ -227,11 +192,10 @@ class VaultQuotaTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
         $mate = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
 
         $this->storeRow($sprint, $member, 1000);
         $this->storeRow($sprint, $member, 2000);
@@ -284,11 +248,10 @@ class VaultQuotaTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $member = User::factory()->create(['role' => 'user']);
 
         $first = $this->makeSprint(['name' => 'One']);
-        $this->assignUserToSprint($first, $member, $listId);
+        $this->assignUserToSprint($first, $member);
         $this->storeRow($first, $member, 1234);
 
         DB::flushQueryLog();
@@ -299,7 +262,7 @@ class VaultQuotaTest extends TestCase
 
         foreach (['Two', 'Three', 'Four'] as $name) {
             $extra = $this->makeSprint(['name' => $name]);
-            $this->assignUserToSprint($extra, $member, $listId);
+            $this->assignUserToSprint($extra, $member);
             $this->storeRow($extra, $member, 4321);
         }
 
@@ -335,10 +298,9 @@ class VaultQuotaTest extends TestCase
     {
         Storage::fake('local');
 
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create(['role' => 'user']);
-        $this->assignUserToSprint($sprint, $member, $listId);
+        $this->assignUserToSprint($sprint, $member);
 
         $file = $this->storeRow($sprint, $member, 4096);
 
