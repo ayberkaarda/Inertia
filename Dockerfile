@@ -38,14 +38,31 @@ WORKDIR /var/www/html
 # images already. Running `docker-php-ext-install mbstring` on top of that is a
 # no-op at best and a duplicate-module warning at worst. The verification step
 # below asserts it is actually loaded, so we still fail loudly if that changes.
+#
+# NOTE: mariadb-connector-c is here (not mysql-client's dependency by default)
+# because BackupDatabaseJob's mysqldump/mariadb-dump cannot authenticate against
+# the MySQL 8.4 server otherwise — MySQL 8.4 requires caching_sha2_password,
+# and the plugin that implements it on the client side ships in this separate
+# Alpine package. It belongs in the image, not installed at container boot, so
+# the image is self-contained and backups never depend on network access at
+# startup. (Previously installed at runtime in docker/entrypoint.sh; moved here.)
+#
+# NOTE: `age` is here for the same job. Backup artifacts are encrypted to a
+# PUBLIC key before they are committed, so the container can write a backup and
+# cannot read one back (config/backup.php argues the choice against gnupg —
+# one static binary versus 26 packages including gnutls and libldap). The
+# package also provides `age-keygen`, which is what an operator runs once to
+# produce the offline private key. No private key is ever baked into the image.
 RUN set -eux; \
     apk add --no-cache \
+        age \
         bash \
         curl \
         git \
         unzip \
         tini \
         mysql-client \
+        mariadb-connector-c \
         icu-libs \
         libzip \
         libpng \
@@ -90,6 +107,20 @@ RUN set -eux; \
     php -r 'exit(function_exists("imagewebp") && function_exists("imagecreatefromjpeg") ? 0 : 1);' \
         || { echo "FATAL: gd is missing jpeg/webp support"; exit 1; }; \
     php -v
+
+# Backups fail closed without these two, so prove them at build time rather
+# than at 02:30. The age check is a real encryption: `age-keygen` makes a
+# throwaway pair, a byte is encrypted to its public half, and the output must
+# carry the age v1 header. The keypair never leaves this layer's shell.
+RUN set -eux; \
+    command -v mariadb-dump >/dev/null \
+        || { echo "FATAL: mariadb-dump is missing - BackupDatabaseJob cannot dump"; exit 1; }; \
+    command -v age >/dev/null && command -v age-keygen >/dev/null \
+        || { echo "FATAL: age/age-keygen missing - BackupDatabaseJob cannot encrypt"; exit 1; }; \
+    pub="$(age-keygen 2>/dev/null | age-keygen -y)"; \
+    printf 'probe' | age -r "$pub" | head -c 21 | grep -q 'age-encryption.org/v1' \
+        || { echo "FATAL: age did not produce an age v1 file"; exit 1; }; \
+    age --version
 
 # php-fpm strips the process environment from workers by default
 # (clear_env defaults to "yes"). That would silently kill the entire

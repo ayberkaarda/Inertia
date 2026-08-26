@@ -73,7 +73,18 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# 4. Hand over to the real command (php-fpm, queue:work, schedule:work, ...)
+# 4. MySQL client auth plugin (needed by BackupDatabaseJob)
+#
+#    mariadb-connector-c (the caching_sha2_password plugin MySQL 8.4 requires
+#    from mysqldump/mariadb-dump) is now installed at IMAGE BUILD TIME, in the
+#    Dockerfile's `base` stage, next to the other apk packages. That makes the
+#    image self-contained: no container boot needs network access for backups
+#    to work, and there is nothing left for this entrypoint to install.
+#    See the Dockerfile's `base` stage for the full history/reasoning.
+# -----------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------
+# 5. Hand over to the real command (php-fpm, queue:work, schedule:work, ...)
 # -----------------------------------------------------------------------------
 log "starting: $*"
 exec "$@"
