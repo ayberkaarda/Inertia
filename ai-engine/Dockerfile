@@ -1,4 +1,10 @@
-FROM python:3.13-slim
+# Two stages. `runtime` is the lean production image; `dev` adds the test and
+# lint tooling. `dev` is LAST, so a plain `docker build` (and the compose
+# service, which sets no `target`) produces the dev image - that is what makes
+# `docker compose exec ai-engine pytest` work against the local stack.
+# Build the production image explicitly with `--target runtime`.
+
+FROM python:3.13-slim AS runtime
 
 WORKDIR /app
 
@@ -20,3 +26,11 @@ EXPOSE 5000
 
 # No --reload: this is the production command. Override in compose for dev if needed.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5000"]
+
+
+FROM runtime AS dev
+
+# Test/lint tooling only. Kept in a separate layer above `runtime` so the
+# production image never carries pytest, ruff or mypy.
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir -r requirements-dev.txt

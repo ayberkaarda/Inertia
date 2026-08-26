@@ -15,7 +15,6 @@ use App\Policies\SprintFilePolicy;
 use Database\Factories\ConversationFactory;
 use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
@@ -109,35 +108,6 @@ class PolicyTest extends TestCase
     // SprintFilePolicy (vault)
     // ---------------------------------------------------------------
 
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Policy Workspace',
-            'slug' => 'policy-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Policy Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     /**
      * @param  array<string, mixed>  $attributes
      */
@@ -151,10 +121,9 @@ class PolicyTest extends TestCase
         ], $attributes));
     }
 
-    private function makeCard(Sprint $sprint, int $listId, ?User $creator = null): Card
+    private function makeCard(Sprint $sprint, ?User $creator = null): Card
     {
         return Card::create([
-            'list_id' => $listId,
             'user_id' => $creator?->id,
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
@@ -178,11 +147,10 @@ class PolicyTest extends TestCase
 
     public function test_vault_view_allows_assigned_user_and_denies_outsider(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create();
         $outsider = User::factory()->create();
-        $this->makeCard($sprint, $listId)->users()->attach($member->id);
+        $this->makeCard($sprint)->users()->attach($member->id);
 
         $file = $this->makeFile($sprint, $member);
 
@@ -192,11 +160,10 @@ class PolicyTest extends TestCase
 
     public function test_view_vault_allows_assigned_user_and_denies_outsider(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create();
         $outsider = User::factory()->create();
-        $this->makeCard($sprint, $listId)->users()->attach($member->id);
+        $this->makeCard($sprint)->users()->attach($member->id);
 
         $this->assertTrue(Gate::forUser($member)->allows('viewVault', [SprintFile::class, $sprint]));
         $this->assertTrue(Gate::forUser($outsider)->denies('viewVault', [SprintFile::class, $sprint]));
@@ -204,42 +171,38 @@ class PolicyTest extends TestCase
 
     public function test_vault_create_allows_assigned_user_on_an_active_sprint(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create();
-        $this->makeCard($sprint, $listId)->users()->attach($member->id);
+        $this->makeCard($sprint)->users()->attach($member->id);
 
         $this->assertTrue(Gate::forUser($member)->allows('create', [SprintFile::class, $sprint]));
     }
 
     public function test_vault_create_denies_user_without_a_task_in_the_sprint(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $member = User::factory()->create();
         $outsider = User::factory()->create();
-        $this->makeCard($sprint, $listId)->users()->attach($member->id);
+        $this->makeCard($sprint)->users()->attach($member->id);
 
         $this->assertTrue(Gate::forUser($outsider)->denies('create', [SprintFile::class, $sprint]));
     }
 
     public function test_vault_create_denies_everyone_on_an_expired_sprint(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint(['status' => 'expired']);
         $member = User::factory()->create();
-        $this->makeCard($sprint, $listId)->users()->attach($member->id);
+        $this->makeCard($sprint)->users()->attach($member->id);
 
         $this->assertTrue(Gate::forUser($member)->denies('create', [SprintFile::class, $sprint]));
     }
 
     public function test_vault_delete_allows_uploader_and_denies_another_sprint_member(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $uploader = User::factory()->create();
         $teammate = User::factory()->create();
-        $card = $this->makeCard($sprint, $listId);
+        $card = $this->makeCard($sprint);
         $card->users()->attach([$uploader->id, $teammate->id]);
 
         $file = $this->makeFile($sprint, $uploader);
@@ -250,10 +213,9 @@ class PolicyTest extends TestCase
 
     public function test_vault_delete_denies_uploader_on_an_expired_sprint(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint(['status' => 'expired']);
         $uploader = User::factory()->create();
-        $this->makeCard($sprint, $listId)->users()->attach($uploader->id);
+        $this->makeCard($sprint)->users()->attach($uploader->id);
 
         $file = $this->makeFile($sprint, $uploader);
 
@@ -266,14 +228,13 @@ class PolicyTest extends TestCase
      */
     public function test_accessible_sprints_query_matches_the_download_rule(): void
     {
-        $listId = $this->seedBoardList();
         $mine = $this->makeSprint(['name' => 'Mine']);
         $theirs = $this->makeSprint(['name' => 'Theirs']);
 
         $member = User::factory()->create();
         $other = User::factory()->create();
-        $this->makeCard($mine, $listId)->users()->attach($member->id);
-        $this->makeCard($theirs, $listId)->users()->attach($other->id);
+        $this->makeCard($mine)->users()->attach($member->id);
+        $this->makeCard($theirs)->users()->attach($other->id);
 
         $visible = SprintFilePolicy::accessibleSprints($member)->pluck('id')->all();
 
@@ -311,12 +272,11 @@ class PolicyTest extends TestCase
 
     public function test_edit_task_allows_creator_and_admin_but_denies_stranger(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
         $stranger = User::factory()->create(['role' => 'user']);
         $admin = User::factory()->create(['role' => 'admin']);
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
 
         $this->assertTrue(Gate::forUser($creator)->allows('edit-task', $card));
         $this->assertTrue(Gate::forUser($admin)->allows('edit-task', $card));
@@ -325,13 +285,12 @@ class PolicyTest extends TestCase
 
     public function test_delete_task_allows_creator_and_denies_stranger_and_observer(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
         $stranger = User::factory()->create(['role' => 'user']);
         $observer = User::factory()->create(['role' => 'observer']);
-        $card = $this->makeCard($sprint, $listId, $creator);
-        $observerCard = $this->makeCard($sprint, $listId, $observer);
+        $card = $this->makeCard($sprint, $creator);
+        $observerCard = $this->makeCard($sprint, $observer);
 
         $this->assertTrue(Gate::forUser($creator)->allows('delete-task', $card));
         $this->assertTrue(Gate::forUser($stranger)->denies('delete-task', $card));
@@ -341,11 +300,10 @@ class PolicyTest extends TestCase
 
     public function test_legacy_card_without_a_creator_is_admin_only(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $user = User::factory()->create(['role' => 'user']);
         $admin = User::factory()->create(['role' => 'admin']);
-        $card = $this->makeCard($sprint, $listId, null);
+        $card = $this->makeCard($sprint, null);
 
         $this->assertTrue(Gate::forUser($user)->denies('edit-task', $card));
         $this->assertTrue(Gate::forUser($admin)->allows('edit-task', $card));
@@ -353,12 +311,11 @@ class PolicyTest extends TestCase
 
     public function test_complete_task_allows_assignee_creator_and_admin(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
         $assignee = User::factory()->create(['role' => 'user']);
         $admin = User::factory()->create(['role' => 'admin']);
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
         $card->users()->attach($assignee->id);
 
         $this->assertTrue(Gate::forUser($creator)->allows('complete-task', $card));
@@ -368,12 +325,11 @@ class PolicyTest extends TestCase
 
     public function test_complete_task_denies_unrelated_user_and_observer(): void
     {
-        $listId = $this->seedBoardList();
         $sprint = $this->makeSprint();
         $creator = User::factory()->create(['role' => 'user']);
         $stranger = User::factory()->create(['role' => 'user']);
         $observer = User::factory()->create(['role' => 'observer']);
-        $card = $this->makeCard($sprint, $listId, $creator);
+        $card = $this->makeCard($sprint, $creator);
         $card->users()->attach($observer->id);
 
         $this->assertTrue(Gate::forUser($stranger)->denies('complete-task', $card));

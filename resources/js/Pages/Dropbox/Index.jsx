@@ -3,7 +3,7 @@ import { Head, useForm, router } from '@inertiajs/react';
 import React, { useState, useRef } from 'react';
 import { formatDate, formatTime } from '@/utils/datetime';
 
-export default function DropboxIndex({ auth, sprints }) {
+export default function DropboxIndex({ auth, sprints, quota = {} }) {
     const [selectedSprint, setSelectedSprint] = useState(sprints.length > 0 ? sprints[0] : null);
     // Sunucu ham UTC damgası gönderir; gösterim kullanıcının saat diliminde,
     // tercih yoksa tarayıcınınkinde yapılır.
@@ -57,6 +57,19 @@ export default function DropboxIndex({ auth, sprints }) {
     };
 
     const isSprintActive = selectedSprint?.status === 'active';
+
+    // Kota kullanımı sunucuda DB agregasyonuyla (withSum) hesaplanıyor; burada
+    // yalnızca "ne kadar kaldı" gösteriliyor. Değerler yeni bir sprint için NULL
+    // gelebilir (SUM üzerinde satır yoksa), o yüzden hepsi 0'a düşürülüyor.
+    const activeSprint = sprints.find((s) => s.id === selectedSprint?.id) ?? selectedSprint;
+    const sprintQuota = Number(quota.sprint_bytes ?? 0);
+    const userQuota = Number(quota.user_bytes ?? 0);
+    const sprintUsed = Number(activeSprint?.vault_used_bytes ?? 0);
+    const userUsed = Number(activeSprint?.vault_user_bytes ?? 0);
+    const sprintRemaining = Math.max(sprintQuota - sprintUsed, 0);
+    const userRemaining = Math.max(userQuota - userUsed, 0);
+    const usedPercent = sprintQuota > 0 ? Math.min(100, (sprintUsed / sprintQuota) * 100) : 0;
+    const maxFileLabel = quota.max_file_bytes ? formatBytes(quota.max_file_bytes, 0) : '10 MB';
 
     return (
         <SidebarHeader auth={auth} pageTitle="Sprint Dropbox">
@@ -123,6 +136,38 @@ export default function DropboxIndex({ auth, sprints }) {
                                         {selectedSprint.name}
                                     </h3>
 
+                                    {/* KAPASİTE: sprint geneli + kullanıcının kendi payı */}
+                                    <div className="relative z-10 mb-4">
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[8px] sm:text-[10px] text-slate-500 uppercase tracking-wider mb-2">
+                                            <span>
+                                                Vault{' '}
+                                                <span className="font-bold text-emerald-400">
+                                                    {formatBytes(sprintRemaining)}
+                                                </span>{' '}
+                                                left
+                                            </span>
+                                            <span className="hidden sm:inline">•</span>
+                                            <span>
+                                                Your share{' '}
+                                                <span className="font-bold text-emerald-400">
+                                                    {formatBytes(userRemaining)}
+                                                </span>{' '}
+                                                left
+                                            </span>
+                                            <span className="hidden sm:inline">•</span>
+                                            <span>
+                                                {formatBytes(sprintUsed)} /{' '}
+                                                {formatBytes(sprintQuota, 0)} used
+                                            </span>
+                                        </div>
+                                        <div className="h-1 w-full rounded-full bg-white/5 overflow-hidden">
+                                            <div
+                                                className="h-full bg-linear-to-r from-emerald-500 to-teal-500"
+                                                style={{ width: `${usedPercent}%` }}
+                                            ></div>
+                                        </div>
+                                    </div>
+
                                     <form
                                         onSubmit={handleUpload}
                                         className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center relative z-10"
@@ -155,7 +200,7 @@ export default function DropboxIndex({ auth, sprints }) {
                                                 <span className="truncate max-w-[200px] sm:max-w-full">
                                                     {data.file
                                                         ? data.file.name
-                                                        : 'Click to select a file (Max 10MB)'}
+                                                        : `Click to select a file (Max ${maxFileLabel})`}
                                                 </span>
                                             </label>
                                             {errors.file && (

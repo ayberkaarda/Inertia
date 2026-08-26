@@ -2,11 +2,67 @@ import SidebarHeader from '@/Layouts/SidebarHeaderLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 
+// Panonun uc kolonu. Sira backend'deki durum makinesinin sirasi:
+// todo -> in_progress -> done (bkz. App\Models\Card::ALLOWED_TRANSITIONS).
+const TASK_COLUMNS = [
+    { key: 'todo', label: 'To Do', accent: 'text-slate-400', dot: 'bg-slate-500' },
+    { key: 'in_progress', label: 'In Progress', accent: 'text-blue-400', dot: 'bg-blue-500' },
+    { key: 'done', label: 'Done', accent: 'text-emerald-400', dot: 'bg-emerald-500' },
+];
+
+// Backend gecis doneminde `status` ile `is_completed`'i iki yonlu senkron
+// tutuyor, ama modeli atlayan ham SQL ile yazilmis satirlarda `status` DB
+// varsayilaninda kalabiliyor. Bu yuzden okuma tarafinda eski bayrak hala
+// belirleyici: `status` yoksa ya da satir "bitti" damgaliysa done kabul edilir.
+const taskStatus = (task) => {
+    if (task.is_completed) return 'done';
+    return TASK_COLUMNS.some((c) => c.key === task.status) ? task.status : 'todo';
+};
+
+// `cards.position` bugune kadar YAZILIYOR ama hicbir yerde OKUNMUYORDU.
+// Kolon ici siralamanin dayanagi artik o; esitlikte id ile kararli kiliniyor
+// ki her render ayni sirayi uretsin.
+const groupTasksByStatus = (tasks = []) => {
+    const grouped = { todo: [], in_progress: [], done: [] };
+    tasks.forEach((task) => grouped[taskStatus(task)].push(task));
+    Object.values(grouped).forEach((list) =>
+        list.sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.id - b.id),
+    );
+    return grouped;
+};
+
+// Gecis dugmesinin baslik metni. Tamamlama dugmesinin basliklariyla
+// KARISMAMALI: Sprints/Index.test.jsx 'Mark this mission as completed' ve
+// 'Only assigned members can complete this task' basliklarini TEK bir ogede
+// bulmayi bekliyor, yani gecis dugmesi kendi metnini kullanmak zorunda.
+const moveTitle = (canComplete, status) => {
+    if (!canComplete) return 'Only assigned members can move this task';
+    return status === 'todo'
+        ? 'Move this mission to in progress'
+        : 'Move this mission back to to do';
+};
+
+// Gorevin MEVCUT yetenek/seviye listesini duzenleme formunun bekledigi
+// sekle cevirir. Iliski Inertia'ya `required_skills` olarak (snake_case)
+// seriallesiyor ve asgari seviye pivotta duruyor.
+//
+// `min_required_level` icin varsayilan 1: kolon NOT NULL ve bugune kadar
+// yazan tek yol CreateSprintTaskAction'daki sabitti, yani eldeki gercek
+// kartlarin hepsinde deger zaten 1. Varsayilan, o degeri okuyamadigimiz
+// durumda formu bos birakip kaydedildiginde sunucuya gecersiz veri
+// gondermeyi engelliyor.
+const skillRowsOf = (task) =>
+    (task?.required_skills ?? []).map((skill) => ({
+        skill_id: skill.id,
+        min_required_level: skill.pivot?.min_required_level ?? 1,
+    }));
+
 export default function SprintsIndex({
     auth,
     initialSprints = [],
     availableBadges = [],
     availableSkills = [],
+    skillOptions = [],
 }) {
     const isAdmin = auth.user?.role === 'admin' || auth.user?.role === 'observer';
     const realIsAdmin = auth.user?.role === 'admin';
@@ -31,6 +87,16 @@ export default function SprintsIndex({
 
     const [editingTaskId, setEditingTaskId] = useState(null);
     const [editTaskData, setEditTaskData] = useState({ title: '', complexity_level: 5 });
+
+    // Faz 9 madde 4 — kart basina yetenek/seviye kuratorlugu.
+    //
+    // Kart kolonlarindan AYRI tutuluyor cunku ayri bir uca gidiyorlar:
+    // PUT /tasks/{id} yalnizca dogrulanmis kart kolonlarini yaziyor
+    // (mass-assignment kalkani), yetenekler ise bir pivot.
+    // `editTaskSkillsInitial`, kaydederken gereksiz istek atmamak icin
+    // saklanan baslangic hali.
+    const [editTaskSkills, setEditTaskSkills] = useState([]);
+    const [editTaskSkillsInitial, setEditTaskSkillsInitial] = useState([]);
 
     const getStatusStyle = (status) => {
         const styles = {
@@ -154,11 +220,31 @@ export default function SprintsIndex({
         );
     };
 
-    const handleToggleCompletion = (task, sprintStatus) => {
-        if (task.is_completed || sprintStatus === 'completed' || sprintStatus === 'expired') return;
-        if (window.confirm(`Görev "${task.title}" tamamlandı olarak işaretlensin mi?`)) {
-            router.patch(`/tasks/${task.id}/toggle-completion`, {}, { preserveScroll: true });
+    // Durum gecisi TIKLAMAYLA yapilir; surukle-birak bilerek yok.
+    //
+    // `done` TERMINAL: backend done -> in_progress / todo istegini 403 ile
+    // reddediyor (App\Models\Card::ALLOWED_TRANSITIONS). Gerekce odul
+    // enflasyonu: XP monoton, rozetin expires_at'i her done girisinde
+    // tazeleniyor. Buradaki erken donus o kuralin UI tarafindaki aynasi —
+    // kullaniciyi reddedilecek bir istege hic gondermiyoruz.
+    //
+    // Rota adi `toggle-completion` olarak KALDI (rota tanimi degistirilmedi);
+    // uc artik hedef durumu govdeden aliyor, govde bossa `done` varsayiyor.
+    const moveTask = (task, target, sprintStatus) => {
+        const current = taskStatus(task);
+        if (current === target || current === 'done') return;
+        if (sprintStatus === 'completed' || sprintStatus === 'expired') return;
+        if (
+            target === 'done' &&
+            !window.confirm(`Görev "${task.title}" tamamlandı olarak işaretlensin mi?`)
+        ) {
+            return;
         }
+        router.patch(
+            `/tasks/${task.id}/toggle-completion`,
+            { status: target },
+            { preserveScroll: true },
+        );
     };
 
     const handleJoinTask = (id) => router.post(`/tasks/${id}/join`, {}, { preserveScroll: true });
@@ -166,12 +252,56 @@ export default function SprintsIndex({
     const startEditTask = (task) => {
         setEditingTaskId(task.id);
         setEditTaskData({ title: task.title, complexity_level: task.complexity_level });
+
+        const rows = skillRowsOf(task);
+        setEditTaskSkills(rows);
+        setEditTaskSkillsInitial(rows);
     };
 
+    // Yetenek satiri islemleri. Ayni yetenek iki kez secilemesin diye
+    // asagidaki <select> zaten baskalarinca kullanilan secenekleri
+    // gizliyor; sunucu tarafinda ayni kural `distinct` ile duruyor.
+    const addSkillRow = () => {
+        const used = editTaskSkills.map((row) => row.skill_id);
+        const next = skillOptions.find((option) => !used.includes(option.id));
+        if (!next) return;
+        setEditTaskSkills([...editTaskSkills, { skill_id: next.id, min_required_level: 1 }]);
+    };
+
+    const updateSkillRow = (index, patch) =>
+        setEditTaskSkills(
+            editTaskSkills.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+        );
+
+    const removeSkillRow = (index) =>
+        setEditTaskSkills(editTaskSkills.filter((_, i) => i !== index));
+
+    const skillsAreDirty = () =>
+        JSON.stringify(editTaskSkills) !== JSON.stringify(editTaskSkillsInitial);
+
+    // Iki ayri uc, tek "Save" dugmesi. Yetenek istegi YALNIZCA liste
+    // degistiyse atiliyor: uc `sync` semantigi tasidigi icin zararsiz ama
+    // her gorev duzenlemesinde ikinci bir yazma yapmanin karsiligi yok.
     const saveTaskEdit = (id) => {
+        const dirty = skillsAreDirty();
+
         router.put(`/tasks/${id}`, editTaskData, {
             preserveScroll: true,
-            onSuccess: () => setEditingTaskId(null),
+            onSuccess: () => {
+                if (!dirty) {
+                    setEditingTaskId(null);
+                    return;
+                }
+
+                router.put(
+                    `/tasks/${id}/skills`,
+                    { skills: editTaskSkills },
+                    {
+                        preserveScroll: true,
+                        onSuccess: () => setEditingTaskId(null),
+                    },
+                );
+            },
         });
     };
 
@@ -334,6 +464,314 @@ export default function SprintsIndex({
                         const isSprintOver =
                             sprint.status === 'completed' || sprint.status === 'expired';
                         const hasAccess = checkUserAccess(sprint);
+                        const tasksByStatus = groupTasksByStatus(sprint.tasks);
+
+                        // Gorev satiri uc kolonda da AYNI: tek bir yerde
+                        // uretilip her kolondan cagriliyor. JSX'i kolon basina
+                        // kopyalamak yetki kurallarini (canComplete) uc ayri
+                        // yerde tutmak demekti.
+                        const renderTask = (task) => {
+                            const status = taskStatus(task);
+                            const isDone = status === 'done';
+                            const isJoined = task.users?.some((u) => u.id === auth.user.id);
+                            const isLocked = isDone || isSprintOver;
+                            // Backend 'complete-task' gate'i ile birebir ayni kural:
+                            // admin HER ZAMAN, digerleri sadece karta ATANMISSA veya kartin OLUSTURANIYSA.
+                            const canComplete =
+                                realIsAdmin || isJoined || task.user_id === auth.user.id;
+
+                            return (
+                                <div key={task.id} className="w-full">
+                                    {/* GÖREV SATIRI İÇİ DÜZENLEME FORMU (Mobil Uyumlu) */}
+                                    {editingTaskId === task.id ? (
+                                        <div className="w-full bg-[#1a0b2e] border border-blue-500/40 p-3 rounded-xl shadow-xl flex flex-col gap-3 animate-fadeIn">
+                                            <div className="text-[9px] font-black text-blue-400 uppercase tracking-wider">
+                                                Edit Mission Core
+                                            </div>
+                                            <input
+                                                type="text"
+                                                value={editTaskData.title}
+                                                onChange={(e) =>
+                                                    setEditTaskData({
+                                                        ...editTaskData,
+                                                        title: e.target.value,
+                                                    })
+                                                }
+                                                className="w-full bg-[#0f0822] border border-purple-500/30 rounded-lg text-xs text-white px-3 py-2 outline-hidden focus:border-blue-500 transition-all"
+                                            />
+
+                                            {/* GEREKEN YETENEKLER + ASGARI SEVIYE.
+                                                `card_skill.min_required_level` bugune kadar
+                                                HER kartta 1'di; onu yazan tek yol kart
+                                                olusturulurken calisan sabitti. Sonucu
+                                                skorlamada gorunuyordu: motorun dort
+                                                bileseninden biri (`proficiency_fit`) sabit
+                                                bir paydayla hesaplandigi icin hicbir adayi
+                                                digerinden ayiramiyordu. Bu form o kolonun
+                                                ilk gercek yazma yolu. */}
+                                            <div className="flex flex-col gap-2 border-t border-white/5 pt-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-[9px] font-black text-purple-400 uppercase tracking-wider">
+                                                        Required Skills
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={addSkillRow}
+                                                        disabled={
+                                                            editTaskSkills.length >=
+                                                            skillOptions.length
+                                                        }
+                                                        title="Add a required skill"
+                                                        className="px-2 h-6 rounded-sm bg-purple-500/15 text-purple-300 hover:bg-purple-500/25 text-[10px] font-black disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                                                    >
+                                                        + Skill
+                                                    </button>
+                                                </div>
+
+                                                {skillOptions.length === 0 && (
+                                                    <span className="text-[9px] text-slate-500">
+                                                        No skills defined yet.
+                                                    </span>
+                                                )}
+
+                                                {editTaskSkills.length === 0 &&
+                                                    skillOptions.length > 0 && (
+                                                        <span className="text-[9px] text-slate-500">
+                                                            No skill requirements — every candidate
+                                                            scores the same on proficiency.
+                                                        </span>
+                                                    )}
+
+                                                {editTaskSkills.map((row, index) => (
+                                                    <div
+                                                        key={`skill-row-${row.skill_id}`}
+                                                        className="flex items-center gap-1.5"
+                                                    >
+                                                        <select
+                                                            aria-label="Required skill"
+                                                            value={row.skill_id}
+                                                            onChange={(e) =>
+                                                                updateSkillRow(index, {
+                                                                    skill_id: parseInt(
+                                                                        e.target.value,
+                                                                        10,
+                                                                    ),
+                                                                })
+                                                            }
+                                                            className="flex-1 min-w-0 bg-[#0f0822] border border-purple-500/30 text-slate-300 text-[11px] outline-hidden rounded-sm p-1"
+                                                        >
+                                                            {skillOptions
+                                                                .filter(
+                                                                    (option) =>
+                                                                        option.id ===
+                                                                            row.skill_id ||
+                                                                        !editTaskSkills.some(
+                                                                            (other) =>
+                                                                                other.skill_id ===
+                                                                                option.id,
+                                                                        ),
+                                                                )
+                                                                .map((option) => (
+                                                                    <option
+                                                                        key={option.id}
+                                                                        value={option.id}
+                                                                    >
+                                                                        {option.name}
+                                                                    </option>
+                                                                ))}
+                                                        </select>
+
+                                                        <select
+                                                            aria-label="Minimum required level"
+                                                            value={row.min_required_level}
+                                                            onChange={(e) =>
+                                                                updateSkillRow(index, {
+                                                                    min_required_level: parseInt(
+                                                                        e.target.value,
+                                                                        10,
+                                                                    ),
+                                                                })
+                                                            }
+                                                            title="Minimum proficiency level this task asks for"
+                                                            className="shrink-0 bg-[#0f0822] border border-blue-500/30 text-slate-300 text-[11px] outline-hidden rounded-sm p-1 font-bold"
+                                                        >
+                                                            {[...Array(10)].map((_, i) => (
+                                                                <option key={i + 1} value={i + 1}>
+                                                                    Lv {i + 1}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeSkillRow(index)}
+                                                            title="Remove this skill requirement"
+                                                            className="shrink-0 px-2 h-6 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-sm text-[10px] font-bold transition-all"
+                                                        >
+                                                            ✖
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+
+                                            <div className="flex justify-between items-center w-full mt-1 shrink-0">
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    <span className="text-[10px] text-slate-500 font-bold uppercase">
+                                                        Level:
+                                                    </span>
+                                                    <select
+                                                        value={editTaskData.complexity_level}
+                                                        onChange={(e) =>
+                                                            setEditTaskData({
+                                                                ...editTaskData,
+                                                                complexity_level: parseInt(
+                                                                    e.target.value,
+                                                                ),
+                                                            })
+                                                        }
+                                                        className="bg-[#0f0822] border border-blue-500/30 text-slate-300 text-xs outline-hidden rounded-sm p-1 font-bold"
+                                                    >
+                                                        {[...Array(10)].map((_, i) => (
+                                                            <option key={i + 1} value={i + 1}>
+                                                                {i + 1}★
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditingTaskId(null)}
+                                                        className="flex items-center justify-center px-3 h-7 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-sm font-bold transition-all text-xs"
+                                                    >
+                                                        ✖
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => saveTaskEdit(task.id)}
+                                                        className="flex items-center justify-center px-3 h-7 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 rounded-sm text-xs font-bold transition-all"
+                                                    >
+                                                        💾 Save
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        /* STANDART GÖREV SATIRI - dar kolona
+                                           uygun dikey duzen */
+                                        <div
+                                            className={`group flex flex-col gap-2 bg-[#1a0b2e] border p-2 rounded-xl transition-all w-full ${isLocked ? 'opacity-40 grayscale border-slate-800' : 'border-purple-500/10 hover:border-purple-500/30'}`}
+                                        >
+                                            <div className="flex items-start gap-2 min-w-0 w-full">
+                                                <button
+                                                    onClick={() =>
+                                                        moveTask(task, 'done', sprint.status)
+                                                    }
+                                                    disabled={isLocked || !canComplete}
+                                                    title={
+                                                        canComplete
+                                                            ? 'Mark this mission as completed'
+                                                            : 'Only assigned members can complete this task'
+                                                    }
+                                                    className={`w-4 h-4 sm:w-5 sm:h-5 mt-0.5 rounded-md border flex items-center justify-center transition-colors shrink-0 ${isDone ? 'bg-emerald-500 border-emerald-500 text-[#0f0822]' : 'border-slate-600 hover:border-emerald-500 text-transparent'} ${!canComplete && !isLocked ? 'cursor-not-allowed opacity-50' : ''}`}
+                                                >
+                                                    {isDone ? '✓' : ''}
+                                                </button>
+                                                <div className="flex flex-col min-w-0 flex-1">
+                                                    <span
+                                                        className={`text-[11px] sm:text-xs font-medium block w-full break-words ${isDone ? 'line-through text-slate-500' : 'text-slate-200'}`}
+                                                        title={task.title}
+                                                    >
+                                                        {task.title}
+                                                    </span>
+                                                    <span className="text-[7px] sm:text-[8px] text-slate-500 font-black uppercase shrink-0 mt-0.5">
+                                                        {isDone
+                                                            ? 'Completed'
+                                                            : isSprintOver
+                                                              ? 'Sprint Locked'
+                                                              : `${task.complexity_level}★COMPLEXITY`}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* DURUM GECISI - done TERMINAL oldugu icin
+                                                o kolonda hicbir gecis dugmesi yok. */}
+                                            {!isLocked && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        moveTask(
+                                                            task,
+                                                            status === 'todo'
+                                                                ? 'in_progress'
+                                                                : 'todo',
+                                                            sprint.status,
+                                                        )
+                                                    }
+                                                    disabled={!canComplete}
+                                                    title={moveTitle(canComplete, status)}
+                                                    className={`w-full text-[8px] sm:text-[9px] font-black uppercase tracking-tighter px-1.5 py-1 rounded-sm border transition-colors ${status === 'todo' ? 'text-blue-400 border-blue-500/30 hover:bg-blue-500/20' : 'text-slate-400 border-slate-500/30 hover:bg-slate-500/20'} ${!canComplete ? 'cursor-not-allowed opacity-50' : ''}`}
+                                                >
+                                                    {status === 'todo' ? 'START' : 'BACK TO DO'}
+                                                </button>
+                                            )}
+
+                                            <div className="flex items-center justify-between gap-2 w-full">
+                                                <div className="flex -space-x-1.5 shrink-0">
+                                                    {task.users?.slice(0, 3).map((u, i) => (
+                                                        <img
+                                                            key={i}
+                                                            src={
+                                                                u.avatar
+                                                                    ? `/storage/${u.avatar}`
+                                                                    : `https://ui-avatars.com/api/?name=${u.name}&background=random&color=fff&bold=true`
+                                                            }
+                                                            className="w-5 h-5 rounded-full border border-[#1a0b2e] object-cover shadow-lg"
+                                                            title={u.name}
+                                                        />
+                                                    ))}
+                                                </div>
+
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    {!isLocked && !isJoined && (
+                                                        <button
+                                                            onClick={() => handleJoinTask(task.id)}
+                                                            className="text-[8px] sm:text-[9px] text-emerald-400 border border-emerald-500/30 px-1.5 py-1 rounded-sm hover:bg-emerald-500/20 font-black uppercase tracking-tighter transition-colors shrink-0"
+                                                        >
+                                                            JOIN
+                                                        </button>
+                                                    )}
+                                                    {(realIsAdmin ||
+                                                        task.user_id === auth.user.id) &&
+                                                        !isLocked && (
+                                                            <div className="flex sm:hidden group-hover:flex items-center gap-1.5 shrink-0">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        startEditTask(task)
+                                                                    }
+                                                                    className="text-blue-400 hover:text-blue-300 text-xs hover:scale-110 transition-transform"
+                                                                >
+                                                                    ✏️
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        deleteTask(task.id)
+                                                                    }
+                                                                    className="text-red-400 hover:text-red-300 text-xs hover:scale-110 transition-transform"
+                                                                >
+                                                                    🗑️
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        };
 
                         return (
                             <div
@@ -629,197 +1067,47 @@ export default function SprintsIndex({
                                     </div>
                                 )}
 
-                                {/* TASKS LİSTESİ */}
-                                <div className="space-y-2 mb-4 flex-1 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-purple-500/20">
-                                    {(sprint.tasks || []).map((task) => {
-                                        const isJoined = task.users?.some(
-                                            (u) => u.id === auth.user.id,
-                                        );
-                                        const isLocked = task.is_completed || isSprintOver;
-                                        // Backend 'complete-task' gate'i ile birebir ayni kural:
-                                        // admin HER ZAMAN, digerleri sadece karta ATANMISSA veya kartin OLUSTURANIYSA.
-                                        const canComplete =
-                                            realIsAdmin ||
-                                            isJoined ||
-                                            task.user_id === auth.user.id;
+                                {/* GOREV PANOSU — uc kolon, surukle-birak YOK.
+                                    Gecis tiklamayla yapilir; gerekce
+                                    docs/ROADMAP.md "Degerlendirildi,
+                                    yapilmayacak" bolumunde. */}
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4 flex-1 min-h-0">
+                                    {TASK_COLUMNS.map((column) => {
+                                        const columnTasks = tasksByStatus[column.key];
 
                                         return (
-                                            <div key={task.id} className="w-full">
-                                                {/* GÖREV SATIRI İÇİ DÜZENLEME FORMU (Mobil Uyumlu) */}
-                                                {editingTaskId === task.id ? (
-                                                    <div className="w-full bg-[#1a0b2e] border border-blue-500/40 p-3 rounded-xl shadow-xl flex flex-col gap-3 animate-fadeIn">
-                                                        <div className="text-[9px] font-black text-blue-400 uppercase tracking-wider">
-                                                            Edit Mission Core
-                                                        </div>
-                                                        <input
-                                                            type="text"
-                                                            value={editTaskData.title}
-                                                            onChange={(e) =>
-                                                                setEditTaskData({
-                                                                    ...editTaskData,
-                                                                    title: e.target.value,
-                                                                })
-                                                            }
-                                                            className="w-full bg-[#0f0822] border border-purple-500/30 rounded-lg text-xs text-white px-3 py-2 outline-hidden focus:border-blue-500 transition-all"
-                                                        />
-
-                                                        <div className="flex justify-between items-center w-full mt-1 shrink-0">
-                                                            <div className="flex items-center gap-1.5 shrink-0">
-                                                                <span className="text-[10px] text-slate-500 font-bold uppercase">
-                                                                    Level:
-                                                                </span>
-                                                                <select
-                                                                    value={
-                                                                        editTaskData.complexity_level
-                                                                    }
-                                                                    onChange={(e) =>
-                                                                        setEditTaskData({
-                                                                            ...editTaskData,
-                                                                            complexity_level:
-                                                                                parseInt(
-                                                                                    e.target.value,
-                                                                                ),
-                                                                        })
-                                                                    }
-                                                                    className="bg-[#0f0822] border border-blue-500/30 text-slate-300 text-xs outline-hidden rounded-sm p-1 font-bold"
-                                                                >
-                                                                    {[...Array(10)].map((_, i) => (
-                                                                        <option
-                                                                            key={i + 1}
-                                                                            value={i + 1}
-                                                                        >
-                                                                            {i + 1}★
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            </div>
-                                                            <div className="flex items-center gap-1.5 shrink-0">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        setEditingTaskId(null)
-                                                                    }
-                                                                    className="flex items-center justify-center px-3 h-7 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-sm font-bold transition-all text-xs"
-                                                                >
-                                                                    ✖
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        saveTaskEdit(task.id)
-                                                                    }
-                                                                    className="flex items-center justify-center px-3 h-7 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 rounded-sm text-xs font-bold transition-all"
-                                                                >
-                                                                    💾 Save
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                ) : (
-                                                    /* STANDART GÖREV SATIRI */
-                                                    <div
-                                                        className={`group flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#1a0b2e] border p-2 sm:p-3 rounded-xl transition-all w-full gap-2 sm:gap-0 ${isLocked ? 'opacity-40 grayscale border-slate-800' : 'border-purple-500/10 hover:border-purple-500/30'}`}
+                                            <div
+                                                key={column.key}
+                                                className="flex flex-col min-h-0 bg-[#140a2b] border border-purple-500/10 rounded-xl p-2"
+                                            >
+                                                <div className="flex items-center justify-between gap-1 pb-2 mb-2 border-b border-purple-500/10 shrink-0">
+                                                    <span
+                                                        className={`flex items-center gap-1.5 text-[8px] sm:text-[9px] font-black uppercase tracking-widest ${column.accent}`}
                                                     >
-                                                        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full">
-                                                            <button
-                                                                onClick={() =>
-                                                                    handleToggleCompletion(
-                                                                        task,
-                                                                        sprint.status,
-                                                                    )
-                                                                }
-                                                                disabled={isLocked || !canComplete}
-                                                                title={
-                                                                    canComplete
-                                                                        ? 'Mark this mission as completed'
-                                                                        : 'Only assigned members can complete this task'
-                                                                }
-                                                                className={`w-4 h-4 sm:w-5 sm:h-5 rounded-md border flex items-center justify-center transition-colors shrink-0 ${task.is_completed ? 'bg-emerald-500 border-emerald-500 text-[#0f0822]' : 'border-slate-600 hover:border-emerald-500 text-transparent'} ${!canComplete && !isLocked ? 'cursor-not-allowed opacity-50' : ''}`}
-                                                            >
-                                                                {task.is_completed ? '✓' : ''}
-                                                            </button>
-                                                            <div className="flex flex-col min-w-0 flex-1">
-                                                                <span
-                                                                    className={`text-xs sm:text-sm truncate font-medium block w-full ${task.is_completed ? 'line-through text-slate-500' : 'text-slate-200'}`}
-                                                                    title={task.title}
-                                                                >
-                                                                    {task.title}
-                                                                </span>
-                                                                <span className="text-[7px] sm:text-[8px] text-slate-500 font-black uppercase shrink-0 mt-0.5">
-                                                                    {task.is_completed
-                                                                        ? 'Completed'
-                                                                        : isSprintOver
-                                                                          ? 'Sprint Locked'
-                                                                          : `${task.complexity_level}★ COMPLEXITY`}
-                                                                </span>
-                                                            </div>
-                                                        </div>
+                                                        <span
+                                                            className={`w-1.5 h-1.5 rounded-full ${column.dot}`}
+                                                        />
+                                                        {column.label}
+                                                    </span>
+                                                    <span className="text-[8px] font-black text-slate-500">
+                                                        {columnTasks.length}
+                                                    </span>
+                                                </div>
 
-                                                        <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-2 shrink-0 mt-1 sm:mt-0">
-                                                            {(realIsAdmin ||
-                                                                task.user_id === auth.user.id) &&
-                                                                !isLocked && (
-                                                                    <div className="flex sm:hidden group-hover:flex items-center gap-1.5 mx-0 sm:mx-2 shrink-0">
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() =>
-                                                                                startEditTask(task)
-                                                                            }
-                                                                            className="text-blue-400 hover:text-blue-300 text-xs sm:text-sm hover:scale-110 transition-transform"
-                                                                        >
-                                                                            ✏️
-                                                                        </button>
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() =>
-                                                                                deleteTask(task.id)
-                                                                            }
-                                                                            className="text-red-400 hover:text-red-300 text-xs sm:text-sm hover:scale-110 transition-transform"
-                                                                        >
-                                                                            🗑️
-                                                                        </button>
-                                                                    </div>
-                                                                )}
-
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="flex -space-x-1.5 shrink-0">
-                                                                    {task.users
-                                                                        ?.slice(0, 3)
-                                                                        .map((u, i) => (
-                                                                            <img
-                                                                                key={i}
-                                                                                src={
-                                                                                    u.avatar
-                                                                                        ? `/storage/${u.avatar}`
-                                                                                        : `https://ui-avatars.com/api/?name=${u.name}&background=random&color=fff&bold=true`
-                                                                                }
-                                                                                className="w-5 h-5 sm:w-7 sm:h-7 rounded-full border border-[#1a0b2e] object-cover shadow-lg"
-                                                                                title={u.name}
-                                                                            />
-                                                                        ))}
-                                                                </div>
-                                                                {!isLocked && !isJoined && (
-                                                                    <button
-                                                                        onClick={() =>
-                                                                            handleJoinTask(task.id)
-                                                                        }
-                                                                        className="text-[8px] sm:text-[9px] text-emerald-400 border border-emerald-500/30 px-1.5 py-1 rounded-sm hover:bg-emerald-500/20 font-black uppercase tracking-tighter transition-colors shrink-0"
-                                                                    >
-                                                                        JOIN
-                                                                    </button>
-                                                                )}
-                                                            </div>
+                                                <div className="space-y-2 flex-1 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-purple-500/20">
+                                                    {columnTasks.map((task) => renderTask(task))}
+                                                    {columnTasks.length === 0 && (
+                                                        <div className="text-center py-6 opacity-20 text-[8px] uppercase font-black tracking-widest text-slate-400 border-2 border-dashed border-slate-800 rounded-lg">
+                                                            {sprint.tasks?.length === 0 &&
+                                                            column.key === 'todo'
+                                                                ? 'No missions assigned'
+                                                                : 'Empty'}
                                                         </div>
-                                                    </div>
-                                                )}
+                                                    )}
+                                                </div>
                                             </div>
                                         );
                                     })}
-                                    {sprint.tasks?.length === 0 && (
-                                        <div className="text-center py-8 opacity-20 text-[10px] uppercase font-black tracking-widest text-slate-400 border-2 border-dashed border-slate-800 rounded-xl">
-                                            No missions assigned
-                                        </div>
-                                    )}
                                 </div>
 
                                 {/* YENİ TASK EKLEME ALANI */}

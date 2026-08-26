@@ -60,10 +60,20 @@ fi
 
 # -----------------------------------------------------------------------------
 # 3. public/storage
-#    In THIS repository public/storage is a real directory holding real user
-#    uploads (avatars/, badgets/) that are committed to the working tree, not a
-#    symlink. `artisan storage:link --force` would delete it. So: only ever
-#    create the link when the path does not exist at all, and never force.
+#    THE ORIGINAL REASON IS GONE. public/storage used to be a real, committed
+#    directory holding a duplicate copy of the badge icons, so
+#    `artisan storage:link --force` would have deleted tracked files. Commit
+#    e82ac1f ended that: the real uploads now live in storage/app/public (and
+#    are tracked there), /public/storage is in .gitignore, and public/storage
+#    is the ordinary symlink Laravel expects.
+#
+#    The guard stays, for a plainer reason. Four containers (app, queue,
+#    scheduler, reverb) run this same entrypoint over the SAME bind-mounted
+#    repo root, so they all boot against one shared public/ directory. If the
+#    link is there it is already correct; forcing would delete and recreate it
+#    on every boot for no gain, and would open a window in which a sibling
+#    container sees the path missing. So: create the link only when nothing is
+#    at that path at all, and never force.
 # -----------------------------------------------------------------------------
 if [ ! -e public/storage ]; then
     log "public/storage missing — creating storage symlink"
@@ -73,7 +83,18 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# 4. Hand over to the real command (php-fpm, queue:work, schedule:work, ...)
+# 4. MySQL client auth plugin (needed by BackupDatabaseJob)
+#
+#    mariadb-connector-c (the caching_sha2_password plugin MySQL 8.4 requires
+#    from mysqldump/mariadb-dump) is now installed at IMAGE BUILD TIME, in the
+#    Dockerfile's `base` stage, next to the other apk packages. That makes the
+#    image self-contained: no container boot needs network access for backups
+#    to work, and there is nothing left for this entrypoint to install.
+#    See the Dockerfile's `base` stage for the full history/reasoning.
+# -----------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------
+# 5. Hand over to the real command (php-fpm, queue:work, schedule:work, ...)
 # -----------------------------------------------------------------------------
 log "starting: $*"
 exec "$@"

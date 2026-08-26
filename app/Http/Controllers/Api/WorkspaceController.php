@@ -36,22 +36,36 @@ class WorkspaceController extends Controller
         ];
 
         // =====================================================================
-        // 2. ACTIVE BOARDS (Gerçek Sprint ve Görev Ortalamaları)
+        // 2. ACTIVE SPRINTS (Gerçek Sprint ve Görev Ortalamaları)
+        //
+        // Bu liste HİÇBİR ZAMAN board okumadı — kaynağı baştan beri
+        // Sprint::whereIn('status', ...). 'Board' adlandırması ölü board
+        // katmanından kalma bir yanlış etiketti ve o katmanla birlikte
+        // düştü. Rota adı (workspaces.index) ve sayfa bileşeni adı
+        // DEĞİŞMEDİ: ikisi de routes/web.php'ye bağlı, o dosya kapsam dışı.
         // =====================================================================
-        $activeBoards = Sprint::whereIn('status', ['active', 'planned'])
+        $activeSprints = Sprint::whereIn('status', ['active', 'planned'])
             ->latest()
             ->get()
             ->map(function ($sprint) {
                 // Bu sprinte ait görevlerin ortalama zorluğunu al (Görev yoksa 0)
                 $avgSprintComplexity = round($sprint->tasks()->avg('complexity_level')) ?: 0;
 
-                // Dinamik AI Match Skoru: Sprint zorluğu ortalama bir seviyeye (ör: 7)
-                // ne kadar yakınsa eşleşme o kadar yüksektir. (Gerçek veriden türetilir)
-                $matchScore = max(0, 100 - (abs($avgSprintComplexity - 7) * 10));
+                // COMPLEXITY BALANCE (eski adiyla "AI Match / AI Health").
+                //
+                // Burada AI yok: deger tek bir aritmetik ifadeden geliyor -
+                // sprint gorevlerinin ORTALAMA complexity_level'i referans
+                // seviye 7'den ne kadar sapiyorsa endeks o kadar dusuyor.
+                // Girdi tek bir kolon (cards.complexity_level), model yok,
+                // AI motoruna cagri yok. "AI" etiketi olculmemis bir zekayi
+                // olculmus gibi gosteriyordu; metrik duruyor, adi gercege
+                // uyduruldu. Anahtar da 'match' -> 'balance' oldu, cunku
+                // "match" bir esleme oldugu izlenimini veriyordu.
+                $balanceIndex = max(0, 100 - (abs($avgSprintComplexity - 7) * 10));
 
                 return [
                     'name' => $sprint->name,
-                    'match' => $matchScore,
+                    'balance' => $balanceIndex,
                     'complexity' => $avgSprintComplexity,
                 ];
             });
@@ -118,7 +132,7 @@ class WorkspaceController extends Controller
         // =====================================================================
         return Inertia::render('Workspaces/Index', [
             'dbStats' => $stats,
-            'dbBoards' => $activeBoards,
+            'dbSprints' => $activeSprints,
             'dbAuthors' => $authors,
         ]);
     }

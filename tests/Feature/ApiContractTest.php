@@ -50,7 +50,6 @@ class ApiContractTest extends TestCase
                 'efficiency_data',
                 'tasks',
                 'active_sprints',
-                'search_workspaces',
                 'search_tasks',
                 'search_users',
                 'search_sprints',

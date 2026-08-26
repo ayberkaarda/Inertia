@@ -43,8 +43,31 @@ class HandleInertiaRequests extends Middleware
                     // Her sayfa tarih/saati kullanıcının saat diliminde gösterebilsin diye
                     // paylaşılıyor. null = tercih yok, istemci tarayıcı saat dilimine düşer.
                     'timezone' => $request->user()->timezone,
-                    // Bildirimleri buraya ekliyoruz
-                    'notifications' => $request->user()->notifications()->latest()->take(10)->get(),
+
+                    // Bildirimler TEMBEL (closure) paylaşılıyor.
+                    //
+                    // NEDEN: bu middleware `web` yığınında, yani /api/v1/*
+                    // altındaki GERÇEK JSON uçları da buradan geçiyor. Onların
+                    // yanıtı hiçbir zaman bir Inertia sayfası olmuyor,
+                    // dolayısıyla paylaşılan proplar OKUNMUYOR — ama sorgu yine
+                    // de atılıyordu. Inertia, prop'lardaki closure'ları yalnızca
+                    // gerçekten bir sayfa yanıtı kurarken (ve kısmi yeniden
+                    // yüklemede yalnızca istenen proplar için) çözüyor, bu
+                    // yüzden closure'a sarmak sayfalarda hiçbir şeyi
+                    // değiştirmeden JSON isteklerinden bir sorgu düşürüyor.
+                    //
+                    // Ölçüldü: POST /api/v1/ai/recommendations sıcak yolu, Faz
+                    // 9'un öneri GÖSTERİM kaydı (bir INSERT) eklendikten sonra
+                    // bu sayede eski sorgu bütçesinin içinde kalıyor — yani
+                    // kaydın maliyeti, hiç kullanılmayan bir sorgunun
+                    // kaldırılmasıyla ödendi.
+                    // `?->` YOK: bu dal zaten `$request->user()` dolu olduğu
+                    // için kuruldu ve kullanıcı istek boyunca memoize edilmiş
+                    // durumda; closure çözüldüğünde de aynı nesne dönüyor.
+                    'notifications' => fn () => $request->user()->notifications()
+                        ->latest()
+                        ->take(10)
+                        ->get(),
                 ] : null,
             ],
         ];

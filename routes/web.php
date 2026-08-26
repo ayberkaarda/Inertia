@@ -24,7 +24,26 @@ Route::get('/', function () {
 });
 
 // 🔒 AUTH REQUIRED
-Route::middleware(['auth', 'verified'])->group(function () {
+//
+// `auth.session` (Illuminate\Session\Middleware\AuthenticateSession) BURADA,
+// çünkü onsuz Laravel'de parola değiştirmek MEVCUT OTURUMLARI KAPATMIYOR.
+// Oturum, kullanıcının kimliğini yalnızca `login_web_*` anahtarıyla taşır;
+// parola hash'i değişse bile o anahtar geçerli kalır. Bu middleware, oturumda
+// kayıtlı parola hash'ini her istekte kullanıcının güncel hash'iyle
+// karşılaştırıp uyuşmazsa oturumu düşürüyor.
+//
+// Bu, admin parola sıfırlamasının (UserManagementController::resetPassword)
+// gerçekten bir "kilitleme" olması için şart: aksi halde ele geçirilmiş bir
+// hesabın saldırgan oturumu sıfırlamadan sonra da açık kalırdı — yani işlem
+// hiçbir şey başarmamış olurdu.
+//
+// KAPSAM DÜRÜSTLÜĞÜ: middleware yalnızca bu dosyadaki yolları ve (aşağıda
+// aynı şekilde sarmalanan) routes/auth.php'yi kapsıyor; bootstrap/app.php'de
+// `web` yığınına bağlanan /api/v1/* uçları kapsam dışında. Pratikte fark
+// yaratmıyor, çünkü o uçlar tarayıcıdaki bir SAYFADAN çağrılıyor ve her sayfa
+// ziyareti buradan geçiyor — geçersiz kılma en geç ilk gezinmede iniyor. Yine
+// de eksiksiz kapsama, middleware'in `web` grubuna eklenmesini gerektirir.
+Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
 
     Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard');
     // ⚠️ KULLANIMDAN KALDIRILDI — gerçek JSON API artık /api/v1/dashboard.
@@ -53,6 +72,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/tasks/{card}/toggle-completion', [SprintController::class, 'toggleTaskCompletion']);
     Route::post('/tasks/{card}/assign', [SprintController::class, 'assignUserToTask'])->name('tasks.assign');
 
+    // Kart başına yetenek / asgari seviye küratörlüğü (Faz 9, madde 4).
+    // Ayrı bir uç, çünkü PUT /tasks/{card} (updateTask) bir mass-assignment
+    // kalkanının arkasında SADECE doğrulanmış kart kolonlarını yazıyor;
+    // yetenekler kart kolonu değil, bir pivot. İkisini tek gövdede birleştirmek
+    // o kalkanı delmeyi ya da controller'da dallanmayı gerektirirdi.
+    // Yetki DEĞİŞMEDİ: aynı 'edit-task' gate'i.
+    Route::put('/tasks/{card}/skills', [SprintController::class, 'updateTaskSkills'])->name('tasks.skills.update');
+
     // PROFILE
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -64,6 +91,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
     Route::put('/admin/users/{user}/role', [UserManagementController::class, 'updateRole'])->name('admin.users.role');
     Route::delete('/admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
+
+    // Admin parola sıfırlama. MAIL_MAILER=log olduğu için forgot-password
+    // akışı fiilen çalışmıyor (e-posta log dosyasına gidiyor), dolayısıyla
+    // kilitlenen bir kullanıcının başka çıkış yolu yok. Gerekçenin tamamı
+    // UserManagementController::resetPassword docblock'unda.
+    //
+    // throttle:10,1 — bu uç bir kimlik bilgisi ÜRETİYOR ve her çağrı hedefin
+    // parolasını döndürüyor. Ele geçirilmiş bir admin oturumu için bir sınır
+    // değil (o oturum zaten her şeyi yapabilir); amacı, hatalı bir istemci
+    // döngüsünün ya da çift tıklamanın bir hesabın parolasını arka arkaya
+    // döndürüp admin'in az önce okuduğu geçici parolayı geçersizleştirmesini
+    // engellemek.
+    Route::post('/admin/users/{user}/password', [UserManagementController::class, 'resetPassword'])
+        ->middleware('throttle:10,1')
+        ->name('admin.users.password');
 
     // Skill Management
     Route::post('/admin/skills', [UserManagementController::class, 'storeSkill'])->name('admin.skills.store');
@@ -93,9 +135,31 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dropbox', [\App\Http\Controllers\DropboxController::class, 'index'])->name('dropbox.index');
     Route::post('/dropbox/{sprint}', [\App\Http\Controllers\DropboxController::class, 'store'])->name('dropbox.store');
     // Dosyalar private diskte (storage/app/private) tutulur; indirme SADECE bu korumalı endpoint'ten.
-    Route::get('/dropbox/file/{file}/download', [\App\Http\Controllers\DropboxController::class, 'download'])->name('dropbox.download');
+    //
+    // throttle:30,1 — yetki kontrolü "kim indirebilir"i çözüyor ama "ne kadar
+    // indirebilir"i çözmüyordu: sprintte görevli bir kullanıcı 10MB'lık dosyaları
+    // döngüde çekerek hem bant genişliğini hem de her indirmede bir satır yazan
+    // denetim tablosunu şişirebilirdi. Sınır chat/message ucundaki desenle aynı
+    // (dakikada 30): insan kullanımının çok üstünde — bir vault sayfasındaki tüm
+    // dosyaları arka arkaya açmak bile bunun altında kalır — ama kullanıcı başına
+    // en kötü durumu ~300 MB/dakika ile sınırlıyor.
+    Route::get('/dropbox/file/{file}/download', [\App\Http\Controllers\DropboxController::class, 'download'])
+        ->middleware('throttle:30,1')
+        ->name('dropbox.download');
     Route::delete('/dropbox/file/{file}', [\App\Http\Controllers\DropboxController::class, 'destroy'])->name('dropbox.destroy');
 
 });
 
-require __DIR__.'/auth.php';
+// auth.php de `auth.session` altına alınıyor — yukarıdaki grupla AYNI nedenle,
+// artı bir tanesi daha: PUT /password (kullanıcının kendi parola değişikliği)
+// bu dosyada yaşıyor. Middleware yanıt sonrasında oturumdaki hash'i tazeliyor;
+// eğer o istek middleware'den GEÇMEZSE, kullanıcı kendi parolasını değiştirdiği
+// anda oturumundaki hash bayat kalır ve bir sonraki sayfa isteğinde kendi
+// oturumu düşer. Yani bu sarmalama isteğe bağlı değil, yukarıdakinin doğru
+// çalışması için gereken diğer yarısı.
+//
+// `guest` yolları (login, forgot-password) da kapsama giriyor; zararsız:
+// middleware oturumda kullanıcı yoksa hiçbir şey yapmadan geçiyor.
+Route::middleware('auth.session')->group(function () {
+    require __DIR__.'/auth.php';
+});

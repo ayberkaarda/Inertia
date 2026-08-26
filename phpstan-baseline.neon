@@ -1,7 +1,7 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Access to an undefined property App\\Models\\Card\:\:\$actual\.$#'
+			message: '#^Access to an undefined property App\\Models\\Card\:\:\$completed\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Services/Dashboard/DashboardStatsService.php

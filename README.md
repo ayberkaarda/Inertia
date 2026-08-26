@@ -1,14 +1,22 @@
-# 🚀 Neural Link - AI-Powered Project & Talent Management System
+**English** | [Türkçe](README.tr.md)
 
-Modern ekipler için geliştirilmiş; **Laravel, React, Inertia.js ve Python (FastAPI)** tabanlı, yapay zeka destekli yeni nesil proje, yetenek ve gerçek zamanlı iletişim yönetimi platformu. Fütüristik karanlık tema tasarımı (Dark Mode) ve gelişmiş yetenek eşleştirme algoritmalarıyla öne çıkar.
+# Neural Link
 
-![Tech Stack](https://img.shields.io/badge/Laravel-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)
-![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![Inertia.js](https://img.shields.io/badge/Inertia.js-9553E9?style=for-the-badge&logo=inertia&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+A sprint and task board for small teams, with skill tracking, a rule-based task/person matching service and real-time 1:1 chat — the whole stack running on Docker Compose.
 
+
+[![CI](https://github.com/ayberkaarda/Inertia/actions/workflows/ci.yml/badge.svg)](https://github.com/ayberkaarda/Inertia/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white)
+![PHP](https://img.shields.io/badge/PHP-8.4-777BB4?style=flat-square&logo=php&logoColor=white)
+![React](https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Inertia.js](https://img.shields.io/badge/Inertia.js-3-9553E9?style=flat-square&logo=inertia&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38B2AC?style=flat-square&logo=tailwindcss&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+=======
 ### 🌓 Ana Sayfa ve Giriş Sayfası
 | Dashboard | Login Page |
 |:-------------------------:|:------------------------:|
@@ -16,79 +24,286 @@ Modern ekipler için geliştirilmiş; **Laravel, React, Inertia.js ve Python (Fa
 
 ## ✨ Öne Çıkan Özellikler
 
-### 🧠 Yapay Zeka Destekli İçgörüler (AI Insights)
-* **Akıllı Görev Eşleştirme:** Python/FastAPI motoru kullanılarak, projedeki (sprint) görevler ile kullanıcıların "Tech Stack" ve "Core Skills" verileri çaprazlanır. En yüksek başarı oranına sahip yetenekler otomatik önerilir.
-* **Zaman Bekçisi (Time Keeper):** Zamanı geçen aktif sprintleri tespit edip otomatik olarak `Expired` durumuna çeken gelişmiş arka plan mimarisi.
-* **Gelişim İndeksi (Growth Calculation):** Kullanıcıların son 30 ve 60 günlük efor/görev zorluğu (complexity) analiz edilerek büyüme ivmeleri hesaplanır.
-
-### ⚡ Gelişmiş Sprint & Görev Panosu (Task Board)
-* Takımların kullanacağı "Tech Stack" (Rozetler) ve "Core Skills" seçilebilen aktif sprint sistemi.
-* Görevlere karmaşıklık derecesi (1-10★) atama yeteneği.
-* Yöneticiler (Admins) için satır içi (inline) hızlı düzenleme, sprint durumlarını (Active, Completed, Expired) anında "Zombi Diriltme" yöntemiyle değiştirebilme yeteneği.
-
-### 🔒 Sprint Vault (Şifreli Kasa / Dropbox)
-* **Kural Tabanlı Erişim:** Sadece ilgili sprintteki bir göreve (task) katılmış kullanıcılar o sprintin şifreli kasasına erişebilir.
-* **Akıllı Kilit:** Sprint süresi dolduğunda (`Expired`) kasa yeni dosya yüklemelerine karşı otomatik olarak "Locked" durumuna geçer; geçmiş arşiv sadece okunabilir (Read-only) olur.
-* Anlık dosya yükleme, silme ve dinamik kapasite (Byte formatlama) gösterimleri.
-
-### 💬 Gerçek Zamanlı Kripto İletişim (Reverb Chat)
-* **Uçtan Uca Hissiyatlı UI:** Fütüristik "Encrypted" bağlantı arayüzü.
-* **Akıllı Okundu Bilgisi (Read Receipts):** WhatsApp mantığında çalışan sistem; karşı taraf mesajı görmediğinde tek gri tik (`✓`), odaya girdiği anda WebSocket/Reverb üzerinden anlık olarak parlayan çift mor tike (`✓✓`) dönüşür.
-* **Saat Dilimi Senkronizasyonu:** Kullanıcıların mesaj saatleri mutlak Türkiye saat dilimine (Europe/Istanbul) senkronize edilerek karışıklıklar önlenmiştir.
-
-### 👥 Dinamik Yetenek Sistemi (Skill Decay)
-* Kullanıcıların becerileri zamanla kullanılmadığında "Sessiz Paslanma" (Skill Decay) motoru sayesinde zayıflar ve tecrübe puanları düşer.
 
 ---
-## 📂 Dizin Yapısı ve Önemli Konumlar
 
-* app/Http/Controllers/Api/: Yapay zeka, dashboard ve dashboard verilerini hazırlayan API denetleyicileri.
+## What it is
 
-* app/Events/: Gerçek zamanlı mesajlaşma ve okundu bilgisi olayları (MessageSent, MessagesRead).
+Neural Link is a small-team workspace built around sprints. Laravel 13 and React 19 + Inertia.js 3 run as a single monolith — no separate SPA build, no REST layer between them. Alongside it sit a FastAPI service that scores people against tasks, Laravel Reverb for WebSockets, Redis for cache, queue and session, and MySQL for data. Everything comes up with one `docker compose up`.
 
-* resources/js/Pages/: Inertia.js ve React ile oluşturulan fütüristik kullanıcı arayüzleri (Sprints/, Chat/, Dropbox/).
+The parts that are actually interesting are the ones that do not fit on a feature list. Time-driven state — sprints expiring, unused skills decaying — is handled by scheduled, idempotent queue jobs rather than by whoever happens to load the dashboard. The file vault authorises access per sprint assignment instead of per role. Read receipts are triggered by the client only, so a prefetch or a link-preview bot cannot mark a message as read. Each of these was a bug before it was a design decision, and the reasoning is written down.
 
-* ai-engine/: Kullanıcı/Görev eşleştirmesi yapan FastAPI tabanlı Python mikroservisi.
----
+Before reading further, read **[Honesty notes](#honesty-notes)**. Two claims in this project are easy to misread — the "AI engine" is not a machine-learning model, and chat is not end-to-end encrypted — and both are stated plainly there rather than softened.
 
-## 🛠️ Kurulum & Çalıştırma (Local Development)
+The project is being moved from hobby/portfolio quality to production-grade engineering, in phases. Where things currently stand is in `docs/PROGRESS.md`, what is planned is in `docs/ROADMAP.md`, and audit findings are in `docs/AUDIT.md`. Architectural decisions — including the **rejected** ones — live under `docs/adr/`.
 
-Proje; Laravel (Backend), React (Frontend) ve Python (AI Engine) olmak üzere üç ana ayaktan oluşur.
+## Features
 
-### 1. Gereksinimler
-* PHP 8.2+
-* Composer
-* Node.js & npm
-* Python 3.10+
-* MySQL veya PostgreSQL
+**Sprint and task board.** Sprints carry `planned` / `active` / `completed` / `expired` states. Tasks get a complexity rating from 1 to 10 (`complexity_level`, validated in `StoreSprintTaskRequest`). Admin users can change sprint states; authorisation is concentrated in policies and gates rather than scattered through controllers.
 
-### 2. Laravel & React Kurulumu
+**Time engines — scheduled, not request-driven.** The job that moves overdue sprints to `expired` runs every 15 minutes; the skill decay engine that weakens unused skills runs hourly. Both are idempotent queue jobs guarded with `withoutOverlapping` and `onOneServer` (`routes/console.php`). These updates used to happen inside whichever request hit the dashboard — so when nobody visited, nothing expired.
 
-Projeyi klonlayın ve kök dizine gidin:
+**Sprint Vault.** Access is rule-based: only a user assigned to a task in that sprint can reach its vault. When a sprint goes `expired` the vault closes to new uploads and the archive stays read-only. Files live on a **private** disk, downloads go through an authorised endpoint rate-limited to 30 requests per minute, and uploads, deletions and **downloads** are all written to a separate audit table. Quotas: 500 MB per sprint, 100 MB per user within a sprint, 10 MB per file (`config/vault.php`). **Note:** the name "Vault" is not an encryption claim — files are stored unencrypted; what is protected is access.
+
+**Real-time chat (Reverb).** 1:1 direct messages. Read receipts behave the way WhatsApp's do: one tick until the other side sees it, two ticks over the WebSocket the moment they open the room. The read marker is fired by the **client only**, never by a page render — otherwise a prefetch, a background tab or a link-preview bot would count as "read". Timestamps travel as raw ISO 8601 and are rendered **on the client** in the user's own timezone (a profile field, falling back to the browser's).
+
+**Skill matching and suggestions.** Scores a candidate pool for a given task and returns each score with its reasoning. What the engine is and is not is covered in [Honesty notes](#honesty-notes).
+
+**Growth index.** Compares a user's completed work over the last 30 days against the 30 before that. **Known defect:** the calculation currently reads `cards.updated_at`, and that column is overwritten on every edit — so an old card whose title was fixed today can be counted as "completed today" (`app/Http/Controllers/Api/AiInsightsController.php`). The real fix is the `cards.completed_at` column, which Phase 8 has now introduced; migrating the calculation onto it is still open (`docs/ROADMAP.md`, Phase 8).
+
+## Quick start
+
+The only requirement is **Docker** with Compose v2. You do not need PHP, Node or Python locally — and a local install would not be enough anyway: `vendor/` requires PHP ≥ 8.4, which the image provides.
+
+### 1. Prerequisite: `AI_ENGINE_SECRET`
+
+**`docker compose` will not start at all without this variable.** The compose file makes it mandatory with `${AI_ENGINE_SECRET:?AI_ENGINE_SECRET must be set}`; while it is undefined, even `docker compose config` refuses to render:
+
+```
+error while interpolating x-laravel-env.AI_ENGINE_SECRET: required variable AI_ENGINE_SECRET is missing a value: AI_ENGINE_SECRET must be set
+```
+
+This is deliberate. The secret is the shared key for the HMAC-SHA256 signature between Laravel and FastAPI. Left empty, Laravel would send no signature headers and the engine would answer 401 to every request — the feature would die silently. Instead, the stack does not start at all (see `docs/adr/0003-ai-servisi-hmac-guvenlik-modeli.md`).
+
+In `.env.example` the key sits as an **empty placeholder** (`AI_ENGINE_SECRET=`); the real secret is never committed.
+
 ```bash
-git clone <repo-url>
-cd inertia
-
-# 2. Bağımlılıkları yükle
-composer install
-npm install
-
-# 3. Çevresel ayarları yap
+# 1) Create the .env file
 cp .env.example .env
-php artisan key:generate
 
-# 4. Veritabanını hazırla
-php artisan migrate --seed
-php artisan storage:link
+# 2) Generate a random secret and put it in .env (32 bytes, hex)
+openssl rand -hex 32
+# paste the output after AI_ENGINE_SECRET= in .env
+```
 
-# 5. Sunucuları başlat (4 ayrı terminalde)
-php artisan serve
-npm run dev
-php artisan reverb:start
-php artisan queue:listen
+If you do not have `openssl`, PHP inside Docker does the same job:
 
-# 6. Yapay Zeka Motoru (Python / FastAPI)
-cd ai-engine
-pip install -r requirements.txt
-uvicorn main:app --reload --port 5000
+```bash
+docker run --rm php:8.4-cli php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+```
 
+The same value feeds both Laravel and `ai-engine`; Compose wires both from that single `.env` line, so there is nothing to keep in sync by hand.
+
+### 2. Start the stack
+
+```bash
+docker compose up -d
+```
+
+The first run installs dependencies inside the containers and takes a few minutes. `vendor/` is provided by the **`app` service alone** (the other PHP services wait for it), while `node_modules` is installed by the `vite` service with `npm ci`. `node_modules` deliberately lives in an anonymous volume — otherwise the host's Windows-built copy would shadow the Linux-built native binaries (rollup/esbuild).
+
+### 3. Run migrations
+
+**Migrations do not run automatically — on purpose.** The MySQL container creates the `inertia` database **empty**; you install the schema. A container restart must never change the schema.
+
+```bash
+docker compose exec -T app php artisan key:generate
+docker compose exec -T app php artisan migrate
+docker compose exec -T app php artisan storage:link
+```
+
+> `php artisan key:generate` writes `APP_KEY` into `.env`. **Do not re-run it on an installation that already has one:** changing the key makes existing sessions and encrypted values undecryptable. To see the value it would generate without writing it, use `php artisan key:generate --show`.
+
+### 4. Verify
+
+```bash
+curl http://localhost:8000/health     # Laravel: database / cache / queue / ai_engine
+curl http://localhost:5000/healthz    # ai-engine: taxonomy + signing_secret_configured
+```
+
+`/health` reports its four checks separately. `database` and `cache` are critical — the session driver is Redis too, so a dead cache means "nobody can log in" — and a failure there returns `503`. `queue` and `ai_engine` are not critical: they return `200` with `status: "degraded"`.
+
+The app is at **http://localhost:8000**.
+
+## Services and ports
+
+The stack runs MySQL, Redis, `app` (php-fpm), nginx, Vite, Reverb, a queue worker, a scheduler and the FastAPI `ai-engine`. The PHP services (`app`, `queue`, `scheduler`, `reverb`) share one environment block, so a web request, a queued job and a scheduled command all see the same world.
+
+| Service | Host | Container | Note |
+|---|---|---|---|
+| nginx (app) | **8000** | 80 | What the browser connects to |
+| Vite (dev server / HMR) | **5174** | 5174 | Host and container port deliberately **identical** |
+| Reverb (WebSocket) | **8080** | 8080 | |
+| ai-engine (FastAPI) | **5000** | 5000 | |
+| MySQL | **3307** | 3306 | |
+| Redis | **6380** | 6379 | |
+
+**Why are the ports shifted?** The defaults are already taken on this development machine:
+
+- **3306** belongs to the host's **XAMPP MySQL** — hence 3307.
+- **6379** belongs to a local Redis — hence 6380.
+- **5173** belongs to another local project (`C:\dev\SIGMA-CRM`) — hence 5174. On Windows `localhost` resolves to `::1` first, so on a collision the browser reaches **the other project's** dev server over the IPv6 path and gets a 404 for our `resources/js/app.jsx`. That is a miserable bug to diagnose.
+
+Vite's host and container port being **the same** is also a hard requirement: `public/hot` records the port the dev server listens on *inside* the container, and the browser reads that value literally. A mapping like `5174:5173` would serve on 5174 while the hot file said 5173.
+
+The full reasoning is in the comment block at the top of `docker-compose.yml` and in `docs/adr/0005-docker-ilk-faz.md`.
+
+## Architecture
+
+Service-level flow:
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React 19 + Inertia 3"]
+
+    subgraph web ["Web layer"]
+        N["nginx<br/>:8000"]
+        P["php-fpm<br/>Laravel 13"]
+        V["vite<br/>:5174 HMR"]
+        R["reverb<br/>:8080 WebSocket"]
+    end
+
+    subgraph workers ["Background"]
+        Q["queue<br/>queue:work"]
+        S["scheduler<br/>schedule:work"]
+    end
+
+    subgraph data ["Data"]
+        M[("MySQL<br/>:3307")]
+        C[("Redis<br/>:6380")]
+    end
+
+    A["ai-engine<br/>FastAPI :5000"]
+
+    B -->|"HTTP / Inertia"| N
+    B -->|"modules + HMR"| V
+    B -->|"WebSocket"| R
+    N -->|"FastCGI :9000"| P
+    P -->|"broadcast"| R
+    P --> M
+    P -->|"cache · session · queue"| C
+    P -->|"HTTP + HMAC-SHA256"| A
+    S -->|"Schedule::job"| C
+    Q -->|"pulls jobs"| C
+    Q --> M
+    Q -->|"skill decay · sprint expiry · vault sweep · backup"| M
+```
+
+Reading notes:
+
+- **The browser never talks to `ai-engine`.** Only php-fpm calls the engine, and every call is signed with HMAC-SHA256. That is why the CORS layer in the service was not narrowed but **deleted** — there is no such thing as a legitimate browser origin here.
+- **The engine is an optional dependency.** The client has jittered retries and a circuit breaker; when the engine is down the app keeps rendering and suggestions are shown as unavailable.
+- **The `scheduler` does not run work, it enqueues it** (`Schedule::job`); the `queue` service picks it up. The scheduled jobs are sprint expiry (every 15 min), skill decay (hourly), an orphaned vault-file sweep (daily 03:15, **dry run**) and a database backup (daily 02:30).
+- **Redis does three jobs at once** — cache, queue and session. The client is `predis` (pure PHP; the `phpredis` extension is not installed). Reasoning: `docs/adr/0001-redis-queue-cache-session.md`.
+
+> The diagram is deliberately kept at **service level**. The data model is changing right now — a card state machine is landing and the dead board layer is being dropped (`docs/ROADMAP.md`, Phase 8) — so no table or relationship schema is described here. The only trustworthy source for the schema is `database/migrations/`.
+
+## Development
+
+### Tests
+
+There are four separate suites. All run inside Docker except E2E, which runs on the host.
+
+```bash
+# PHP — Pest / PHPUnit
+docker compose exec -T app php artisan test
+
+# JavaScript — Vitest + Testing Library
+docker compose exec -T vite npm run test
+
+# Python — pytest
+docker compose exec -T ai-engine python -m pytest -q
+```
+
+(At the time of writing these were 358, 51 and 126 tests respectively, all green. The counts move as phases land.)
+
+**E2E — Playwright.** Runs on the host, because it needs a real browser. `playwright.config.js` deliberately has no `webServer` entry: it starts no server of its own and attaches to the **stack you already have running**.
+
+```bash
+npx playwright test
+```
+
+(`package.json` also defines `npm run e2e` for the same thing, and `npm run e2e:ui` for interactive mode.)
+
+Prerequisites:
+
+1. The stack must be up (`docker compose up -d`), the app answering at `http://localhost:8000` and Vite answering on the port `public/hot` points at.
+2. A **dedicated user** the tests log in as must exist in the database (`e2e/support/test-user.js` is the single source of those credentials). The command to create it, and which seeder is safe to run, are in **`e2e/README.md`**.
+
+On the first run `globalSetup` warms the pages up front — Vite compiles modules on demand in dev mode, and on a cold cache that can take minutes. You pay that cost once, at the start.
+
+### Quality checks
+
+```bash
+# PHP
+docker compose exec -T app composer lint        # Pint (--test; writes nothing)
+docker compose exec -T app composer analyse     # PHPStan/Larastan level 5 + baseline
+
+# JavaScript
+docker compose exec -T vite npm run lint          # ESLint
+docker compose exec -T vite npm run format:check  # Prettier (check only)
+
+# Python
+docker compose exec -T ai-engine ruff check .
+docker compose exec -T ai-engine ruff format --check .
+docker compose exec -T ai-engine mypy app
+```
+
+The writing counterparts are defined in `composer.json` and `package.json`: `composer lint:fix` (Pint) and `npm run format` (Prettier).
+
+### PHPStan's result cache can replay stale results
+
+PHPStan keeps a **result cache**. That cache once hid a real error: after the Laravel 13 upgrade, Larastan could resolve model properties it previously could not, so baseline entries stopped matching — but **everything looked green locally**, because the cache was replaying pre-upgrade results. The failure surfaced only in CI, on a clean cache (commit `8f318f6`).
+
+When local green and CI red disagree, do this first:
+
+```bash
+docker compose exec -T app ./vendor/bin/phpstan clear-result-cache
+docker compose exec -T app composer analyse
+```
+
+`reportUnmatchedIgnoredErrors` stays enabled in `phpstan.neon` — that is exactly the signal that catches a stale baseline entry.
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `app/Actions/`, `app/Services/` | Business logic. Controllers stay thin; each piece of work lives in a single-responsibility action or service (`AiEngine/`, `Dashboard/`, `Gamification/`, `Sprints/`, `Vault/`). |
+| `app/Policies/`, `app/Providers/` | Authorisation. Model-bound rules in policies, model-free abilities in gates. |
+| `app/Jobs/`, `routes/console.php` | The time engines: sprint expiry, skill decay, orphan file sweep, backup. All scheduled and idempotent. |
+| `app/Events/` | Real-time events (`MessageSent`, `MessagesRead`, `SprintUpdated`). |
+| `app/Logging/` | Structured JSON logging and end-to-end `request_id` correlation. |
+| `resources/js/Pages/` | Inertia + React pages (`Sprints/`, `Chat/`, `Dropbox/`, `Admin/`, `Profile/`). |
+| `ai-engine/` | The FastAPI service: `app/core/`, `app/schemas/`, `app/services/`, `app/routers/`, `app/middleware/`, `data/skill_aliases.yaml`, `eval/`. |
+| `e2e/` | Playwright smoke and regression tests (run on the host). |
+| `docker/`, `Dockerfile`, `docker-compose.yml` | The stack definition. The Dockerfile has `dev` and `prod` targets. |
+| `docs/` | Engineering documentation (listed below). |
+
+## Honesty notes
+
+This is the most important section of this README. Below are the two claims about this product that are easiest to misread. Both have been checked, and neither is softened.
+
+### 1. The "AI engine" is not a machine-learning model
+
+`ai-engine/` is a rule-based, **deterministic** scorer. The score is a weighted average of four components — skill coverage, proficiency match, freshness and TF-IDF text similarity — and the weights were not learned from data. They were chosen by hand, with stated reasons.
+
+The number it produces is **not a probability; it is a fit index**. You cannot say "80 = an 80% chance of success", because there is not a single completed assignment record to calibrate against. The full formula, the justification for each weight and the evaluation results are in **`docs/MATCHING.md`**. Why no model was trained, and the threshold at which one would be, is in **`docs/adr/0002-kural-tabanli-skorlama-ml-degil.md`**.
+
+### 2. Chat is not end-to-end encrypted
+
+Messages are protected by TLS **in transit**; they are **not protected at rest or on the server**. Laravel sees the body in plaintext, and `messages.body` is plaintext in the database. That is why the badge in the UI reads **"TLS Secured"** rather than "Encrypted". The design for E2E encryption, its cost, and why it was not implemented are in **`docs/E2E-DESIGN.md`** and **`docs/adr/0004-uctan-uca-sifreleme-yok.md`**.
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| `docs/PROGRESS.md` | Where things stand, which decisions were made, which blockers are open. **Read at the start of every session.** |
+| `docs/ROADMAP.md` | Planned phases and the **"Considered, not doing"** table. |
+| `docs/AUDIT.md` | Engineering audit report: findings, evidence and phase mapping. |
+| `docs/MATCHING.md` | The matching service contract: signing protocol, scoring formula, weight justifications, evaluation results. |
+| `docs/E2E-DESIGN.md` | End-to-end encryption design, its cost, and the recommendation **not** to implement it. |
+| `docs/adr/` | Architecture decision records — accepted **and rejected**. |
+| `e2e/README.md` | Playwright prerequisites and creating the test user. |
+
+## Contributing
+
+- **Commit format: [Conventional Commits](https://www.conventionalcommits.org/).** `feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `docs:`, `style:`, `ci:`. The commit body explains **why** something changed, not what — the phase commits in this repo are the model to follow.
+- **Comments in code are English.** Class and method docblocks, inline notes, test names — all English.
+- **Documentation is Turkish.** The documents under `docs/`, the ADRs and the Turkish half of this README are written in Turkish. Exception: `docs/MATCHING.md` is English, because it is a **service contract**.
+- **User-facing UI strings** follow the existing language structure.
+- If a backwards-incompatible change is needed, ask first or flag it explicitly.
+- **If you make an architectural decision, write it into `docs/adr/`** — especially if you **rejected** an idea. A rejection whose reasoning is lost comes back six months later as a "new idea".
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

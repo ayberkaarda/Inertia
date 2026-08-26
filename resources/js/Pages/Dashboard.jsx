@@ -116,8 +116,7 @@ export default function Dashboard({ auth }) {
                                     Efficiency Tracking
                                 </h3>
                                 <p className="text-slate-500 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
-                                    {' '}
-                                    --{' '}
+                                    Estimated volume &middot; measured hours not tracked
                                 </p>
                             </div>
                             <div className="flex gap-3 sm:gap-4">
@@ -130,7 +129,7 @@ export default function Dashboard({ auth }) {
                                 <div className="flex items-center gap-1.5 sm:gap-2">
                                     <span className="w-2 h-2 rounded-full bg-pink-500"></span>
                                     <span className="text-[8px] sm:text-[9px] text-slate-400 font-bold uppercase">
-                                        Actual
+                                        Completed
                                     </span>
                                 </div>
                             </div>
@@ -195,7 +194,7 @@ export default function Dashboard({ auth }) {
                                     />
                                     <Area
                                         type="monotone"
-                                        dataKey="actual"
+                                        dataKey="completed"
                                         stroke="#d946ef"
                                         strokeWidth={3}
                                         fill="url(#colorA)"
@@ -410,7 +409,7 @@ export default function Dashboard({ auth }) {
                                                                     {t.title}
                                                                 </span>
 
-                                                                {/* 🌟 RASTGELE SEÇİM VE MOR TAG TASARIMI BURASI */}
+                                                                {/* 🌟 DETERMİNİSTİK SEÇİM VE MOR TAG TASARIMI BURASI */}
                                                                 <div className="flex flex-wrap gap-1 mt-1">
                                                                     {(() => {
                                                                         const skills =
@@ -437,19 +436,30 @@ export default function Dashboard({ auth }) {
                                                                             );
                                                                         }
 
-                                                                        // Havuzu karıştır ve 2 tane al
-                                                                        const selected = [...pool]
-                                                                            .sort(
-                                                                                () =>
-                                                                                    0.5 -
-                                                                                    Math.random(),
-                                                                            )
-                                                                            .slice(0, 2);
+                                                                        // Sunucudan gelen sırayla ilk 2
+                                                                        // etiketi al. Eskiden havuz
+                                                                        // Math.random() ile karıştırılıyordu:
+                                                                        // aynı görev her render'da BAŞKA
+                                                                        // yetenekleri gösteriyordu (yani
+                                                                        // gösterilen etiket bir veri değil,
+                                                                        // zar atışıydı) ve index key'li
+                                                                        // liste her seferinde farklı içerikle
+                                                                        // eşleşip React reconciliation'ını
+                                                                        // boşa çalıştırıyordu. Seçim artık
+                                                                        // deterministik; key de index değil
+                                                                        // öğe kimliği.
+                                                                        const selected = pool.slice(
+                                                                            0,
+                                                                            2,
+                                                                        );
 
                                                                         return selected.map(
                                                                             (item, idx) => (
                                                                                 <span
-                                                                                    key={idx}
+                                                                                    key={
+                                                                                        item.id ??
+                                                                                        idx
+                                                                                    }
                                                                                     className="text-[7px] sm:text-[8px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-1.5 py-0.5 rounded-sm uppercase font-black shadow-xs"
                                                                                 >
                                                                                     {item.name}

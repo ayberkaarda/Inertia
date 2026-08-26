@@ -6,7 +6,6 @@ use App\Models\Card;
 use App\Models\Skill;
 use App\Models\Sprint;
 use App\Models\User;
-use App\Models\Workspace;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +24,16 @@ use Illuminate\Support\Facades\DB;
  * DAVRANIŞ BİREBİR KORUNDU: sorgular, sıraları, sihirli sabitler (85, 15,
  * 95, 5.0) ve dönen dizinin anahtar sırası taşınan koddaki gibidir.
  * ApiContractTest ve QueryEfficiencyTest bu ucun gövdesini denetliyor.
+ *
+ * TAŞINAN KODDAN AYRILAN İKİ NOKTA — ikisi de bilinçli:
+ *
+ *  1. efficiency_data'nın ikinci serisi (dürüstlük turu). Ayrıntı ve gerekçe
+ *     getEfficiencyData() docblock'unda; MetricHonestyTest bekçisi.
+ *  2. `search_workspaces` anahtarı KALDIRILDI. Board/workspace katmanı
+ *     düşürüldüğünde (bkz. drop_dead_board_layer migration'ı) bu anahtarın
+ *     arkasında okunacak tablo kalmadı; sonsuza kadar boş dizi döndüren bir
+ *     anahtar bırakmak yerine sözleşmeden çıkarıldı. Gövde artık 15 anahtar
+ *     taşıyor, 16 değil.
  */
 class DashboardStatsService
 {
@@ -87,7 +96,6 @@ class DashboardStatsService
             'dbTalent' => User::all(['id', 'name', 'email', 'avatar']),
             'notifications' => $user->notifications()->latest()->take(10)->get(),
 
-            'search_workspaces' => Workspace::latest()->take(20)->get(['id', 'name', 'slug']),
             'search_tasks' => Card::with('requiredSkills')->latest()->take(50)->get(),
             'search_users' => User::latest()->take(50)->get(['id', 'name', 'email', 'avatar']),
             'search_sprints' => Sprint::latest()->take(20)->get(['id', 'name', 'status']),
@@ -144,6 +152,27 @@ class DashboardStatsService
     }
 
     /**
+     * Efficiency Tracking grafiginin verisi.
+     *
+     * DURUSTLUK NOTU - eski "actual" (gerceklesen) serisi KALDIRILDI.
+     * Eskiden ikinci seri SUM(complexity_level * 4.8) idi, yani birinci
+     * serinin (complexity_level * 5) sabit 0.96 kati. Olculmus hicbir sey
+     * yoktu: grafik her ay, her veri kumesinde "tahminin %4 altinda
+     * kaldik" diyordu. Gercek efor kolonu (cards.actual_hours) sema'da
+     * var ama uygulama kodunda onu YAZAN tek bir yol bile yok. Dolduran tek
+     * yer `DemoSeeder` (`'actual_hours' => 12 + ($i * 2)`) — yani ne uygulama
+     * yazmasi, ne de rastgele bir deger: deterministik bir uydurma.
+     * `DatabaseSeeder` bolundukten sonra temel seeder hicbir kart uretmiyor.
+     * Dolayisiyla "gerceklesen" diye gosterilebilecek bir olcum mevcut degil.
+     *
+     * Yerine bosluk birakilmadi: ikinci seri artik "completed", yani
+     * TAMAMLANMIS kartlarin ayni birimdeki (complexity x 5) tahmini
+     * hacmi. Uydurma carpan yok; iki seri de ayni olculmus kolondan
+     * (complexity_level) turuyor ve fark "planlanan hacim vs. bitmis
+     * hacim" (burn-up) anlamina geliyor - grafigin duzeni korunuyor,
+     * iddia ise artik dogru. UI tarafinda da seri "Completed" olarak
+     * etiketlendi ve alt basliga birimin olculmus saat OLMADIGI yazildi.
+     *
      * @return array<int, array<string, mixed>>
      */
     private function getEfficiencyData(): array
@@ -158,7 +187,7 @@ class DashboardStatsService
         $data = Card::select(
             DB::raw($monthExpression.' as month_num'),
             DB::raw('SUM(complexity_level * 5) as estimated'),
-            DB::raw('SUM(CASE WHEN is_completed = 1 THEN complexity_level * 4.8 ELSE 0 END) as actual')
+            DB::raw('SUM(CASE WHEN is_completed = 1 THEN complexity_level * 5 ELSE 0 END) as completed')
         )
             ->whereYear('created_at', date('Y'))
             ->groupBy('month_num')
@@ -166,14 +195,14 @@ class DashboardStatsService
             ->get();
 
         if ($data->isEmpty()) {
-            return [['month' => Carbon::now()->format('M'), 'estimated' => 0, 'actual' => 0]];
+            return [['month' => Carbon::now()->format('M'), 'estimated' => 0, 'completed' => 0]];
         }
 
         return $data->map(function ($item) {
             return [
                 'month' => Carbon::create()->month($item->month_num)->format('M'),
                 'estimated' => (int) $item->estimated,
-                'actual' => (int) $item->actual,
+                'completed' => (int) $item->completed,
             ];
         })->values()->toArray();
     }

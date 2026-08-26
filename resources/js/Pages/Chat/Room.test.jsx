@@ -83,10 +83,56 @@ describe('Chat/Room', () => {
         expect(screen.getAllByText('✓', { exact: true })).toHaveLength(1);
     });
 
-    test('displays the "TLS Secured" badge (Phase 0.5 renamed this from "Encrypted")', () => {
+    // ---------------------------------------------------------------------
+    // Taşıma rozeti.
+    //
+    // Faz 0.5 bu rozeti "Encrypted" -> "TLS Secured" diye daraltmıştı: uçtan
+    // uca şifreleme yoktu, dolayısıyla o iddia yanlıştı. Buradaki tur aynı
+    // hatanın bir kademe incesini kapatıyor — rozet TLS'i de kanıtlamadan
+    // iddia ediyordu. Aşağıdaki iki test eski testin İKİ iddiasını da aynen
+    // koruyor (TLS gerçekten varken "TLS Secured" yazar; hiçbir durumda
+    // "Encrypted" yazmaz) ve üzerine eksik olan yarısını ekliyor: TLS yokken
+    // rozet TLS iddia ETMEZ.
+    // ---------------------------------------------------------------------
+
+    test('displays the "TLS Secured" badge when the realtime transport really is TLS', () => {
+        // bootstrap.js forceTLS'i sayfanın kendi protokolünden türetir; https
+        // ile sunulan bir dağıtımın Echo'su budur.
+        window.Echo.options = { forceTLS: true };
+
         renderRoom();
 
         expect(screen.getByText('TLS Secured')).toBeInTheDocument();
         expect(screen.queryByText('Encrypted')).not.toBeInTheDocument();
+    });
+
+    test('does not claim TLS when the realtime transport is plaintext ws', () => {
+        // Echo stub'ında forceTLS yok = http origin, ws:// soket. Yerel
+        // geliştirmenin gerçek hali.
+        renderRoom();
+
+        expect(screen.queryByText('TLS Secured')).not.toBeInTheDocument();
+        expect(screen.getByText('No TLS')).toBeInTheDocument();
+        expect(screen.queryByText('Encrypted')).not.toBeInTheDocument();
+    });
+
+    test("prefers pusher's own view of the live socket over the configured intent", () => {
+        // Yapılandırma "TLS olacak" diyor ama KURULMUŞ soket düz ws. Rozet
+        // niyeti değil, ölçümü göstermeli.
+        window.Echo.options = { forceTLS: true };
+        window.Echo.connector = {
+            pusher: {
+                connection: {
+                    isUsingTLS: () => false,
+                    bind: vi.fn(),
+                    unbind: vi.fn(),
+                },
+            },
+        };
+
+        renderRoom();
+
+        expect(screen.getByText('No TLS')).toBeInTheDocument();
+        expect(screen.queryByText('TLS Secured')).not.toBeInTheDocument();
     });
 });

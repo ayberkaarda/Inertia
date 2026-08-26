@@ -103,7 +103,7 @@ class TalentMatrixController extends Controller
 
         $yesterdayEnd = clone $now->subDays(1)->endOfDay();
 
-        foreach ($allBadgeHistory as $historyIndex => $badge) {
+        foreach ($allBadgeHistory as $badge) {
 
             $lastEarned = Carbon::parse($badge->pivot->last_earned_at);
 
@@ -143,11 +143,13 @@ class TalentMatrixController extends Controller
 
                 // Deterministik ve render'lar arasında sabit benzersiz ID:
                 // rand() her render'da değişip React reconciliation'ı bozuyordu.
-                // badge_user tablosunda (badge_id, user_id) tekilliği garanti
-                // edilmediğinden (aynı rozet birden fazla kez kazanılabiliyor),
-                // sıralı geçmişteki konumu (historyIndex) badge id'ye ekleyerek
-                // hem tekilliği hem de kararlılığı koruyoruz.
-                'id' => $badge->id.'-'.$historyIndex, // Benzersiz ve deterministik ID
+                // badge_user tablosunda (user_id, badge_id) artık unique
+                // constraint ile korunuyor, yani bir kullanıcı bir rozeti
+                // ancak tek satırla taşıyabilir (yeniden kazanımda satır
+                // güncellenir, yeni satır açılmaz). Bu sayede badge id tek
+                // başına bu listede zaten benzersiz; ayrıca bir sıra
+                // numarasına ihtiyaç yok.
+                'id' => $badge->id, // Benzersiz ve deterministik ID
 
                 'skill' => $badge->name,
 

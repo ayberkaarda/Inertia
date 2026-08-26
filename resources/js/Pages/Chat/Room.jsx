@@ -4,6 +4,49 @@ import Sidebarheader from '@/Layouts/SidebarHeaderLayout';
 import { formatTime } from '@/utils/datetime';
 import axios from 'axios';
 
+// Peş peşe gelen mesajlar tek bir "okundu" isteğinde birleşsin diye bekleme
+// süresi. Kullanıcı için görünmez (çift tik zaten karşı tarafta belirir), ama
+// sohbet hızlandığında istek sayısını N'den 1'e indirir.
+const READ_DEBOUNCE_MS = 300;
+
+/**
+ * Üst bardaki taşıma rozetinin TEK doğruluk kaynağı.
+ *
+ * Rozet eskiden sabit "TLS Secured" yazıyordu. Yerelde bu düpedüz yanlıştı:
+ * sayfa http:// üzerinden geliyor, soket ws:// ile açılıyordu ve ekranda yine
+ * de TLS iddiası duruyordu. Faz 0.5 rozeti "Encrypted" -> "TLS Secured" diye
+ * daraltmıştı, çünkü uçtan uca şifreleme yoktu. Bu, aynı hatanın bir kademe
+ * incesi: daraltılmış iddia da doğru değildi, çünkü TLS de yoktu.
+ *
+ * Neden ÇALIŞMA ZAMANINDA TESPİT, neden "iddiayı daraltmak" değil:
+ * Rozeti "Live"/"Realtime" gibi her ortamda doğru ama içi boş bir şeye
+ * çevirmek iddiayı ucuza kurtarırdı — ve gerçekten TLS'li bir dağıtımda
+ * kullanıcıya SÖYLENMESİ değerli olan tek bilgiyi çöpe atardı. Taşımanın
+ * şifreli olup olmadığı, bir sohbet ekranında güvenlikle ilgili gerçek bir
+ * sinyal; onu silmek yerine ÖLÇÜLEBİLİR hale getiriyoruz. Ölçüm ücretsiz:
+ * pusher-js soketin TLS olup olmadığını zaten biliyor.
+ *
+ * Sıralama kasıtlı:
+ *   1. `connection.isUsingTLS()` — pusher-js'in KENDİ hesabı. Kurulmuş
+ *      soketin gerçekte wss olup olmadığını söyler; TLS-only yeniden denemede
+ *      kendini günceller, yani yapılandırmanın değil BAĞLANTININ hali.
+ *   2. `Echo.options.forceTLS` — pusher henüz yokken (test, SSR, Echo'nun
+ *      stub'landığı durumlar) yapılandırılmış niyet. bootstrap.js bunu
+ *      sayfanın kendi protokolünden türettiği için yanlış olamayacağı
+ *      tek durum da bu.
+ * Hiçbiri okunamıyorsa cevap "hayır"dır: rozet, kanıtlayamadığı bir şeyi
+ * iddia etmeyecek.
+ */
+export function realtimeTransportIsTls(echo = typeof window === 'undefined' ? null : window.Echo) {
+    const connection = echo?.connector?.pusher?.connection;
+
+    if (connection && typeof connection.isUsingTLS === 'function') {
+        return connection.isUsingTLS() === true;
+    }
+
+    return echo?.options?.forceTLS === true;
+}
+
 export default function Room({ auth, conversation, messages, receiver }) {
     const [messagesList, setMessagesList] = useState(messages);
     const [newMessage, setNewMessage] = useState('');
@@ -17,47 +60,113 @@ export default function Room({ auth, conversation, messages, receiver }) {
         ? `/storage/${receiver.avatar}`
         : `https://ui-avatars.com/api/?name=${encodeURIComponent(receiver.name)}&background=1a0b2e&color=8b5cf6&bold=true&size=128`;
 
-    // Okundu yapma tetiği
-    const triggerMarkAsRead = async () => {
-        try {
-            await axios.post(`/chat/${conversation.id}/read`);
-        } catch (error) {
+    // "Okundu" bildirimini tetikleyen TEK yer burası. Sunucu artık odaya
+    // girildiğinde (ChatController::show) kendiliğinden işaretleme yapmıyor;
+    // sayfanın gerçekten açık olduğunu yalnızca istemci bilir.
+    const readTimerRef = useRef(null);
+
+    const sendMarkAsRead = () => {
+        axios.post(`/chat/${conversation.id}/read`).catch((error) => {
             console.error('Read status sync error:', error);
+        });
+    };
+
+    // Trailing-edge debounce: art arda gelen mesajlarda her biri için ayrı
+    // istek atmak yerine, akış duruncaya kadar bekleyip tek istek atıyoruz.
+    // Sunucudaki toplu UPDATE zaten "o ana kadarki tüm okunmamışları" kapsadığı
+    // için arada atlanan tetikler bilgi kaybına yol açmaz.
+    const scheduleMarkAsRead = () => {
+        if (readTimerRef.current !== null) {
+            clearTimeout(readTimerRef.current);
         }
+
+        readTimerRef.current = setTimeout(() => {
+            readTimerRef.current = null;
+            sendMarkAsRead();
+        }, READ_DEBOUNCE_MS);
     };
 
     useEffect(() => {
-        // Odaya girildiğinde okunmamışları temizle
-        triggerMarkAsRead();
+        // Odaya girildiğinde: yalnızca gerçekten okunmamış bir şey varsa istek at.
+        // Her açılışta koşulsuz POST atmak, sunucuda 0 satır güncelleyen boş bir
+        // yazma ve karşı tarafa gereksiz bir yayın demekti.
+        const hasUnreadFromPeer = messages.some(
+            (msg) => msg.sender_id !== auth.user.id && !msg.read_at,
+        );
+
+        if (hasUnreadFromPeer) {
+            scheduleMarkAsRead();
+        }
 
         const channel = window.Echo.private(`chat.${conversation.id}`)
             .listen('MessageSent', (e) => {
                 if (e.message.sender_id !== auth.user.id) {
                     setMessagesList((prev) => [...prev, e.message]);
-                    triggerMarkAsRead(); // Odada açıkken gelen mesajı anında okundu yap
+                    // Oda açıkken gelen mesaj okundu sayılır — ama debounce'lu.
+                    scheduleMarkAsRead();
                 }
             })
             // Karşı taraf odayı okuduğunda tetiklenen sinyal
             .listen('.MessagesRead', (e) => {
-                if (e.userId !== auth.user.id) {
-                    setMessagesList((prev) =>
-                        prev.map((msg) =>
-                            msg.sender_id === auth.user.id && !msg.read_at
-                                ? { ...msg, read_at: new Date().toISOString() }
-                                : msg,
-                        ),
-                    );
+                // Damga sunucudan gelir; istemci `new Date()` ile kendi saatinden
+                // bir "okundu" zamanı UYDURMAZ. Beklenmedik biçimde damga
+                // gelmezse hiçbir şeyi değiştirmiyoruz: yanlış bir zaman
+                // göstermektense tik bir sonraki yenilemeye kadar gri kalsın.
+                if (e.userId === auth.user.id || !e.readAt) {
+                    return;
                 }
+
+                setMessagesList((prev) =>
+                    prev.map((msg) =>
+                        msg.sender_id === auth.user.id && !msg.read_at
+                            ? { ...msg, read_at: e.readAt }
+                            : msg,
+                    ),
+                );
             });
 
         return () => {
+            // Odadan 300 ms dolmadan çıkılırsa bekleyen tetiği düşürmüyoruz:
+            // mesajlar okundu, karşı taraf bunu öğrenmeli. Timer'ı iptal edip
+            // isteği hemen gönderiyoruz.
+            if (readTimerRef.current !== null) {
+                clearTimeout(readTimerRef.current);
+                readTimerRef.current = null;
+                sendMarkAsRead();
+            }
+
             window.Echo.leave(`chat.${conversation.id}`);
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [conversation.id, auth.user.id]);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messagesList]);
+
+    // Rozet, soketin ANLIK halini göstermeli. İlk render'da bağlantı henüz
+    // kurulmamış olabilir (o an yapılandırılmış niyet okunur) ve pusher-js
+    // yeniden bağlanırken taşımayı değiştirebilir; her iki durumda da rozetin
+    // bayat kalmaması için pusher'ın kendi durum olayına abone oluyoruz.
+    const [transportIsTls, setTransportIsTls] = useState(() => realtimeTransportIsTls());
+
+    useEffect(() => {
+        const sync = () => setTransportIsTls(realtimeTransportIsTls());
+
+        sync();
+
+        const connection = window.Echo?.connector?.pusher?.connection;
+
+        if (!connection || typeof connection.bind !== 'function') {
+            return undefined;
+        }
+
+        connection.bind('state_change', sync);
+
+        return () => {
+            connection.unbind?.('state_change', sync);
+        };
+    }, []);
 
     const sendMessage = async (e) => {
         e.preventDefault();
@@ -145,9 +254,26 @@ export default function Room({ auth, conversation, messages, receiver }) {
                             </Link>
                         </div>
 
-                        <div className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] sm:text-[10px] font-black tracking-widest uppercase shrink-0">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                            <span>TLS Secured</span>
+                        {/* Taşıma rozeti. Metin de renk de ÖLÇÜLEN duruma bağlı;
+                            hiçbir dalda sabitlenmiş bir güvenlik iddiası yok. */}
+                        <div
+                            className={`flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg border text-[9px] sm:text-[10px] font-black tracking-widest uppercase shrink-0 ${
+                                transportIsTls
+                                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                                    : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
+                            }`}
+                            title={
+                                transportIsTls
+                                    ? 'Realtime connection is carried over TLS (wss).'
+                                    : 'Realtime connection is plaintext (ws). Serve this app over HTTPS to upgrade it.'
+                            }
+                        >
+                            <span
+                                className={`w-2 h-2 rounded-full animate-ping ${
+                                    transportIsTls ? 'bg-emerald-500' : 'bg-amber-500'
+                                }`}
+                            ></span>
+                            <span>{transportIsTls ? 'TLS Secured' : 'No TLS'}</span>
                         </div>
                     </div>
 

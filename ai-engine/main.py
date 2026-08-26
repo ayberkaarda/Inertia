@@ -1,143 +1,104 @@
-import os
-import re
-import pandas as pd
+"""Application factory and ASGI entrypoint.
+
+This module wires things together and does nothing else: configuration lives
+in `app/core/config.py`, the wire contract in `app/schemas/`, the scoring
+engine in `app/services/scoring.py`, and the routes in `app/routers/`.
+
+There is deliberately NO CORS middleware. The previous version shipped
+`allow_origins=["*"]` together with `allow_credentials=True` - a combination
+browsers reject anyway - on a service that no browser ever calls. Its only
+client is the Laravel backend, server to server. Adding CORS back would only
+create a browser-reachable, credential-bearing attack surface for a use case
+that does not exist.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import List
-from sklearn.feature_extraction.text import TfidfVectorizer, ENGLISH_STOP_WORDS
-from sklearn.metrics.pairwise import cosine_similarity
 
-app = FastAPI(title="Inertia AI Talent Matrix Engine (Advanced NLP)")
+from app.core.config import Settings, get_settings
+from app.core.constants import ENGINE_VERSION
+from app.core.logging import configure_logging
+from app.middleware.hmac_auth import HmacAuthMiddleware
+from app.middleware.request_id import RequestIdMiddleware
+from app.routers import health, matching
+from app.services.aliases import load_vocabulary, phrase_count
+from app.services.scoring import build_engine
 
-# CORS ayarları
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+logger = logging.getLogger(__name__)
 
-# Senin genişletilmiş Kaggle veri setin
-DATASET_PATH = os.path.join(os.path.dirname(__file__), "extended_skill_task_assignment.csv")
 
-if os.path.exists(DATASET_PATH):
-    df_kaggle = pd.read_csv(DATASET_PATH)
-else:
-    # Veri seti henüz sunucuya gelmediyse örnek bir Kaggle veri yapısı simüle edelim
-    kaggle_data = {
-        'skill_name': ['react', 'vue', 'angular', 'laravel', 'php', 'python', 'javascript', 'tailwind css', 'mysql', 'redis', 'docker'],
-        'category': ['frontend', 'frontend', 'frontend', 'backend', 'backend', 'data science', 'frontend', 'frontend', 'database', 'database', 'devops'],
-        'weight': [1.2, 1.1, 1.1, 1.3, 1.0, 1.4, 1.1, 1.0, 1.1, 1.3, 1.4] # Algoritma ağırlıkları
-    }
-    df_kaggle = pd.DataFrame(kaggle_data)
-    df_kaggle.to_csv(DATASET_PATH, index=False)
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the ASGI app.
 
-# 🧠 TÜRKÇE NLP: Özel Dolgu Kelimeleri ve Proje Jargonu Filtresi
-TURKISH_STOP_WORDS = {
-    'acaba', 'ama', 'aslında', 'az', 'bazı', 'belki', 'biri', 'birkaç', 'birşey', 'biz', 'bu', 'çok', 'çünkü', 'da', 'daha', 'de', 'defa', 'diye', 'eğer', 'en', 'gibi', 'hem', 'hep', 'hepsi', 'her', 'hiç', 'için', 'ile', 'ise', 'kez', 'ki', 'kim', 'mı', 'mu', 'mü', 'nasıl', 'ne', 'neden', 'nerde', 'nerede', 'nereye', 'niçin', 'niye', 'o', 'sanki', 'şey', 'siz', 'şu', 'tüm', 've', 'veya', 'ya', 'yani', 'bir', 
-    'yapılacak', 'edilecek', 'kullanılarak', 'kullanılacak', 'kullanarak', 'olarak', 'olan', 'olacak', 'gelişmiş', 'proje', 'projede', 'kısmında', 'tarafında', 'metotları', 'tasarlanacak', 'yapılması', 'gerekir', 'istiyoruz', 'gerekmektedir', 'kapsamında', 'içinde', 'yapı', 'sistem'
-}
+    Raises `AliasError` if the skill alias table is missing or malformed.
+    That is intentional: the service cannot score anything without it, so it
+    refuses to start rather than matching nothing at all while reporting
+    itself healthy.
 
-# İngilizce ve Türkçe gereksiz kelimeleri birleştir
-ALL_STOP_WORDS = list(ENGLISH_STOP_WORDS.union(TURKISH_STOP_WORDS))
+    Faz 3D removed the second startup load. The service used to also require
+    an 11-row taxonomy CSV that was never committed to the repository, so a
+    fresh clone could not boot at all; its only remaining contribution to the
+    score - the `category` column - now lives in the alias table as
+    `domains`, and there is one taxonomy instead of two.
+    """
+    settings = settings or get_settings()
+    configure_logging(settings.log_level)
 
-class UserData(BaseModel):
-    id: int
-    name: str
-    skills: List[str]
+    vocabulary = load_vocabulary(settings.skill_aliases_path)
 
-class TaskRequest(BaseModel):
-    task_description: str
-    users: List[UserData]
+    # Startup work, done once: this fits the TF-IDF vocabulary over the skill
+    # corpus. Before 3C the vectorizer was fitted PER REQUEST over the
+    # candidate pool, which cost a fit on every call and made each
+    # candidate's score depend on who else was in the request.
+    engine = build_engine(vocabulary)
 
-@app.post("/api/recommend-user")
-def recommend_user(data: TaskRequest):
-    # 1. Metin Temizliği (Noktalama işaretlerini ve özel karakterleri sil)
-    clean_task_text = re.sub(r'[^\w\s]', ' ', data.task_description.lower())
-    
-    user_texts = []
-    user_profiles = []
-    
-    for user in data.users:
-        enriched_skills = []
-        for skill in user.skills:
-            skill_lower = skill.lower()
-            enriched_skills.append(skill_lower)
-            
-            # Kategoriyi ekleyerek eşleşmeyi güçlendir
-            matched = df_kaggle[df_kaggle['skill_name'] == skill_lower]
-            if not matched.empty and 'category' in df_kaggle.columns:
-                category = matched.iloc[0]['category']
-                enriched_skills.append(str(category))
-        
-        skills_text = " ".join(enriched_skills)
-        user_texts.append(skills_text)
-        user_profiles.append(user)
-        
-    if not user_texts:
-        return {"recommendations": []}
+    application = FastAPI(
+        title="Inertia AI Talent Matrix Engine",
+        version=ENGINE_VERSION,
+        description=(
+            "Internal service. Every route except /healthz and the docs "
+            "requires an HMAC-SHA256 signature; see docs/MATCHING.md."
+        ),
+    )
 
-    # 2. Gelişmiş TF-IDF: Sadece saf yetenek kelimelerini analiz et
-    vectorizer = TfidfVectorizer(stop_words=ALL_STOP_WORDS)
-    all_texts = [clean_task_text] + user_texts
-    
-    try:
-        tfidf_matrix = vectorizer.fit_transform(all_texts)
-        cosine_similarities = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:]).flatten()
-    except ValueError:
-        # Eğer cümlenin tamamı "stop_words" ise sistem çökmesin
-        cosine_similarities = [0.0] * len(user_profiles)
-    
-    recommendations = []
-    
-    # Görevdeki kelimeleri (react, css, html vs) ayır ve listele
-    task_words = set(re.findall(r'\w+', clean_task_text))
-    
-    for idx, user in enumerate(user_profiles):
-        raw_score = cosine_similarities[idx]
-        
-        # 3. Matematiksel Boost: Kısa metinlerdeki çekingen skoru agresif hale getiriyoruz
-        match_percentage = round((raw_score * 1.5) * 100, 1) 
-        
-        if match_percentage < 0:
-            match_percentage = 0.0
-            
-        # 🎯 YENİ: KESKİN NİŞANCI (DIRECT HIT) ALGORİTMASI
-        # Kullanıcının tüm yetenek ve rozetlerini (Laravel'den birleşik geliyor) tek bir metin yapıyoruz
-        user_skill_string = " ".join(user.skills).lower()
-        
-        hit_count = 0
-        for word in task_words:
-            # Eğer aranan kelime (örn: 'html'), kullanıcının yetenekleri içinde varsa
-            if len(word) > 2 and word in user_skill_string:
-                hit_count += 1
-                
-        # Bulduğu her eşleşen yetenek/rozet kelimesi için skora doğrudan agresif Puan ekle!
-        if hit_count > 0:
-            match_percentage += (hit_count * 25.0)
-            
-        # Kaggle ağırlıklarına göre skoru manipüle etme
-        for skill in user.skills:
-            weight_match = df_kaggle[df_kaggle['skill_name'] == skill.lower()]
-            if not weight_match.empty and 'weight' in df_kaggle.columns:
-                match_percentage += float(weight_match.iloc[0]['weight']) * 2
-        
-        # Maksimum sınır %100
-        match_percentage = min(100.0, round(match_percentage, 1))
+    application.state.settings = settings
+    application.state.vocabulary = vocabulary
+    application.state.engine = engine
+    application.state.started_at = time.monotonic()
 
-        recommendations.append({
-            "user_id": user.id,
-            "name": user.name,
-            "match_score": match_percentage,
-            "matched_skills": user.skills
-        })
-        
-    recommendations.sort(key=lambda x: x["match_score"], reverse=True)
-    
-    return {
-        "task": data.task_description,
-        "engine": "Advanced NLP TF-IDF + Direct Hit Booster",
-        "recommendations": recommendations
-    }
+    # Added last => runs first. Order matters: the correlation id must be
+    # bound before the auth gate so that rejected requests are logged and
+    # answered with one too.
+    application.add_middleware(HmacAuthMiddleware, settings=settings)
+    application.add_middleware(RequestIdMiddleware)
+
+    application.include_router(health.router)
+    application.include_router(matching.router)
+
+    if not settings.ai_engine_secret:
+        logger.error(
+            "AI_ENGINE_SECRET is not set: every signed route will return 401. "
+            "Set it in the environment; no development fallback secret exists.",
+            extra={"skill_concepts": len(vocabulary.canonical_names)},
+        )
+    else:
+        logger.info(
+            "ai-engine started",
+            extra={
+                "engine_version": ENGINE_VERSION,
+                "skill_concepts": len(vocabulary.canonical_names),
+                "skill_forms": len(vocabulary.forms),
+                "skill_domains": len(vocabulary.domain_names),
+                "multi_word_forms": phrase_count(list(vocabulary.forms)),
+                "weights": engine.weights.as_dict(),
+            },
+        )
+
+    return application
+
+
+app = create_app()

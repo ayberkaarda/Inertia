@@ -3,9 +3,12 @@
 #
 #  Ports on the host (all shifted off the defaults so XAMPP's MySQL on 3306 and
 #  any local redis on 6379 keep working):
-#      http://localhost:8000   Laravel (nginx -> php-fpm)
+#      http://localhost:8000   Laravel (nginx -> php-fpm) AND the Reverb
+#                              websocket, proxied under /app/ on that same
+#                              origin - this is the address the BROWSER uses
 #      http://localhost:5174   Vite dev server / HMR (5173 is taken by SIGMA-CRM)
-#      ws://localhost:8080     Reverb websockets
+#      ws://localhost:8080     Reverb, direct. Operator/debug path only; the
+#                              browser no longer goes here (see the service)
 #      http://localhost:5000   FastAPI AI engine
 #      127.0.0.1:3307          MySQL
 #      127.0.0.1:6380          Redis
@@ -42,13 +45,84 @@ x-laravel-env: &laravel-env
     BROADCAST_CONNECTION: reverb
     # Server-side broadcasting target. .env says "localhost", which inside a
     # container points at the container itself and would make every broadcast
-    # fail silently. The BROWSER still uses VITE_REVERB_HOST=localhost from .env
-    # (baked in by the vite container), so both sides stay correct.
+    # fail silently.
+    #
+    # This is now the ONLY thing these three variables configure. The browser
+    # used to take its own copy of them through VITE_REVERB_* and dial
+    # ws://localhost:8080 directly - a second termination point with its own,
+    # separately-wrong scheme. It now connects to http://localhost:8000/app/...,
+    # i.e. the page's own origin, and nginx proxies that to this service
+    # (docker/nginx/default.conf). So the socket's scheme follows the page's:
+    # ws locally, wss the moment the app is served over TLS.
+    #
+    # `http` here is deliberate and not a gap: this hop is app -> reverb inside
+    # the compose network and never crosses the host. TLS ends at nginx.
     REVERB_HOST: reverb
     REVERB_PORT: '8080'
     REVERB_SCHEME: http
 
+    # --- logging ----------------------------------------------------------
+    # BOTH channels, on purpose.
+    #
+    #   json   -> one JSON object per line on stderr, which is what
+    #             `docker compose logs app` (and any real log driver) reads.
+    #             Same shape and same `request_id` field the ai-engine emits,
+    #             so a single correlation id can be grepped across the two
+    #             services with one query.
+    #   single -> storage/logs/laravel.log, still readable, still what
+    #             `php artisan pail` and a plain `tail -f` show.
+    #
+    # LOG_STACK names channels explicitly and therefore overrides the
+    # LOG_FORMAT-derived default in config/logging.php. That is deliberate:
+    # a container is a production-shaped environment (it must emit structured
+    # logs to stdio) while the developer running it is still a human who wants
+    # to read a file. Setting only one of the two would give up one or the
+    # other; both cost one extra handler per line.
+    LOG_STACK: single,json
+    LOG_FORMAT: json
+
+    # --- backups -----------------------------------------------------------
+    # The dump binary App\Jobs\BackupDatabaseJob invokes.
+    #
+    # Named explicitly as `mariadb-dump` rather than left at the config default
+    # `mysqldump`, because in this image /usr/bin/mysqldump is a symlink to it
+    # and the symlink prints a deprecation notice to stderr on EVERY run. The
+    # job records stderr on success so that a genuinely new warning is visible;
+    # a permanent notice in that field is exactly the noise that trains an
+    # operator to stop reading it.
+    #
+    # The binary alone is not sufficient - it needs the caching_sha2_password
+    # client plugin to authenticate against MySQL 8.4 at all. See step 4 of
+    # docker/entrypoint.sh for the measurement and the reasoning.
+    BACKUP_MYSQLDUMP_PATH: mariadb-dump
+
+    # --- backup encryption ---------------------------------------------------
+    # The age PUBLIC key artifacts are encrypted to. Interpolated from the root
+    # .env (compose reads it), NOT hardcoded here: the matching private key is
+    # per-deployment and lives offline, so no value baked into this file could
+    # ever be the right one.
+    #
+    # A public key is safe to commit, safe to log and safe to hand out - it
+    # only grants the ability to WRITE a backup that this stack cannot read
+    # back. The private key must never be on this host. See e2e/README.md.
+    #
+    # LEFT UNSET, THE BACKUP JOB FAILS RATHER THAN WRITING PLAINTEXT. That is
+    # deliberate and argued in config/backup.php. Generate a key once with
+    # `docker compose exec -T app age-keygen`, put the age1... line in .env as
+    # BACKUP_ENCRYPTION_RECIPIENT, and store the AGE-SECRET-KEY-1... line off
+    # this machine.
+    BACKUP_ENCRYPTION_RECIPIENT: ${BACKUP_ENCRYPTION_RECIPIENT:-}
+    BACKUP_ENCRYPTION_REQUIRED: ${BACKUP_ENCRYPTION_REQUIRED:-true}
+
     AI_ENGINE_URL: http://ai-engine:5000
+
+    # HMAC-SHA256 paylasilan sirri. Bu deger, ai-engine servisine verilen
+    # AI_ENGINE_SECRET ile BIREBIR AYNI olmak zorundadir: Laravel istegi bu
+    # sir ile imzalar (X-Timestamp + X-Signature), FastAPI ayni sir ile
+    # dogrular. Farkli olurlarsa her cagri 401 doner; bos olursa Laravel
+    # imza basliklarini hic gondermez ve yine 401 alinir.
+    # Tek kaynak: proje kokundeki .env (compose onu kendisi okur).
+    AI_ENGINE_SECRET: ${AI_ENGINE_SECRET:?AI_ENGINE_SECRET must be set}
 
 x-laravel-build: &laravel-build
     context: .
@@ -195,6 +269,19 @@ services:
             # lookup — harmless here, and the actual bind address comes from --host.
             REVERB_HOST: 0.0.0.0
         command: php artisan reverb:start --host=0.0.0.0 --port=8080
+        # THE BROWSER NO LONGER USES THIS PORT. Its path to Reverb is
+        # http://localhost:8000/app/... through nginx, so this publish is now
+        # only an operator affordance: hitting the raw server is how you tell
+        # "Reverb is down" apart from "the proxy is misconfigured", and it is
+        # what `docker/nginx/default.conf` is proxied *to*.
+        #
+        # Worth stating plainly because it IS a plaintext bypass of the single
+        # TLS-terminating entrypoint: any deployment that actually serves this
+        # app over HTTPS should either delete these two lines (nothing outside
+        # the compose network needs them) or bind them to loopback with
+        # `127.0.0.1:8080:8080`. Left on 0.0.0.0 here because this developer
+        # machine already has another process holding 127.0.0.1:8080, and a
+        # loopback binding would refuse to start next to it.
         ports:
             - '8080:8080'
         depends_on:
@@ -247,6 +334,13 @@ services:
         image: neural-link/ai-engine:dev
         container_name: neural-link-ai-engine
         restart: unless-stopped
+        environment:
+            # Imza dogrulamasinin karsi ucu. x-laravel-env icindeki
+            # AI_ENGINE_SECRET ile AYNI degeri alir (ikisi de .env'den gelir).
+            # Bos/eksik olursa servis yine ayaga kalkar ama /healthz
+            # "signing_secret_configured": false raporlar ve her imzali
+            # istegi 401'ler. `:?` bunu compose asamasinda yakalar.
+            AI_ENGINE_SECRET: ${AI_ENGINE_SECRET:?AI_ENGINE_SECRET must be set}
         ports:
             - '5000:5000'
         volumes:

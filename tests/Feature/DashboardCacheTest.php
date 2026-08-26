@@ -41,35 +41,6 @@ class DashboardCacheTest extends TestCase
     // Sprint modellerinde factory yok, DB::table / Model::create kullanılıyor)
     // ------------------------------------------------------------------
 
-    private function seedBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'Cache Workspace',
-            'slug' => 'cache-workspace-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Cache Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function makeSprint(string $status = 'active'): int
     {
         return DB::table('sprints')->insertGetId([
@@ -104,10 +75,9 @@ class DashboardCacheTest extends TestCase
         ]);
     }
 
-    private function makeCard(int $listId, int $sprintId, string $title, int $complexity = 9, bool $completed = false): Card
+    private function makeCard(int $sprintId, string $title, int $complexity = 9, bool $completed = false): Card
     {
         return Card::create([
-            'list_id' => $listId,
             'sprint_id' => $sprintId,
             'title' => $title,
             'description' => '',
@@ -142,14 +112,13 @@ class DashboardCacheTest extends TestCase
 
     public function test_cold_and_warm_cache_return_the_identical_body(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill('React');
 
         $user = User::factory()->create(['role' => 'user']);
         $this->grantSkill($user, $skillId);
 
-        $card = $this->makeCard($listId, $sprintId, 'Open Task');
+        $card = $this->makeCard($sprintId, 'Open Task');
         $card->requiredSkills()->syncWithoutDetaching([$skillId => ['min_required_level' => 1]]);
         $card->users()->syncWithoutDetaching([$user->id]);
 
@@ -177,10 +146,9 @@ class DashboardCacheTest extends TestCase
 
     public function test_deprecated_flat_endpoint_body_is_also_identical_when_cached(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $user = User::factory()->create(['role' => 'user']);
-        $this->makeCard($listId, $sprintId, 'Legacy Task');
+        $this->makeCard($sprintId, 'Legacy Task');
 
         $cold = $this->actingAs($user)->getJson('/dashboard-stats');
         $cold->assertOk();
@@ -202,7 +170,6 @@ class DashboardCacheTest extends TestCase
 
     public function test_second_request_runs_significantly_fewer_queries(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill('Go');
 
@@ -210,7 +177,7 @@ class DashboardCacheTest extends TestCase
         $this->grantSkill($user, $skillId);
 
         for ($i = 0; $i < 3; $i++) {
-            $card = $this->makeCard($listId, $sprintId, 'Task '.$i);
+            $card = $this->makeCard($sprintId, 'Task '.$i);
             $card->requiredSkills()->syncWithoutDetaching([$skillId => ['min_required_level' => 1]]);
             $card->users()->syncWithoutDetaching([$user->id]);
         }
@@ -252,7 +219,6 @@ class DashboardCacheTest extends TestCase
 
     public function test_cached_dashboard_is_isolated_per_user(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill('Rust');
 
@@ -273,7 +239,7 @@ class DashboardCacheTest extends TestCase
             'message' => 'SECRET-FOR-B',
         ]);
 
-        $card = $this->makeCard($listId, $sprintId, 'Rust Task');
+        $card = $this->makeCard($sprintId, 'Rust Task');
         $card->requiredSkills()->syncWithoutDetaching([$skillId => ['min_required_level' => 1]]);
 
         // A önce istiyor: önbelleği A'nın verisiyle ısıtır.
@@ -309,7 +275,6 @@ class DashboardCacheTest extends TestCase
 
     public function test_cache_entry_is_written_under_a_user_scoped_key(): void
     {
-        $this->seedBoardList();
         $userA = User::factory()->create(['role' => 'user']);
         $userB = User::factory()->create(['role' => 'user']);
 
@@ -334,12 +299,11 @@ class DashboardCacheTest extends TestCase
 
     public function test_completing_a_card_invalidates_the_cache(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $user = User::factory()->create(['role' => 'user']);
 
         // complexity_level >= 8 ve tamamlanmamış => bottleneck_alerts = 1
-        $card = $this->makeCard($listId, $sprintId, 'Heavy Task', 9);
+        $card = $this->makeCard($sprintId, 'Heavy Task', 9);
 
         $before = $this->actingAs($user)->getJson(self::VERSIONED_ENDPOINT);
         $before->assertOk();
@@ -359,14 +323,13 @@ class DashboardCacheTest extends TestCase
 
     public function test_assigning_a_user_to_a_task_invalidates_the_cache(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill('Kotlin');
 
         $user = User::factory()->create(['role' => 'user']);
         $this->grantSkill($user, $skillId);
 
-        $card = $this->makeCard($listId, $sprintId, 'Unassigned Task');
+        $card = $this->makeCard($sprintId, 'Unassigned Task');
         $card->requiredSkills()->syncWithoutDetaching([$skillId => ['min_required_level' => 1]]);
 
         // Atanmış kart yok => global_synergy varsayılan 85
@@ -390,12 +353,11 @@ class DashboardCacheTest extends TestCase
 
     public function test_granting_a_skill_through_the_pivot_invalidates_the_cache(): void
     {
-        $listId = $this->seedBoardList();
         $sprintId = $this->makeSprint('active');
         $skillId = $this->makeSkill('Elixir');
 
         $user = User::factory()->create(['role' => 'user']);
-        $card = $this->makeCard($listId, $sprintId, 'Elixir Task');
+        $card = $this->makeCard($sprintId, 'Elixir Task');
         $card->requiredSkills()->syncWithoutDetaching([$skillId => ['min_required_level' => 1]]);
 
         $before = $this->actingAs($user)->getJson(self::VERSIONED_ENDPOINT);

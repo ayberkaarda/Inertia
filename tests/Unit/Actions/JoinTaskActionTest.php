@@ -25,35 +25,6 @@ class JoinTaskActionTest extends TestCase
         return app(JoinTaskAction::class);
     }
 
-    private function makeBoardList(): int
-    {
-        $owner = User::factory()->create(['role' => 'admin']);
-
-        $workspaceId = DB::table('workspaces')->insertGetId([
-            'name' => 'WS',
-            'slug' => 'ws-'.uniqid(),
-            'owner_id' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $boardId = DB::table('boards')->insertGetId([
-            'workspace_id' => $workspaceId,
-            'title' => 'Board',
-            'color' => '#ffffff',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return DB::table('lists')->insertGetId([
-            'board_id' => $boardId,
-            'title' => 'Backlog',
-            'position' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
     private function makeCard(string $requiredSkill = ''): Card
     {
         $sprint = Sprint::create([
@@ -64,7 +35,6 @@ class JoinTaskActionTest extends TestCase
         ]);
 
         return Card::create([
-            'list_id' => $this->makeBoardList(),
             'sprint_id' => $sprint->id,
             'title' => 'A mission',
             'description' => '',
@@ -207,7 +177,6 @@ class JoinTaskActionTest extends TestCase
     public function test_a_task_without_a_sprint_still_assigns_the_user(): void
     {
         $card = Card::create([
-            'list_id' => $this->makeBoardList(),
             'sprint_id' => null,
             'title' => 'Orphan mission',
             'description' => '',

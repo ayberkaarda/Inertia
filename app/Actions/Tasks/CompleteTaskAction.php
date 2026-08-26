@@ -36,12 +36,25 @@ class CompleteTaskAction
      */
     public function __invoke(Card $card): bool
     {
-        if ($card->is_completed) {
+        // ⚠️ ÖDÜLLERİN TEK BEKÇİSİ BU KOŞUL — "done'a İLK giriş".
+        //
+        // Aşağıdaki iki yan etkinin ikisi de geri alınamaz: XP/level motoru
+        // monotondur, rozet ise her çağrıda expires_at'i tazeler. Bu yüzden
+        // ölçüt "kart done mı" değil, "daha önce HİÇ done olmuş mu"dur ve
+        // bunun kalıcı izi `completed_at` damgasıdır (Card::booted() onu
+        // yalnızca ilk girişte yazar, sonra asla tazelemez).
+        //
+        // `is_completed` de kontrol ediliyor çünkü modeli atlayarak ham SQL
+        // ile yazılmış satırlarda damga hiç oluşmamış olabilir; o satırların
+        // ikinci kez ödül dağıtmasına izin verilmez.
+        if ($card->completed_at !== null || $card->is_completed) {
             return false;
         }
 
+        // status yazılıyor; is_completed ve completed_at'i Card::booted()
+        // senkron tutuyor (geçiş dönemi sözleşmesi).
         $card->update([
-            'is_completed' => true,
+            'status' => Card::STATUS_DONE,
         ]);
 
         $card->load(['users', 'badges', 'sprint']);

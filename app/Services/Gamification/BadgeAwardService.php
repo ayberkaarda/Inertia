@@ -12,6 +12,12 @@ use Illuminate\Support\Collection;
  * Rozetin ömrü daha önce SprintController::toggleTaskCompletion içinde çıplak
  * `now()->addDays(60)` olarak duruyordu; isimli sabite alındı. Yazma şekli
  * (rozet başına bir syncWithoutDetaching) taşınan kodla birebir aynıdır.
+ *
+ * Not: badge_user tablosunda (user_id, badge_id) artık unique constraint ile
+ * de garanti altında (bkz. 2026_08_26_090500_add_unique_constraint_to_badge_user_table).
+ * syncWithoutDetaching zaten var olan pivot satırını güncellediği için bu
+ * değişiklik burada davranış farkı yaratmıyor; tekillik artık hem uygulama hem
+ * veritabanı seviyesinde sağlanıyor.
  */
 class BadgeAwardService
 {

@@ -25,8 +25,6 @@ use Illuminate\Notifications\Notifiable;
  * @property-read float|int $average_skill_level
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Skill> $active_skills
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Badge> $active_badges
- * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Workspace> $ownedWorkspaces
- * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Board> $boards
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Skill> $skills
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Badge> $badges
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Card> $tasks
@@ -46,17 +44,6 @@ class User extends Authenticatable
     ];
 
     protected $appends = ['developer_title', 'talent_score'];
-
-    public function ownedWorkspaces(): HasMany
-    {
-        return $this->hasMany(Workspace::class, 'owner_id');
-    }
-
-    public function boards(): BelongsToMany
-    {
-        return $this->belongsToMany(Board::class)
-            ->withPivot('role');
-    }
 
     // 🌟 GÜNCELLENDİ: expires_at pivot tablosuna eklendi
     //
@@ -94,14 +81,20 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    // withTimestamps(): card_user şeması timestamps() ile geldi ama ne bu
+    // ilişki ne de Card::users() onları dolduruyordu (o taraf da ayrıca
+    // düzeltildi). created_at, Faz 3B'nin veri ön koşulu: bir yeteneğin göreve
+    // atanmadan önce mi sonra mı edinildiğini ancak bu damga ayırt ettiriyor.
     public function tasks(): BelongsToMany
     {
-        return $this->belongsToMany(Card::class, 'card_user');
+        return $this->belongsToMany(Card::class, 'card_user')
+            ->withTimestamps();
     }
 
     public function cards(): BelongsToMany
     {
-        return $this->belongsToMany(Card::class, 'card_user');
+        return $this->belongsToMany(Card::class, 'card_user')
+            ->withTimestamps();
     }
 
     public function notifications(): HasMany

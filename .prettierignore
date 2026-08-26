@@ -9,3 +9,11 @@ package-lock.json
 phpstan-baseline.neon
 *.neon
 docs/
+
+# Byte-for-byte golden records compared directly against engine output by
+# test_golden_parity.py; reformatting would break that comparison.
+ai-engine/tests/golden/
+
+# Deterministic evaluation fixtures used for scoring; reformatting risks
+# altering byte-sensitive content relied on by eval scripts.
+ai-engine/eval/fixtures/

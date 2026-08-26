@@ -41,7 +41,6 @@ class DashboardStatsResource extends JsonResource
             'active_sprints' => (int) ($stats['active_sprints'] ?? 0),
             'dbTalent' => $stats['dbTalent'] ?? [],
             'notifications' => $stats['notifications'] ?? [],
-            'search_workspaces' => $stats['search_workspaces'] ?? [],
             'search_tasks' => $stats['search_tasks'] ?? [],
             'search_users' => $stats['search_users'] ?? [],
             'search_sprints' => $stats['search_sprints'] ?? [],

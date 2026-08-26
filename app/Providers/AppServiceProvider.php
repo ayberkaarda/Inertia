@@ -9,9 +9,10 @@ use App\Models\Notification;
 use App\Models\Skill;
 use App\Models\Sprint;
 use App\Models\User;
-use App\Models\Workspace;
 use App\Observers\DashboardCacheObserver;
+use App\Observers\SprintVaultObserver;
 use App\Policies\CardPolicy;
+use App\Services\AiEngine\RosterCache;
 use App\Services\Dashboard\DashboardCache;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,20 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         $this->registerDashboardCacheInvalidation();
+
+        // Sprint silinince vault dosyalarının diskte yetim kalmasını engeller
+        // (docs/AUDIT.md C-4). SprintFile tarafındaki eşdeğeri modelin kendi
+        // #[ObservedBy] niteliğinde duruyor; burada bir kayıt satırı gerekiyor
+        // çünkü sprint_files.sprint_id cascadeOnDelete ve VERİTABANI seviyesinde
+        // silinen satır Eloquent olayı ÜRETMİYOR — ölçüldü, SprintFile'ın
+        // deleting/deleted dinleyicileri sıfır kez tetiklendi. Yani yetim
+        // dosyaları yalnızca ebeveyn (Sprint) olayı görebiliyor.
+        Sprint::observe(SprintVaultObserver::class);
+
+        // Öneri motoruna giden aday listesinin önbelleği. Neyin roster'ı
+        // bayatlattığını bilen tek yer RosterCache olduğu için tetikleyici
+        // listesi orada duruyor; burası yalnızca kayıt noktası.
+        RosterCache::registerInvalidation($this->app->make(RosterCache::class));
 
         // 1. Sprint Oluşturma İzni (Sadece Admin)
         // Not: Observer görebilir ama oluşturamaz, o yüzden burası admin kalabilir.
@@ -130,8 +145,8 @@ class AppServiceProvider extends ServiceProvider
      *  KATMAN 2 — Model observer'ları.
      *      SprintUpdated atmayan Eloquent yazmalarını yakalar: kullanıcı
      *      kaydı/silinmesi (dbTalent, search_users), bildirim oluşturma
-     *      (notifications), skill/badge/workspace tanımları (skill_balance,
-     *      search_workspaces) ve sprint akışının dışında oluşturulan kartlar.
+     *      (notifications), skill/badge tanımları (skill_balance) ve sprint
+     *      akışının dışında oluşturulan kartlar.
      *
      *  KATMAN 3 — Pivot yazma dinleyicisi.
      *      belongsToMany attach/sync/detach HİÇBİR model olayı üretmez; bir
@@ -164,7 +179,6 @@ class AppServiceProvider extends ServiceProvider
         User::observe(DashboardCacheObserver::class);
         Skill::observe(DashboardCacheObserver::class);
         Badge::observe(DashboardCacheObserver::class);
-        Workspace::observe(DashboardCacheObserver::class);
         Notification::observe(DashboardCacheObserver::class);
 
         // KATMAN 3

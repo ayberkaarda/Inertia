@@ -7,6 +7,21 @@ yarn-error.log
 __pycache__/
 *.pyc
 
+# Exported evaluation datasets (php artisan ai:export-eval-dataset).
+#
+# Ignored, for three reasons and not just the usual "it is generated":
+#   1. It carries real user names and full skill profiles lifted straight out
+#      of the database. That is personal data, and a repository is the wrong
+#      place for it.
+#   2. It is reproducible by definition - the command is deterministic, so
+#      anyone with the database can regenerate the exact same bytes.
+#   3. Its contents track the database, so committing it would fill history
+#      with diffs that look like code changes and are not.
+#
+# `eval/fixtures/` is deliberately NOT ignored: those files are synthetic,
+# contain no real person, and the test suite cannot run without them.
+/ai-engine/eval/data/
+
 # Laravel 4 specific
 bootstrap/compiled.php
 app/storage/

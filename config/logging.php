@@ -1,9 +1,38 @@
 <?php
 
+use App\Logging\AddRequestId;
+use App\Logging\JsonFormatter;
+use App\Logging\RequestIdProcessor;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
+
+/*
+|--------------------------------------------------------------------------
+| Log format
+|--------------------------------------------------------------------------
+|
+| Two audiences, one application. A human tailing a file wants aligned,
+| readable lines; a log pipeline wants one parseable object per line and
+| chokes on multi-line stack traces. LOG_FORMAT picks which of the two the
+| DEFAULT stack is built for:
+|
+|   text -> the "single" channel (storage/logs/laravel.log, readable)
+|   json -> the "json" channel   (stderr, one JSON object per line, the same
+|                                 shape the ai-engine emits)
+|
+| The default is derived from the environment rather than hard-coded, because
+| the wrong default is silent in both directions: readable logs in production
+| are only discovered when someone first tries to query them, and JSON in
+| local development is only discovered when someone first tries to read them.
+|
+| LOG_STACK still wins when it is set explicitly - it names channels directly,
+| so it is the more specific instruction. The containers use exactly that to
+| run both at once (see docker-compose.yml).
+*/
+$logFormat = strtolower((string) env('LOG_FORMAT', env('APP_ENV') === 'production' ? 'json' : 'text'));
+$defaultStack = $logFormat === 'json' ? 'json' : 'single';
 
 return [
 
@@ -54,15 +83,48 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
+            'channels' => explode(',', (string) env('LOG_STACK', $defaultStack)),
             'ignore_exceptions' => false,
         ],
 
+        /*
+        | Structured output: one JSON object per line on the container's
+        | stderr, carrying `request_id` as a top-level field.
+        |
+        | stderr rather than a file because a container's log IS its stdio -
+        | `docker compose logs`, and in a real deployment the platform's log
+        | driver, read that stream, so nothing has to be mounted, rotated or
+        | shipped. Specifically stderr and not stdout: php-fpm closes the
+        | workers' stdout at startup (php bug #73886), which is why the
+        | official image's docker.conf routes worker output to fd 2 with
+        | `catch_workers_output = yes` and `decorate_workers_output = no` -
+        | that pairing is what keeps these lines intact rather than prefixed
+        | with "child said into stderr:" and unparseable.
+        */
+        'json' => [
+            'driver' => 'monolog',
+            'level' => env('LOG_LEVEL', 'debug'),
+            'handler' => StreamHandler::class,
+            'handler_with' => [
+                'stream' => env('LOG_JSON_STREAM', 'php://stderr'),
+            ],
+            'formatter' => JsonFormatter::class,
+            'processors' => [PsrLogMessageProcessor::class, RequestIdProcessor::class],
+        ],
+
+        /*
+        | The readable channel. `tap` and not `processors`: the "single"
+        | driver builds its own handler and never reads a `processors` key, so
+        | a tap is the only supported way to reach its Monolog logger. Without
+        | it the request id would be a JSON-only feature and the file a
+        | developer actually tails would be the one log with no correlation.
+        */
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+            'tap' => [AddRequestId::class],
         ],
 
         'daily' => [
@@ -71,6 +133,7 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
+            'tap' => [AddRequestId::class],
         ],
 
         'slack' => [
@@ -102,7 +165,7 @@ return [
                 'stream' => 'php://stderr',
             ],
             'formatter' => env('LOG_STDERR_FORMATTER'),
-            'processors' => [PsrLogMessageProcessor::class],
+            'processors' => [PsrLogMessageProcessor::class, RequestIdProcessor::class],
         ],
 
         'syslog' => [
