@@ -42,11 +42,27 @@ const moveTitle = (canComplete, status) => {
         : 'Move this mission back to to do';
 };
 
+// Gorevin MEVCUT yetenek/seviye listesini duzenleme formunun bekledigi
+// sekle cevirir. Iliski Inertia'ya `required_skills` olarak (snake_case)
+// seriallesiyor ve asgari seviye pivotta duruyor.
+//
+// `min_required_level` icin varsayilan 1: kolon NOT NULL ve bugune kadar
+// yazan tek yol CreateSprintTaskAction'daki sabitti, yani eldeki gercek
+// kartlarin hepsinde deger zaten 1. Varsayilan, o degeri okuyamadigimiz
+// durumda formu bos birakip kaydedildiginde sunucuya gecersiz veri
+// gondermeyi engelliyor.
+const skillRowsOf = (task) =>
+    (task?.required_skills ?? []).map((skill) => ({
+        skill_id: skill.id,
+        min_required_level: skill.pivot?.min_required_level ?? 1,
+    }));
+
 export default function SprintsIndex({
     auth,
     initialSprints = [],
     availableBadges = [],
     availableSkills = [],
+    skillOptions = [],
 }) {
     const isAdmin = auth.user?.role === 'admin' || auth.user?.role === 'observer';
     const realIsAdmin = auth.user?.role === 'admin';
@@ -71,6 +87,16 @@ export default function SprintsIndex({
 
     const [editingTaskId, setEditingTaskId] = useState(null);
     const [editTaskData, setEditTaskData] = useState({ title: '', complexity_level: 5 });
+
+    // Faz 9 madde 4 — kart basina yetenek/seviye kuratorlugu.
+    //
+    // Kart kolonlarindan AYRI tutuluyor cunku ayri bir uca gidiyorlar:
+    // PUT /tasks/{id} yalnizca dogrulanmis kart kolonlarini yaziyor
+    // (mass-assignment kalkani), yetenekler ise bir pivot.
+    // `editTaskSkillsInitial`, kaydederken gereksiz istek atmamak icin
+    // saklanan baslangic hali.
+    const [editTaskSkills, setEditTaskSkills] = useState([]);
+    const [editTaskSkillsInitial, setEditTaskSkillsInitial] = useState([]);
 
     const getStatusStyle = (status) => {
         const styles = {
@@ -226,12 +252,56 @@ export default function SprintsIndex({
     const startEditTask = (task) => {
         setEditingTaskId(task.id);
         setEditTaskData({ title: task.title, complexity_level: task.complexity_level });
+
+        const rows = skillRowsOf(task);
+        setEditTaskSkills(rows);
+        setEditTaskSkillsInitial(rows);
     };
 
+    // Yetenek satiri islemleri. Ayni yetenek iki kez secilemesin diye
+    // asagidaki <select> zaten baskalarinca kullanilan secenekleri
+    // gizliyor; sunucu tarafinda ayni kural `distinct` ile duruyor.
+    const addSkillRow = () => {
+        const used = editTaskSkills.map((row) => row.skill_id);
+        const next = skillOptions.find((option) => !used.includes(option.id));
+        if (!next) return;
+        setEditTaskSkills([...editTaskSkills, { skill_id: next.id, min_required_level: 1 }]);
+    };
+
+    const updateSkillRow = (index, patch) =>
+        setEditTaskSkills(
+            editTaskSkills.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+        );
+
+    const removeSkillRow = (index) =>
+        setEditTaskSkills(editTaskSkills.filter((_, i) => i !== index));
+
+    const skillsAreDirty = () =>
+        JSON.stringify(editTaskSkills) !== JSON.stringify(editTaskSkillsInitial);
+
+    // Iki ayri uc, tek "Save" dugmesi. Yetenek istegi YALNIZCA liste
+    // degistiyse atiliyor: uc `sync` semantigi tasidigi icin zararsiz ama
+    // her gorev duzenlemesinde ikinci bir yazma yapmanin karsiligi yok.
     const saveTaskEdit = (id) => {
+        const dirty = skillsAreDirty();
+
         router.put(`/tasks/${id}`, editTaskData, {
             preserveScroll: true,
-            onSuccess: () => setEditingTaskId(null),
+            onSuccess: () => {
+                if (!dirty) {
+                    setEditingTaskId(null);
+                    return;
+                }
+
+                router.put(
+                    `/tasks/${id}/skills`,
+                    { skills: editTaskSkills },
+                    {
+                        preserveScroll: true,
+                        onSuccess: () => setEditingTaskId(null),
+                    },
+                );
+            },
         });
     };
 
@@ -429,6 +499,120 @@ export default function SprintsIndex({
                                                 }
                                                 className="w-full bg-[#0f0822] border border-purple-500/30 rounded-lg text-xs text-white px-3 py-2 outline-hidden focus:border-blue-500 transition-all"
                                             />
+
+                                            {/* GEREKEN YETENEKLER + ASGARI SEVIYE.
+                                                `card_skill.min_required_level` bugune kadar
+                                                HER kartta 1'di; onu yazan tek yol kart
+                                                olusturulurken calisan sabitti. Sonucu
+                                                skorlamada gorunuyordu: motorun dort
+                                                bileseninden biri (`proficiency_fit`) sabit
+                                                bir paydayla hesaplandigi icin hicbir adayi
+                                                digerinden ayiramiyordu. Bu form o kolonun
+                                                ilk gercek yazma yolu. */}
+                                            <div className="flex flex-col gap-2 border-t border-white/5 pt-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-[9px] font-black text-purple-400 uppercase tracking-wider">
+                                                        Required Skills
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={addSkillRow}
+                                                        disabled={
+                                                            editTaskSkills.length >=
+                                                            skillOptions.length
+                                                        }
+                                                        title="Add a required skill"
+                                                        className="px-2 h-6 rounded-sm bg-purple-500/15 text-purple-300 hover:bg-purple-500/25 text-[10px] font-black disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                                                    >
+                                                        + Skill
+                                                    </button>
+                                                </div>
+
+                                                {skillOptions.length === 0 && (
+                                                    <span className="text-[9px] text-slate-500">
+                                                        No skills defined yet.
+                                                    </span>
+                                                )}
+
+                                                {editTaskSkills.length === 0 &&
+                                                    skillOptions.length > 0 && (
+                                                        <span className="text-[9px] text-slate-500">
+                                                            No skill requirements — every candidate
+                                                            scores the same on proficiency.
+                                                        </span>
+                                                    )}
+
+                                                {editTaskSkills.map((row, index) => (
+                                                    <div
+                                                        key={`skill-row-${row.skill_id}`}
+                                                        className="flex items-center gap-1.5"
+                                                    >
+                                                        <select
+                                                            aria-label="Required skill"
+                                                            value={row.skill_id}
+                                                            onChange={(e) =>
+                                                                updateSkillRow(index, {
+                                                                    skill_id: parseInt(
+                                                                        e.target.value,
+                                                                        10,
+                                                                    ),
+                                                                })
+                                                            }
+                                                            className="flex-1 min-w-0 bg-[#0f0822] border border-purple-500/30 text-slate-300 text-[11px] outline-hidden rounded-sm p-1"
+                                                        >
+                                                            {skillOptions
+                                                                .filter(
+                                                                    (option) =>
+                                                                        option.id ===
+                                                                            row.skill_id ||
+                                                                        !editTaskSkills.some(
+                                                                            (other) =>
+                                                                                other.skill_id ===
+                                                                                option.id,
+                                                                        ),
+                                                                )
+                                                                .map((option) => (
+                                                                    <option
+                                                                        key={option.id}
+                                                                        value={option.id}
+                                                                    >
+                                                                        {option.name}
+                                                                    </option>
+                                                                ))}
+                                                        </select>
+
+                                                        <select
+                                                            aria-label="Minimum required level"
+                                                            value={row.min_required_level}
+                                                            onChange={(e) =>
+                                                                updateSkillRow(index, {
+                                                                    min_required_level: parseInt(
+                                                                        e.target.value,
+                                                                        10,
+                                                                    ),
+                                                                })
+                                                            }
+                                                            title="Minimum proficiency level this task asks for"
+                                                            className="shrink-0 bg-[#0f0822] border border-blue-500/30 text-slate-300 text-[11px] outline-hidden rounded-sm p-1 font-bold"
+                                                        >
+                                                            {[...Array(10)].map((_, i) => (
+                                                                <option key={i + 1} value={i + 1}>
+                                                                    Lv {i + 1}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeSkillRow(index)}
+                                                            title="Remove this skill requirement"
+                                                            className="shrink-0 px-2 h-6 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-sm text-[10px] font-bold transition-all"
+                                                        >
+                                                            ✖
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
 
                                             <div className="flex justify-between items-center w-full mt-1 shrink-0">
                                                 <div className="flex items-center gap-1.5 shrink-0">

@@ -72,6 +72,14 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::patch('/tasks/{card}/toggle-completion', [SprintController::class, 'toggleTaskCompletion']);
     Route::post('/tasks/{card}/assign', [SprintController::class, 'assignUserToTask'])->name('tasks.assign');
 
+    // Kart başına yetenek / asgari seviye küratörlüğü (Faz 9, madde 4).
+    // Ayrı bir uç, çünkü PUT /tasks/{card} (updateTask) bir mass-assignment
+    // kalkanının arkasında SADECE doğrulanmış kart kolonlarını yazıyor;
+    // yetenekler kart kolonu değil, bir pivot. İkisini tek gövdede birleştirmek
+    // o kalkanı delmeyi ya da controller'da dallanmayı gerektirirdi.
+    // Yetki DEĞİŞMEDİ: aynı 'edit-task' gate'i.
+    Route::put('/tasks/{card}/skills', [SprintController::class, 'updateTaskSkills'])->name('tasks.skills.update');
+
     // PROFILE
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

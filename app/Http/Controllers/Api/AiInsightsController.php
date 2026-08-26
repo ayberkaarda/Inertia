@@ -10,12 +10,14 @@ use App\Models\User;
 use App\Services\AiEngine\AiEngineBadResponseException;
 use App\Services\AiEngine\AiEngineClient;
 use App\Services\AiEngine\AiEngineException;
+use App\Services\AiEngine\RecommendationEventLogger;
 use App\Services\AiEngine\RecommendationPayloadBuilder;
 use App\Services\AiEngine\RosterCache;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -31,10 +33,22 @@ class AiInsightsController extends Controller
         'Link' => '</api/v1/ai/recommendations>; rel="successor-version"',
     ];
 
+    /**
+     * Kart seçicide listelenecek en fazla görev sayısı.
+     *
+     * Seçici bir görev ARAMA aracı değil, açık işlerin kısa listesi: aşağıdaki
+     * sorgu zaten yalnızca aktif/planlanan sprintlerin tamamlanmamış
+     * kartlarını alıyor. Tavan, o filtrenin beklenmedik biçimde genişlediği
+     * gün (ör. yüzlerce açık kart) sayfanın gövdesini ve <select> öğesini
+     * savunmasız bırakmamak için var.
+     */
+    private const CARD_PICKER_LIMIT = 50;
+
     public function __construct(
         private readonly AiEngineClient $aiEngine,
         private readonly RecommendationPayloadBuilder $payloadBuilder,
         private readonly RosterCache $rosterCache,
+        private readonly RecommendationEventLogger $eventLogger,
     ) {}
 
     /**
@@ -190,7 +204,72 @@ class AiInsightsController extends Controller
         return Inertia::render('AiInsights', [
             'dbTalent' => $dbTalent,
             'dbProjects' => $dbProjects,
+
+            // Faz 9 madde 1: ekranın serbest metin dışındaki yarısı. Backend
+            // `card_id`'yi baştan beri kabul ediyordu ama arayüzün seçecek bir
+            // kartı yoktu, dolayısıyla sözleşmenin zengin yarısı (görevin
+            // gerçek complexity_level'ı ve card_skill üzerindeki asgari seviye
+            // talepleri) üretimde HİÇ kullanılmıyordu.
+            'assignableCards' => $this->assignableCards(),
+
+            // "Ata" düğmesinin görünürlüğü. Bu bir yetki KARARI DEĞİL, o
+            // kararın aynası: gerçek kontrol SprintController::assignUserToTask
+            // içindeki `Gate::authorize('assign-tasks')`. Burada okunmasının
+            // tek sebebi, yetkisi olmayan kullanıcıya kesin 403 alacağı bir
+            // düğme göstermemek.
+            'canAssign' => Gate::allows('assign-tasks'),
         ]);
+    }
+
+    /**
+     * Kart seçicinin listesi: aktif/planlanan sprintlerdeki AÇIK görevler.
+     *
+     * Neden bu filtre: öneri döngüsünün çıktısı bir ATAMA. Tamamlanmış bir
+     * karta ya da bitmiş bir sprintin kartına kimse atanmaz, dolayısıyla onları
+     * listelemek kullanıcıyı reddedilecek bir işe davet etmek olurdu. Filtre,
+     * aynı dosyadaki `dbProjects` sorgusunun filtresiyle birebir aynıdır.
+     *
+     * SORGU SAYISI: kartlar + sprintler + requiredSkills + users = 4 sorgu ve
+     * bu sayı KART SAYISIYLA BÜYÜMEZ (hepsi eager). Sayfa zaten `dbProjects`
+     * için aynı ilişkileri yüklüyor; buradaki ek maliyet sabit.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function assignableCards(): array
+    {
+        return Card::query()
+            ->with(['requiredSkills', 'sprint:id,name', 'users:id'])
+            ->where('is_completed', false)
+            ->whereHas('sprint', fn ($query) => $query->whereIn('status', ['active', 'planned']))
+            ->latest('id')
+            ->take(self::CARD_PICKER_LIMIT)
+            ->get()
+            ->map(fn (Card $card): array => [
+                'id' => (int) $card->id,
+                'title' => (string) $card->title,
+                'complexity_level' => (int) $card->complexity_level,
+                'sprint_name' => $card->sprint?->name,
+
+                // Motora giden gövdenin aynası: seçici bir kart işaretlendiğinde
+                // kullanıcı, isteğin hangi yetenek taleplerini taşıyacağını
+                // EKRANDA görüyor. Aksi hâlde `card_id` görünmez bir yan etki
+                // olurdu ve "neden bu sonuç" sorusunun cevabı arayüzde olmazdı.
+                'required_skills' => $card->requiredSkills
+                    ->map(fn (Skill $skill): array => [
+                        'id' => (int) $skill->id,
+                        'name' => (string) $skill->name,
+                        'min_required_level' => (int) data_get($skill, 'pivot.min_required_level', 1),
+                    ])
+                    ->values()
+                    ->all(),
+
+                // Zaten atanmışları arayüz işaretleyebilsin diye. Atama
+                // idempotent (`syncWithoutDetaching`), yani bu bir güvenlik
+                // kontrolü değil; ikinci kez atamanın kullanıcıya hiçbir şey
+                // söylememesini engelliyor.
+                'assigned_user_ids' => $card->users->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            ])
+            ->all();
     }
 
     /**
@@ -422,6 +501,26 @@ class AiInsightsController extends Controller
         unset($rec);
 
         $aiData['recommendations'] = $recommendations;
+
+        // Faz 9 madde 3: GÖSTERİM kaydı. Buraya konuyor çünkü kaydedilmesi
+        // gereken şey "motorun ne döndürdüğü" değil, KULLANICIYA NE
+        // GÖSTERİLDİĞİ — yani rozetlerin eklendiği, yukarıdaki son hâl.
+        //
+        // Sıcak yola eklenen maliyet TEK bir INSERT ve aday sayısıyla
+        // büyümüyor (roadmap'in "RosterCache'in kazandırdığı tasarrufun bir
+        // kısmı geri verilir" riski ölçülebilir kalsın diye skorlar JSON —
+        // gerekçesi migration'da).
+        //
+        // Yazma patlarsa öneri gösterimi BOZULMAZ: logger Throwable'ı yutup
+        // report()'a devrediyor ve null döner (VaultAuditLogger deseni).
+        $actor = $request->user();
+
+        $aiData['recommendation_id'] = $this->eventLogger->impression(
+            $taskDescription,
+            $recommendations,
+            $card,
+            $actor instanceof User ? $actor : null,
+        );
 
         return $aiData;
     }
