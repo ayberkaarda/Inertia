@@ -156,20 +156,18 @@ class DatabaseIntegrityTest extends TestCase
     }
 
     /**
-     * badge_user BİLEREK unique DEĞİL — ve bu test o durumu görünür tutuyor.
+     * badge_user artık (user_id, badge_id) için unique constraint taşıyor
+     * (bkz. 2026_08_26_090500_add_unique_constraint_to_badge_user_table).
      *
-     * Denetimin tespiti doğru: composite anahtar hiç uygulanmamış (bkz.
-     * 2026_08_26_090100_add_unique_constraints_to_pivot_tables docblock'u).
-     * Ama mükerrer (user_id, badge_id) satırı burada kaza değil, yürürlükteki
-     * davranış: Api\TalentMatrixController learning path öğelerini
-     * `badge->id.'-'.$historyIndex` ile numaralandırıyor, yani aynı rozetin
-     * birden çok kez kazanılabildiğini VARSAYIYOR.
-     *
-     * Dolayısıyla bu test bir iddia değil, bir İŞARET: gün gelip "aynı rozet tek
-     * satır, last_earned_at güncellenir" kararı verilirse bu test kırmızıya döner
-     * ve karar bilinçli olarak buradan geçer — sessizce kaymaz.
+     * Karar gerekçesi: uygulamadaki tüm yazma yolları zaten tek-satır
+     * semantiği uyguluyordu — BadgeAwardService::awardForCompletedTask()
+     * syncWithoutDetaching kullanıyor (var olan pivotu günceller, yeni satır
+     * açmaz), UserManagementController rozet atamasında sync() kullanıyor.
+     * Mükerrer satır üreten bir kod yolu hiç olmadı; sadece testler bunu raw
+     * insert ile kurguluyordu. Bu test artık card_user / user_skill ile aynı
+     * kalıba uyuyor: ikinci insert şema seviyesinde reddediliyor.
      */
-    public function test_badge_user_still_allows_duplicate_pairs_by_design(): void
+    public function test_badge_user_rejects_duplicate_pair(): void
     {
         $user = User::factory()->create();
         $badgeId = $this->makeBadge();
@@ -184,9 +182,9 @@ class DatabaseIntegrityTest extends TestCase
         ];
 
         DB::table('badge_user')->insert($row);
-        DB::table('badge_user')->insert($row);
 
-        $this->assertSame(2, DB::table('badge_user')->where('user_id', $user->id)->count());
+        $this->expectException(UniqueConstraintViolationException::class);
+        DB::table('badge_user')->insert($row);
     }
 
     // ------------------------------------------------------------------

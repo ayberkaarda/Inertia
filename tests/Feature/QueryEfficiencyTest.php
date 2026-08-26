@@ -386,14 +386,21 @@ class QueryEfficiencyTest extends TestCase
 
         $this->equipUser($me, $listId, $sprintId, $skillId, ['frontend' => $badgeId], 1);
 
-        // badge_user tablosunda (user_id, badge_id) tekilliği DB seviyesinde
-        // ZORUNLU DEĞİL (bkz. 2026_04_30_072220_create_badges_table.php) -
-        // yani aynı rozet birden fazla kez "kazanılmış" olabilir. Bu durumu
-        // simüle ediyoruz: rand() tabanlı eski ID üretimi bu senaryoda
-        // çakışma riskiyle karşı karşıyaydı.
+        // badge_user tablosunda (user_id, badge_id) unique constraint ile
+        // korunuyor, yani aynı rozet için ikinci bir satır açılamaz. Burada
+        // determinizmi ikinci, FARKLI bir rozetle sınıyoruz: aynı kullanıcının
+        // birden fazla rozet geçmişi satırı olduğunda id üretimi (artık sadece
+        // badge->id) yine de sabit ve kendi içinde benzersiz kalmalı.
+        $secondBadgeId = DB::table('badges')->insertGetId([
+            'name' => 'Second Badge',
+            'category' => 'backend',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         DB::table('badge_user')->insert([
             'user_id' => $me->id,
-            'badge_id' => $badgeId,
+            'badge_id' => $secondBadgeId,
             'last_earned_at' => now()->subDays(10),
             'expires_at' => now()->addDays(30),
             'created_at' => now(),
