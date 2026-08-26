@@ -52,10 +52,14 @@ class User extends Authenticatable
         return $this->hasMany(Workspace::class, 'owner_id');
     }
 
+    // withTimestamps(): board_user şeması timestamps() ile geldi ve
+    // Board::users() tarafı zaten withTimestamps() kullanıyordu; bu taraf
+    // (User::boards()) eksikti — user_skill'de görülenle aynı asimetri deseni.
     public function boards(): BelongsToMany
     {
         return $this->belongsToMany(Board::class)
-            ->withPivot('role');
+            ->withPivot('role')
+            ->withTimestamps();
     }
 
     // 🌟 GÜNCELLENDİ: expires_at pivot tablosuna eklendi
@@ -94,14 +98,20 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    // withTimestamps(): card_user şeması timestamps() ile geldi ama ne bu
+    // ilişki ne de Card::users() onları dolduruyordu (o taraf da ayrıca
+    // düzeltildi). created_at, Faz 3B'nin veri ön koşulu: bir yeteneğin göreve
+    // atanmadan önce mi sonra mı edinildiğini ancak bu damga ayırt ettiriyor.
     public function tasks(): BelongsToMany
     {
-        return $this->belongsToMany(Card::class, 'card_user');
+        return $this->belongsToMany(Card::class, 'card_user')
+            ->withTimestamps();
     }
 
     public function cards(): BelongsToMany
     {
-        return $this->belongsToMany(Card::class, 'card_user');
+        return $this->belongsToMany(Card::class, 'card_user')
+            ->withTimestamps();
     }
 
     public function notifications(): HasMany

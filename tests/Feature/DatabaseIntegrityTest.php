@@ -244,6 +244,52 @@ class DatabaseIntegrityTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    // 3b. card_user pivot damgaları
+    // ------------------------------------------------------------------
+
+    /**
+     * Card::users() ilişkisi withTimestamps() içermediği sürece attach() pivot
+     * satırını damgasız yazıyordu; card_user.created_at NULL kalıyordu. Faz
+     * 3B'nin "bir yetenek göreve atanmadan önce mi sonra mı edinildi" ayrımı
+     * bu damgaya dayandığı için burada kilitleniyor (bkz. JoinTaskAction).
+     */
+    public function test_attaching_a_user_to_a_card_writes_pivot_timestamps(): void
+    {
+        $user = User::factory()->create();
+        $cardId = $this->makeCard();
+
+        $card = \App\Models\Card::find($cardId);
+        $card->users()->attach($user->id);
+
+        $pivot = DB::table('card_user')
+            ->where('card_id', $cardId)
+            ->where('user_id', $user->id)
+            ->first();
+
+        $this->assertNotNull($pivot);
+        $this->assertNotNull($pivot->created_at, 'card_user.created_at attach() sırasında yazılmadı.');
+        $this->assertNotNull($pivot->updated_at, 'card_user.updated_at attach() sırasında yazılmadı.');
+    }
+
+    /**
+     * User::tasks() (ve aynı pivotu paylaşan cards()) tarafında withTimestamps()
+     * yoktu; iki yönün de aynı davranması gerektiğini kayda geçiriyoruz ki
+     * ileride biri tekrar ayrılmasın.
+     */
+    public function test_both_sides_of_the_card_user_relation_agree_on_timestamps(): void
+    {
+        $user = User::factory()->create();
+        $cardId = $this->makeCard();
+
+        $user->tasks()->attach($cardId);
+
+        $this->assertNotNull(
+            DB::table('card_user')->where('user_id', $user->id)->where('card_id', $cardId)->value('created_at'),
+            'User::tasks() üzerinden attach() card_user.created_at yazmadı.'
+        );
+    }
+
+    // ------------------------------------------------------------------
     // 4. Ölü şema artıkları
     // ------------------------------------------------------------------
 

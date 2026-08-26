@@ -1,0 +1,12 @@
+skill_name,category,weight
+react,frontend,1.2
+vue,frontend,1.1
+angular,frontend,1.1
+laravel,backend,1.3
+php,backend,1.0
+python,data science,1.4
+javascript,frontend,1.1
+tailwind css,frontend,1.0
+mysql,database,1.1
+redis,database,1.3
+docker,devops,1.4

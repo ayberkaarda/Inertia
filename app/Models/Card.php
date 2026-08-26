@@ -57,16 +57,33 @@ class Card extends Model
 
     // İŞTE EKSİK OLAN VE YENİ EKLEDİĞİMİZ KISIM BURASI:
     // Bu karta atanan kullanıcıları getirir (Many-to-Many)
+    //
+    // withTimestamps() DİKKAT: card_user şeması timestamps() ile geldi ama bu
+    // ilişki onları doldurmuyordu; attach()/sync() ile atama yapılan görevlerde
+    // card_user.created_at NULL kalıyordu. Faz 3B'nin (AI değerlendirme veri
+    // seti) ön koşulu tam olarak bu damga: bir yeteneğin görev ATANMADAN ÖNCE mi
+    // SONRA mı edinildiğini yalnızca bu created_at ayırt ettiriyor (bkz.
+    // JoinTaskAction — katılınca sprint'in skill'leri otomatik ekleniyor,
+    // sızıntıyı dışlamak için atama tarihi gerekiyor). Aynı asimetri
+    // User::tasks()/cards() tarafında da vardı, orası da düzeltildi. Bu düzeltme
+    // yalnızca BUNDAN SONRAKİ yazmaları damgalar; mevcut satırların created_at'i
+    // NULL kalır (şu an card_user'da 0 satır olduğu için kayıp yok).
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class);
+        return $this->belongsToMany(User::class)->withTimestamps();
     }
 
     // Kartın tamamlanması için gereken yetenekler
+    //
+    // withTimestamps(): card_skill şeması timestamps() ile geldi ve
+    // Skill::cards() tarafı zaten withTimestamps() kullanıyordu; bu taraf
+    // (Card::requiredSkills()) eksikti. user_skill'de görülen aynı asimetri
+    // deseni — iki yönden biri damgalıyor, diğeri damgalamıyor.
     public function requiredSkills(): BelongsToMany
     {
         return $this->belongsToMany(Skill::class, 'card_skill')
-            ->withPivot('min_required_level');
+            ->withPivot('min_required_level')
+            ->withTimestamps();
     }
 
     public function sprint(): BelongsTo
