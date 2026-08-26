@@ -25,8 +25,15 @@ use Illuminate\Support\Facades\DB;
  * 95, 5.0) ve dönen dizinin anahtar sırası taşınan koddaki gibidir.
  * ApiContractTest ve QueryEfficiencyTest bu ucun gövdesini denetliyor.
  *
- * TEK İSTİSNA (dürüstlük turu): efficiency_data'nın ikinci serisi. Ayrıntı
- * ve gerekçe getEfficiencyData() docblock'unda; MetricHonestyTest bekçisi.
+ * TAŞINAN KODDAN AYRILAN İKİ NOKTA — ikisi de bilinçli:
+ *
+ *  1. efficiency_data'nın ikinci serisi (dürüstlük turu). Ayrıntı ve gerekçe
+ *     getEfficiencyData() docblock'unda; MetricHonestyTest bekçisi.
+ *  2. `search_workspaces` anahtarı KALDIRILDI. Board/workspace katmanı
+ *     düşürüldüğünde (bkz. drop_dead_board_layer migration'ı) bu anahtarın
+ *     arkasında okunacak tablo kalmadı; sonsuza kadar boş dizi döndüren bir
+ *     anahtar bırakmak yerine sözleşmeden çıkarıldı. Gövde artık 15 anahtar
+ *     taşıyor, 16 değil.
  */
 class DashboardStatsService
 {
@@ -152,9 +159,11 @@ class DashboardStatsService
      * serinin (complexity_level * 5) sabit 0.96 kati. Olculmus hicbir sey
      * yoktu: grafik her ay, her veri kumesinde "tahminin %4 altinda
      * kaldik" diyordu. Gercek efor kolonu (cards.actual_hours) sema'da
-     * var ama uygulama kodunda onu YAZAN tek bir yol bile yok (yalnizca
-     * DatabaseSeeder rastgele degerle dolduruyor), dolayisiyla
-     * "gerceklesen" diye gosterilebilecek bir olcum mevcut degil.
+     * var ama uygulama kodunda onu YAZAN tek bir yol bile yok. Dolduran tek
+     * yer `DemoSeeder` (`'actual_hours' => 12 + ($i * 2)`) — yani ne uygulama
+     * yazmasi, ne de rastgele bir deger: deterministik bir uydurma.
+     * `DatabaseSeeder` bolundukten sonra temel seeder hicbir kart uretmiyor.
+     * Dolayisiyla "gerceklesen" diye gosterilebilecek bir olcum mevcut degil.
      *
      * Yerine bosluk birakilmadi: ikinci seri artik "completed", yani
      * TAMAMLANMIS kartlarin ayni birimdeki (complexity x 5) tahmini

@@ -8,7 +8,7 @@
 
 ## Proje
 
-Neural Link, Laravel 12 + React/Inertia.js + FastAPI (AI mikroservisi) + Laravel Reverb (WebSocket) ile yazılmış AI destekli bir proje/yetenek yönetim platformudur. Özellikler: sprint & görev panosu, görev-yetenek eşleştirme, Sprint Vault (dosya kasası), gerçek zamanlı chat, skill decay motoru, growth index hesaplama.
+Neural Link, Laravel 13 + React/Inertia.js + FastAPI (AI mikroservisi) + Laravel Reverb (WebSocket) ile yazılmış AI destekli bir proje/yetenek yönetim platformudur. Özellikler: sprint & görev panosu, görev-yetenek eşleştirme, Sprint Vault (dosya kasası), gerçek zamanlı chat, skill decay motoru, growth index hesaplama.
 
 Devam eden çalışma: hobi/portfolyo seviyesindeki kod tabanını production-grade mühendislik standartlarına taşımak. Kapsam ve faz tanımları `inertia-muhendislik-prompt.md`'de, denetim bulguları `docs/AUDIT.md`'de.
 
@@ -62,7 +62,7 @@ Eski "Faz 3 — FastAPI Sertleştirme" iptal edilmedi; beş maddesi (modülerle�
 - **Metrikler: hit@3 + MRR.** NDCG kullanılmaz (dereceli relevance verisi yok); precision@k tek pozitifle anlamsız.
 - Üç baseline kodlanır: (1) rastgele, (2) en yüksek toplam proficiency, (3) mevcut algoritma dondurulmuş hali.
 - Golden davranış testleri — örn. *"java görevi javascript'çiye gitmemeli"*.
-- **Zorunlu:** `docs/AUDIT.md` E-8'deki veri sızıntısı burada dışlanmalı. `joinTask` skill'leri otomatik eklediği için etiketler kirli; atama tarihinden sonra kazanılan skill'ler snapshot'tan çıkarılmalı. **Dikkat:** bunun için gereken `user_skill.created_at` damgası şu anda hiçbir yazma yolunda doldurulmuyor (bkz. E-8 tablosu) — Faz 2'deki `withTimestamps()` düzeltmesi bu fazın ön koşuludur ve geçmiş kayıtlar için damga geriye dönük üretilemez.
+- **Zorunlu:** `docs/AUDIT.md` E-8'deki veri sızıntısı burada dışlanmalı. `joinTask` skill'leri otomatik eklediği için etiketler kirli; atama tarihinden sonra kazanılan skill'ler snapshot'tan çıkarılmalı. **Dikkat:** bunun için gereken `user_skill.created_at` damgası bu faz planlanırken hiçbir yazma yolunda doldurulmuyordu (bkz. E-8 tablosu). Faz 2'deki `withTimestamps()` düzeltmesi bu fazın ön koşuluydu ve KARŞILANDI — `User::skills()` yanında `card_user` (atama tarihi) ve `card_skill` de damgalanıyor. Damga yalnızca düzeltmeden SONRAKİ yazmalarda var; geçmiş kayıtlar için geriye dönük üretilemez.
 - **Kabul kriteri:** `run_eval.py` üç baseline için metrik tablosu üretir.
 
 ### Faz 3C — Dürüst Skorlama Çekirdeği (L)
@@ -100,7 +100,7 @@ Dosyalar `public` diskten `local` (private) diske geçirilir, indirme yetkilendi
 
 ### 3. PHP hedefi: 8.4
 
-Laravel 13 `^8.3`, Pest 5 ve PHPUnit 13 `^8.4`, mevcut `vendor/` `>=8.4` istiyor — 8.4 hepsini karşılar. PHP 8.5.9 mevcut ancak ekosistem gecikmesi riskini şimdi almanın karşılığı yok; Faz 7'de ayrı bir adım olarak değerlendirilir.
+Laravel 13 `^8.3`, Pest 4 ve PHPUnit 12 `^8.4`, mevcut `vendor/` `>=8.4` istiyor — 8.4 hepsini karşılar. PHP 8.5.9 mevcut ancak ekosistem gecikmesi riskini şimdi almanın karşılığı yok; Faz 7'de ayrı bir adım olarak değerlendirilir.
 
 ### 4. Sürüm yükseltmeleri Faz 1'den sonra
 
@@ -258,20 +258,20 @@ Kalan **96** anahtar bilerek dışarıda ve bu da dosyaya yazıldı: kullanılma
 
 | # | Engel | Durum |
 |---|---|---|
-| 1 | **PHP sürüm uyuşmazlığı** — yerel 8.2.12, `vendor/` ≥ 8.4 istiyor (Symfony 8.x). `php artisan` hiç çalışmıyor. | Faz -1'de Docker ile çözülüyor |
-| 2 | **`inertia` veritabanı mevcut değil** — `.env` ona işaret ediyor ama MySQL'de yok. `database.sqlite` eski şema, `database.sqlite.bak` bozuk ve kurtarılamaz. | Faz -1'de MySQL konteyneri oluşturuyor; migration elle çalıştırılacak |
+| 1 | **PHP sürüm uyuşmazlığı** — yerel 8.2.12, `vendor/` ≥ 8.4 istiyor (Symfony 8.x). `php artisan` hiç çalışmıyor. | ✅ Kapandı — Faz -1: konteyner PHP 8.4; artisan konteyner üzerinden çalışıyor |
+| 2 | **`inertia` veritabanı mevcut değil** — `.env` ona işaret ediyor ama MySQL'de yok. `database.sqlite` eski şema, `database.sqlite.bak` bozuk ve kurtarılamaz. | ✅ Kapandı — Faz -1: MySQL konteyneri ayakta ve migration'lar uygulandı (`.bak` kurtarılamadı, kayıp kalıcı) |
 | 3 | **`local` diskin `serve => true` ayarı** — `config/filesystems.php`'de tanımlı. Faz 0.5'te indirme endpoint'i yazılırken bu yolun yanlışlıkla yetkisiz erişim açmadığı doğrulanmalı. | Açık |
 | 4 | **Başka ortamdaki vault dosyaları** — proje bir sunucuda veya başka makinede canlıysa oradaki `storage/app/public/dropbox/` bu ölçümde görünmez. C-1 düzeltmesi deploy edilmeden önce o ortamda dosya sayımı yapılmalı. | Açık |
-| 5 | **`composer.json` php kısıtı yalan** — `^8.2` yazıyor, lock `>=8.4` istiyor. Elle değiştirmek lock content-hash'ini bozar. | Faz 1.5'te `composer update` ile birlikte düzeltilecek |
-| 6 | **Sürüm uyumlulukları test edilmedi** — React 19 ile `@headlessui/react` ve `recharts` peer aralıkları uygun görünüyor ama çalışma zamanında doğrulanmadı. | Faz 1.5'te doğrulanacak |
-| 7 | **`user_skill.created_at` daima NULL** — şemada `timestamps()` var ama `User::skills()` ilişkisi `withTimestamps()` içermiyor ve raw update yolları timestamp'a dokunmuyor (E-8). Faz 3B'nin sızıntı dışlama mekanizması buna bağlı. | Faz 2'de düzeltilecek; **geçmiş kayıtlar için damga geriye dönük üretilemez** |
-| 8 | **Ground truth hacmi bilinmiyor** — `card_user` + `is_completed`'den kaç tamamlanmış atama çıkacağı ölçülemedi. Bu sayı Faz 3B'nin anlamlılığını ve Karar 6'daki ML eşiğini belirler. | Faz -1 sonrası ölçülecek |
+| 5 | **`composer.json` php kısıtı yalan** — `^8.2` yazıyor, lock `>=8.4` istiyor. Elle değiştirmek lock content-hash'ini bozar. | ✅ Kapandı — `composer.json:9` artık `"php": "^8.4"` |
+| 6 | **Sürüm uyumlulukları test edilmedi** — React 19 ile `@headlessui/react` ve `recharts` peer aralıkları uygun görünüyor ama çalışma zamanında doğrulanmadı. | ✅ Kapandı — Faz 1.5 yükseltmesi yapıldı: `package.json` React `^19.2.8`, `@headlessui/react` `^2.0.0`, `recharts` `^3.10.1` |
+| 7 | **`user_skill.created_at` daima NULL** — şemada `timestamps()` var ama `User::skills()` ilişkisi `withTimestamps()` içermiyor ve raw update yolları timestamp'a dokunmuyor (E-8). Faz 3B'nin sızıntı dışlama mekanizması buna bağlı. | ✅ Kapandı — Faz 2: `User::skills()` artık `withTimestamps()` kullanıyor (aynı fazda `card_user` ve `card_skill` de damgalandı). **Geçmiş kayıtlar için damga geriye dönük üretilemez** |
+| 8 | **Ground truth hacmi bilinmiyor** — `card_user` + `is_completed`'den kaç tamamlanmış atama çıkacağı ölçülemedi. Bu sayı Faz 3B'nin anlamlılığını ve Karar 6'daki ML eşiğini belirler. | ✅ Ölçüldü — canlı DB sayımları `docs/MATCHING.md` "Data volume" tablosunda; `cards WHERE is_completed = 1` **0**, yani gerçek veriden ground truth hâlâ çıkmıyor |
 | 9 | **Denetim izi best-effort** — `VaultAuditLogger` hatayı yutup `report()` ediyor (Karar 7.1). Uygulama içi bir işlemin izsiz kalması mümkün; tabloya doğrudan `DELETE`/`UPDATE` atan biri de engellenmiyor. "Kim neye dokundu"yu yanıtlamak için yeterli, uyumluluk delili olarak değil. | Kabul edilen tasarım; append-only depo gerekirse ayrı karar |
 | 10 | **Kota eşzamanlı yüklemede aşılabilir** — kontrol kilitsiz (Karar 7.2). Aşım tavanı: dosya başına sınır × eşzamanlı yükleme. | Kabul edilen tasarım |
 | 11 | **Yetim tarayıcı diskteki yolları belleğe alıyor** — `allFiles('dropbox')` tek seferde listeleniyor. 10 MB'lık dosya tavanında bunun sorun olacağı bir vault terabaytlarla ölçülürdü. | Kabul edilen ödünleşim |
 | 12 | **Kullanıcı silinince vault dosyaları yetim kalıyor** — `sprint_files.user_id` de `cascadeOnDelete`; `$user->delete()` satırları veritabanı seviyesinde siliyor ve (Karar 7.3'teki ölçümle aynı sebeple) hiçbir model olayı üretmiyor. Sprint yolunun aksine bunun için ebeveyn tarafında bir observer YOK — yalnızca yetim tarayıcı görüyor, o da varsayılan kuru çalışmada. | Açık — `User` modeli bu fazın sahipliği dışında |
 | 13 | **`/dropbox` sayfasında vault DIŞI bir N+1** — sayfa yanıtındaki sorgu sayısı sprint sayısıyla artıyor; kaynak kota değil, `User::$appends` (`developer_title`, `talent_score`). Serialize edilen her yükleyici için rozet sorguları atılıyor. Vault agregasyonunun kendisi sabit sorgu sayısında (testle bağlandı). | Açık — `User` modeli geneli ilgilendiriyor |
-| 14 | **AUDIT C-5 yanlış bir bulgu** — `file_type` içerikten sniff edilen MIME'den türüyor (Karar 7.5). | `docs/AUDIT.md` düzeltilmeli |
+| 14 | **AUDIT C-5 yanlış bir bulgu** — `file_type` içerikten sniff edilen MIME'den türüyor (Karar 7.5). | ✅ Kapandı — `docs/AUDIT.md` düzeltildi: C-5 maddesinde çürütme + "Düzeltme: Yok — bulgu geri çekildi", ve özet/faz tablolarında LOW sayısı 10 → 9 |
 | 15 | **Redis düştüğünde `/health` bütçesini aşıyor** — kalan bekleme sürücü timeout'undan değil, konteyner adının DNS'te çözülememesinden geliyor (`getaddrinfo for redis failed`, ~4 sn). Uç yine yanıt veriyor ve kontrolü dürüstçe `timeout` raporluyor, ama 2 sn'lik bütçe bu yolda zorlanamıyor. PHP-fpm altında bloke soket okumasını kesecek bir mekanizma yok. | Kabul edilen ödünleşim; gerçek çözüm ayrı bir probe süreci olurdu |
 | 16 | **`request_id` yalnızca uygulama katmanında** — nginx erişim logu ve Reverb kendi satırlarına bu kimliği koymuyor. Bir isteğin izi Laravel'de başlıyor; nginx tarafındaki 4xx/5xx'ler korele edilemiyor. | Açık — nginx log_format değişikliği gerektirir |
 | 17 | **Konsol komutları `-` ile logluyor** — artisan komutları bir iş dağıtmadıkları sürece korelasyon kapsamı açmıyor (ai-engine'in startup satırlarıyla aynı davranış). Kuyruk işleri kapsanıyor, komutlar kapsanmıyor. | Kabul edilen tasarım |
@@ -281,7 +281,7 @@ Kalan **96** anahtar bilerek dışarıda ve bu da dosyaya yazıldı: kullanılma
 
 ## Açık sorular
 
-Faz 3'e geçmeden durulacağı için bunlar **kayıt amaçlıdır, acil değildir**. Faz 3C'nin skorlama tasarımı başlamadan önce cevaplanmaları gerekir; birkaçı ürün kararı, birkaçı ölçüm sorusu.
+Bu liste Faz 3 BAŞLAMADAN ÖNCE yazıldı; 3C o zamandan beri tamamlandığı için "skorlama tasarımı başlamadan önce cevaplansın" koşulu artık geçmiştir. Aşağıda cevaplanmış olanlar satır içinde işaretlendi; işaretsizler hâlâ açık ve bir sonraki skorlama değişikliğinden önce ele alınmalı.
 
 | # | Soru | Neden önemli |
 |---|---|---|
@@ -289,8 +289,8 @@ Faz 3'e geçmeden durulacağı için bunlar **kayıt amaçlıdır, acil değildi
 | 2 | **Overqualified** cezalandırılsın mı? (level 9 kullanıcı → complexity 2 görev) | `proficiency_fit` bileşeninin monoton mu yoksa tepe noktalı mı olacağını belirler. |
 | 3 | **Badge'ler** skill ile aynı ağırlıkta mı sayılsın, decay'e dahil mi? | Şu an badge'lerin skorda rolü belirsiz; ayrı bir bileşen mi yoksa `proficiency_fit` içinde mi olacağı açık değil. |
 | 4 | **İş yükü dengesi** (`availability`) bir skor bileşeni olsun mu? | Olursa bu, eşleştirme motorunu bir **atama politikası motoruna** dönüştürür — kapsam genişlemesi, bilinçli karar gerekiyor. |
-| 5 | `user_skill` mi `skill_user` mi canlı? | Kod tarafında `skill_user` ölü (E-9, grep ile teyit), ancak canlı DB'de satır olup olmadığı ölçülemedi. Düşürmeden önce sayım şart. |
-| 6 | Öneri ekranı AI'ya **serbest metin** mi yoksa `card_id` mi göndersin? | 3A'nın istek sözleşmesini doğrudan etkiler; `card_id` yapılandırılmış `required_skills` alanını mümkün kılar, serbest metin kılmaz. |
+| 5 | ~~`user_skill` mi `skill_user` mi canlı?~~ **CEVAPLANDI** | `skill_user` Faz 2'de düşürüldü (`2026_08_26_090200_drop_skill_user_table`); canlı şemada tablo yok, yaşayan pivot `user_skill`. |
+| 6 | ~~Öneri ekranı AI'ya **serbest metin** mi yoksa `card_id` mi göndersin?~~ **CEVAPLANDI** | İkisi birden: uç `task_description`'ı zorunlu, `card_id`'yi isteğe bağlı alıyor (`AiInsightsController`). `card_id` verildiğinde yapılandırılmış `required_skills` ve `complexity_level` gövdeye giriyor, verilmediğinde sözleşmenin ŞEKLİ korunup alanlar boş gidiyor. |
 
 ---
 

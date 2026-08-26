@@ -381,9 +381,18 @@ Invalidation has two layers, because no single Laravel hook sees both:
 | Layer | Catches | Why it is needed |
 |---|---|---|
 | Model observers on `User`, `Skill`, `Badge` | the pool itself changing, and skill/badge **definitions** being renamed | a renamed skill goes into the body verbatim |
-| `DB::listen` on writes to `user_skill`, `badge_user` | **granting** a skill or badge to someone | `belongsToMany` attach/sync/detach emits no model event at all — and this is the write that changes the roster most often. It also covers `ApplySkillDecayJob`, which writes to `user_skill` through the raw query builder |
+| `DB::listen` on writes to `user_skill`, `badge_user` | **granting** a skill or badge to someone, **and completing a task** | `belongsToMany` attach/sync/detach emits no model event at all — and this is the write that changes the roster most often. It also covers `ApplySkillDecayJob` and `SkillProgressionService::recordTaskCompletion()`, both of which write to `user_skill` through the raw query builder |
 
 Card tables are deliberately **not** watched: no card data is in the roster.
+
+Read that literally, and only literally. It means the `cards` table is not
+listened to — **not** that card activity leaves the roster fresh. Completing a
+task writes `badge_user` (`BadgeAwardService`) and `user_skill`
+(`SkillProgressionService`), and both of those fields — `proficiency_level`,
+`tasks_completed`, expiry stamps — are in the cached body. So a completion
+*does* bust the roster, through the pivot write rather than the card write.
+Measured: warm the key, run `CompleteTaskAction`, and `ai:roster:v1` is gone;
+run an update that touches only `cards`, and it survives.
 The task half of the payload (`required_skills`, `complexity_level`) is read
 fresh on every request and never cached — which is exactly why `roster()` was
 split out of `build()`. Caching the whole payload would have meant putting
@@ -958,22 +967,25 @@ The stamp was added later and cannot be backfilled. For rows written before
 it, `user_skill.created_at` is `NULL` and **leakage on that row is
 undecidable**.
 
-#### Constraint 2 — the assignment date itself is missing
+#### Constraint 2 — the assignment date, for rows written before it was stamped
 
-Worse, and found while building this: **`Card::users()` has no
-`withTimestamps()`**, so the application never writes `card_user.created_at`
-at all. The column exists in the schema and comes back `NULL` for every row
-the app produces — verified by writing through the real relation and reading
-the row back. With no assignment date there is nothing to compare a skill's
-acquisition date *to*, so the mitigation above cannot even run.
+Found while building this: `Card::users()` had **no `withTimestamps()`**, so
+the application never wrote `card_user.created_at` at all and the column came
+back `NULL` for every row the app produced. With no assignment date there is
+nothing to compare a skill's acquisition date *to*, so the mitigation above
+could not even run, and every record exported from real data was flagged
+`leakage: "unknown"` whatever the skill timestamps said.
 
-**As things stand, every record exported from real data will be flagged
-`leakage: "unknown"`, whatever the skill timestamps say.** Adding
-`withTimestamps()` to `Card::users()` (and `User::tasks()` / `User::cards()`)
-is the single change that unblocks real evaluation. It lives in
-`app/Models/**`, which Faz 3B does not own, so it is reported here rather than
-made. Like the `user_skill` fix before it, it would stamp writes only from
-that point forward; existing rows stay `NULL`.
+**That has since been fixed.** `Card::users()`, `User::tasks()` and
+`User::cards()` all carry `withTimestamps()` now — verified by attaching
+through the real relation inside a rolled-back transaction and reading the row
+straight back out of `card_user`: `created_at` and `updated_at` are both
+written, and the relation's pivot exposes them on read.
+
+Like the `user_skill` fix before it, it stamps writes only from that point
+forward. Rows written earlier stay `NULL` and stay `unknown`, and nothing can
+backfill them. The difference is that this is now a property of *old* rows
+rather than of every row: assignments made from here on can reach `clean`.
 
 #### The decision: flag, do not drop
 
@@ -1143,9 +1155,10 @@ recognises, and what it refuses to load).
 
 ### What the next phase should do with this
 
-1. **Add `withTimestamps()` to `Card::users()`.** Still not done, and nothing
-   here can produce a `clean` record from real data until it lands. This is
-   still item one.
+1. **`withTimestamps()` on `Card::users()` — landed; this is no longer item
+   one.** `card_user.created_at` is written now, so a real-data record can
+   reach `clean`. What is left is historical residue: assignments written
+   before the fix stay `NULL`, stay `unknown`, and cannot be backfilled.
 2. **Re-export and re-run once real assignments exist.** Every number in this
    section comes from an invented fixture. If the real dataset is still empty,
    or still entirely `unknown`, **say so** and lean on the behavioural tests

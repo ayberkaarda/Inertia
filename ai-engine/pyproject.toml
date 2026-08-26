@@ -12,7 +12,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 # NOTE: the previous per-file-ignores block for main.py is gone on purpose.
 # It existed because main.py was a legacy single file that predated this
-# tooling and could not be touched. main.py is now a ~80-line app factory
+# tooling and could not be touched. main.py is now a ~100-line app factory
 # written under these rules, and the code it used to hold lives in app/*,
 # so every file in the tree is linted with no exemptions.
 

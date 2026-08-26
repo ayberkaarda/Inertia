@@ -60,10 +60,20 @@ fi
 
 # -----------------------------------------------------------------------------
 # 3. public/storage
-#    In THIS repository public/storage is a real directory holding real user
-#    uploads (avatars/, badgets/) that are committed to the working tree, not a
-#    symlink. `artisan storage:link --force` would delete it. So: only ever
-#    create the link when the path does not exist at all, and never force.
+#    THE ORIGINAL REASON IS GONE. public/storage used to be a real, committed
+#    directory holding a duplicate copy of the badge icons, so
+#    `artisan storage:link --force` would have deleted tracked files. Commit
+#    e82ac1f ended that: the real uploads now live in storage/app/public (and
+#    are tracked there), /public/storage is in .gitignore, and public/storage
+#    is the ordinary symlink Laravel expects.
+#
+#    The guard stays, for a plainer reason. Four containers (app, queue,
+#    scheduler, reverb) run this same entrypoint over the SAME bind-mounted
+#    repo root, so they all boot against one shared public/ directory. If the
+#    link is there it is already correct; forcing would delete and recreate it
+#    on every boot for no gain, and would open a window in which a sibling
+#    container sees the path missing. So: create the link only when nothing is
+#    at that path at all, and never force.
 # -----------------------------------------------------------------------------
 if [ ! -e public/storage ]; then
     log "public/storage missing — creating storage symlink"

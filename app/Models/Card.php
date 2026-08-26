@@ -167,8 +167,9 @@ class Card extends Model
     // JoinTaskAction — katılınca sprint'in skill'leri otomatik ekleniyor,
     // sızıntıyı dışlamak için atama tarihi gerekiyor). Aynı asimetri
     // User::tasks()/cards() tarafında da vardı, orası da düzeltildi. Bu düzeltme
-    // yalnızca BUNDAN SONRAKİ yazmaları damgalar; mevcut satırların created_at'i
-    // NULL kalır (şu an card_user'da 0 satır olduğu için kayıp yok).
+    // yalnızca BUNDAN SONRAKİ yazmaları damgalar; daha önce yazılmış satırların
+    // created_at'i NULL kalır (düzeltme anında card_user'da 0 satır vardı, yani
+    // geriye dönük kayıp yok — o tarihten sonraki her atama damgalı).
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)->withTimestamps();

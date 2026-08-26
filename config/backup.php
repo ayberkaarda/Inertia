@@ -38,9 +38,14 @@ return [
     | Tests\Feature\BackupTest::test_backup_directory_is_git_ignored.
     |
     | Nothing web-facing serves this disk; there is no route that maps to it.
-    | A dump is a plaintext copy of every row in the database, including the
-    | password hashes and the message bodies that docs/E2E-DESIGN.md flags as
-    | the crown jewels, so it must never end up under storage/app/public.
+    | A dump is a copy of every row in the database, including the password
+    | hashes that docs/E2E-DESIGN.md flags as crown jewels, so it must never
+    | end up under storage/app/public. The message bodies in it are no longer
+    | readable text: `messages.body` now stores an APP_KEY envelope, because
+    | Message::casts() declares `'body' => 'encrypted'`. That is a real second
+    | layer, but it is not a substitute for the one below - APP_KEY sits on
+    | THIS disk, so it only protects a dump that has travelled away from the
+    | `.env` next to it.
     */
     'disk' => env('BACKUP_DISK', 'local'),
     'directory' => env('BACKUP_DIRECTORY', 'backups'),
@@ -95,9 +100,10 @@ return [
     |--------------------------------------------------------------------------
     |
     | Everything above protects the artifact from being LOST. This block
-    | protects it from being READ. A dump is a plaintext copy of every row in
-    | the database — message bodies, password hashes, vault paths, the whole
-    | business — and it sits on disk for seven days, gets copied to a laptop
+    | protects it from being READ. A dump is a copy of every row in the
+    | database — password hashes, vault paths, message envelopes that APP_KEY
+    | alone reopens, the whole business — and it sits on disk for seven days,
+    | is archived alongside the vault's raw uploads, gets copied to a laptop
     | during a restore rehearsal, and gets shipped off-host by whatever the
     | operator uses for that. Any one of those copies is the breach.
     |
@@ -109,8 +115,11 @@ return [
     | the same directory tree as the backups it "protects" — anyone who can
     | read the artifact can read the key beside it, and the protection is
     | theatre. APP_KEY is excluded for the same reason plus one more: it is on
-    | this disk, and it is reserved for message-body encryption. One key
-    | serving both roles turns a single key loss into two disasters.
+    | this disk, and it is ALREADY carrying a load — it is the key every
+    | message body in the database is encrypted with (Message::casts(),
+    | `'body' => 'encrypted'`). That is no longer a plan, it is the shipped
+    | state, which is exactly why it must not take a second job: one leaked
+    | APP_KEY would open every conversation AND every backup in one go.
     |
     | WHY `age` AND NOT GPG
     |

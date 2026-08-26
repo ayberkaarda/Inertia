@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * Model bazlı ayrı ayrı observer yazmak yerine tek bir sınıf birden çok
  * modele bağlanıyor (bkz. AppServiceProvider::registerDashboardCacheInvalidation):
  * hepsinin cevabı aynı — "dashboard bayatladı, at gitsin". Hangi alanın
- * değiştiğine bakmıyoruz; kısmi invalidation, gövdedeki 16 alanın hangi
+ * değiştiğine bakmıyoruz; kısmi invalidation, gövdedeki 15 alanın hangi
  * tabloya bağlı olduğunu kod içinde ikinci kez tarif etmek anlamına gelirdi
  * ve ilk sessiz bayatlama hatası orada çıkardı.
  *

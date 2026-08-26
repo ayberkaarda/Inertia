@@ -59,11 +59,20 @@ use Throwable;
  * 2. NEDEN TAG, NEDEN AYRI TAG
  * ---------------------------------------------------------------------------
  * DashboardCache::TAG ile aynı tag kullanılabilirdi — tetikleyicilerin bir
- * kısmı ortak. Kullanılmadı: dashboard bir kart tamamlandığında bayatlar,
- * roster bayatlamaz (kart tamamlamak kimsenin yetenek listesini değiştirmez,
- * yalnızca ApplySkillDecayJob'un user_skill'e yazması değiştirir). Ortak tag,
- * her kart kaydında roster'ı da düşürerek önbelleği fiilen devre dışı
- * bırakırdı.
+ * kısmı ortak. Kullanılmadı: dashboard HER kart yazmasında bayatlar (başlık,
+ * pozisyon, status, karmaşıklık — hepsi sayaçlara giriyor), roster ise kart
+ * yazmalarının yalnızca DAR bir alt kümesinde. Ortak tag, her kart kaydında
+ * roster'ı da düşürerek önbelleği fiilen devre dışı bırakırdı.
+ *
+ * DİKKAT — o alt küme boş DEĞİL: görev tamamlamak roster'ı DÜŞÜRÜR.
+ * CompleteTaskAction, BadgeAwardService üzerinden `badge_user`'a ve
+ * SkillProgressionService üzerinden `user_skill`'e yazıyor; ikisi de aşağıdaki
+ * KATMAN 2'nin dinlediği tablolar, ikisi de gövdeye giren alanları
+ * (proficiency_level, tasks_completed, expires_at, rozet expires_at)
+ * değiştiriyor. Düşüş kartın kendi yazmasından değil, PİVOT yazmasından gelir.
+ * Ölçüldü: anahtar ısıtılıp CompleteTaskAction çalıştırıldığında ai:roster:v1
+ * kayboluyor; yalnızca `cards` güncelleyen bir yazmada duruyor. Katman 2'yi
+ * "gereksiz" sanıp kaldırmak bu yüzden bayat aday listesi üretir.
  *
  * Store tag desteklemiyorsa (ör. CACHE_STORE=file) önbellek tamamen kapanır:
  * her istek taze hesaplar. Yavaşlarız ama asla bayat aday listesi göndermeyiz.
@@ -151,12 +160,18 @@ class RosterCache
      *      belongsToMany attach/sync/detach HİÇBİR model olayı üretmez; bir
      *      kullanıcıya yetenek ya da rozet VERİLMESİ Katman 1'e görünmez —
      *      ki roster'ı en çok değiştiren yazma tam olarak budur. Ayrıca
-     *      ApplySkillDecayJob user_skill'e ham query builder ile yazıyor;
-     *      bu katman onu da kapsıyor.
+     *      ApplySkillDecayJob user_skill'e ham query builder ile yazıyor,
+     *      SkillProgressionService::recordTaskCompletion() de öyle; bu katman
+     *      ikisini de kapsıyor.
      *
      * Kart tabloları BİLİNÇLİ OLARAK dinlenmiyor: roster gövdesinde kart
      * verisi yok. Görev tarafı (task.required_skills) her istekte taze
      * okunuyor, önbelleğe hiç girmiyor.
+     *
+     * Bu, "kart etkinliği roster'ı hiç bayatlatmaz" demek DEĞİL: bir görevin
+     * TAMAMLANMASI rozet ve yetenek pivotlarına yazdığı için Katman 2'den
+     * geçer (bkz. yukarıdaki 2. başlık). Dinlenmeyen şey kart TABLOSU, düşüşü
+     * tetikleyen şey ise o kartın yan etkisi olan pivot yazması.
      */
     public static function registerInvalidation(RosterCache $cache): void
     {

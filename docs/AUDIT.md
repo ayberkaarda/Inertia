@@ -724,6 +724,13 @@ Prompt bu maddenin dürüstçe belgelenmesini özellikle istiyor. Bulgu nettir:
 1. **Dürüstleştirme (önerilen, Faz 0.5):** UI metnini "TLS ile güvenli bağlantı" benzeri doğru bir ifadeye çevir.
 2. **Gerçek E2E (ayrı epik):** `docs/E2E-DESIGN.md` — istemci tarafı anahtar üretimi, anahtar değişimi, sunucuda yalnızca ciphertext saklama. Prompt bunun **şimdi uygulanmamasını**, yalnızca tasarım dokümanı olarak planlanmasını istiyor.
 
+**Düzeltme:** Seçenek 1 Faz 0.5'te uygulandı (rozet "TLS Secured"). Yukarıdaki kanıt maddeleri **Faz 0 tarihli ölçümlerdir** ve bugünkü durumu artık anlatmıyor; o tarihten beri iki şey değişti:
+
+- **At-rest şifreleme geldi.** `Message::casts()` artık `'body' => 'encrypted'` döndürüyor, yani veritabanına yazılan gövde `Crypt::encryptString()` zarfıdır. "`Message.php` içinde `encrypted` cast'i yok" maddesi bu yüzden geçersizdir. Bu **E2E DEĞİLDİR** — sunucu anahtarı (`APP_KEY`) elinde tutar, mesajı çözer ve yayına düz metin koyar; koruduğu şey veritabanına/dökümüne erişip uygulama anahtarına erişmeyen taraftır. Rozet bu yüzden "TLS Secured" olarak KALIYOR.
+- **Taşıma katmanı artık ortama bağlı değil.** "`forceTLS` değerini `VITE_REVERB_SCHEME`'den alıyor" maddesi de geçersiz: soket nginx üzerinden aynı origin'in `/app/` yolundan geçiyor ve şema sayfanın kendi protokolünden türetiliyor (`docker/nginx/default.conf`, `resources/js/bootstrap.js`).
+
+Seçenek 2 (gerçek E2E) hâlâ uygulanmamıştır ve `docs/E2E-DESIGN.md` tasarım dokümanı olarak durmaktadır.
+
 ---
 
 ## 5. Ölü kod ve tutarsızlıklar

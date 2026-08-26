@@ -37,10 +37,11 @@ use Illuminate\Support\Facades\DB;
  * eklenmiş yetenekler anlık görüntüden çıkarılır.
  *
  * KISIT: bu damga sonradan eklendi ve geriye dönük üretilemez. Damgası NULL
- * olan satırlarda sızıntı AYIRT EDİLEMEZ. Aynı şekilde `card_user` pivotu
- * hiç damgalanmıyor (`Card::users()` ilişkisinde `withTimestamps()` yok),
- * yani ATAMA TARİHİ de bilinmiyor olabilir — o durumda karşılaştıracak bir
- * tarih bile yoktur.
+ * olan satırlarda sızıntı AYIRT EDİLEMEZ. `card_user` pivotu da AYNI FAZDA
+ * damgalandı — `Card::users()`, `User::tasks()` ve `User::cards()` artık
+ * `withTimestamps()` kullanıyor — ama düzeltme yalnızca BUNDAN SONRAKİ
+ * atamaları kapsıyor: daha önce yazılmış satırlarda ATAMA TARİHİ hâlâ NULL
+ * olabilir ve o durumda karşılaştıracak bir tarih yoktur.
  *
  * KARAR: böyle kayıtlar DIŞLANMAZ, `leakage: "unknown"` olarak İŞARETLENİR
  * ve gerekçesi (`leakage_reasons`) dosyaya yazılır. Sessizce atmak, veri
@@ -280,13 +281,15 @@ class ExportEvalDatasetCommand extends Command
     /**
      * `card_user` pivotu → kart => (kullanıcı => atama tarihi).
      *
-     * NEDEN HAM SORGU: `Card::users()` ilişkisinde `withTimestamps()` yok,
-     * dolayısıyla uygulama bu tabloya `created_at` HİÇ yazmıyor — kolon
-     * şemada var ama pratikte hep NULL kalıyor. Eloquent ilişkisi üzerinden
-     * okunsa alan hiç görünmezdi; ham sorgu, değer varsa (elle ya da ileride
-     * ilişki düzeltilerek doldurulmuşsa) onu alır, yoksa NULL olarak
-     * GÖRÜNÜR kılar ve kayıt işaretlenir. İlişkiyi düzeltmek `app/Models/**`
-     * sahibinin işi; burada yalnızca teşhis edilip raporlanıyor.
+     * NEDEN HAM SORGU: `Card::users()` artık `withTimestamps()` kullanıyor,
+     * yani atama anı BU TABLOYA yazılıyor ve ilişkinin pivot'undan da
+     * okunabiliyor — bu sorgunun ilk gerekçesi (ilişki alanı hiç göstermezdi)
+     * artık geçerli değil. Ham sorgu yine de korunuyor, iki sebeple:
+     * burada gereken tek şey (kart, kullanıcı, atama tarihi) üçlüsü ve
+     * ilişkiden okumak her atanan için ayrıca bir User modeli hidrate ederdi
+     * (aday havuzu zaten users() ile bir kez yükleniyor); ikincisi damga
+     * yalnızca düzeltmeden SONRAKİ satırlarda var, ham sorgu eski satırların
+     * NULL'unu olduğu gibi GÖRÜNÜR kılıyor ve kayıt işaretleniyor.
      *
      * @param  array<int, mixed>  $cardIds
      * @return array<int, array<int, CarbonInterface|null>>

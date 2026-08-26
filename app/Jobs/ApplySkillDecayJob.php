@@ -23,8 +23,10 @@ use Illuminate\Support\Facades\DB;
  *     yerine compare-and-swap ile yazılıyor: WHERE'e hem okunan proficiency_level
  *     hem de "expires_at hâlâ geçmiş mi" koşulu ekleniyor. Somut olarak şunu
  *     engelliyor: job satırı okuduktan SONRA ama yazmadan ÖNCE başka bir yazar
- *     (SprintController::toggleTaskCompletion level-up motoru veya paralel bir
- *     decay koşumu) satırı değiştirirse, job'ın bayat yazması 0 satır etkiler.
+ *     (level-up motoru — bugün SkillProgressionService::recordTaskCompletion(),
+ *     CompleteTaskAction üzerinden çağrılıyor; eskiden aynı kod
+ *     SprintController::toggleTaskCompletion içindeydi — veya paralel bir decay
+ *     koşumu) satırı değiştirirse, job'ın bayat yazması 0 satır etkiler.
  *     Eski kodda bu yazma level-up'ı ezip üstüne bir de ceza uyguluyordu
  *     (lost update). Aynı garanti job'ı idempotent de yapıyor: decay sonrası
  *     expires_at geleceğe itildiği için ikinci koşum satırı hiç seçmez.

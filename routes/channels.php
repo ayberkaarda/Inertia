@@ -4,7 +4,16 @@ use App\Models\Conversation;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Gate;
 
-// 🌟 BU SATIR HAYAT KURTARIR! Web oturumunu (session) Reverb'e bağlar.
+// Web oturumunu (session) yayın yetkilendirmesine bağlayan /broadcasting/auth
+// rotası. DİKKAT — bu satır artık GEREKLİ DEĞİL, zararsız bir tekrar:
+// bootstrap/app.php `withRouting(channels: ...)` veriyor, framework bunu
+// withBroadcasting()'e devrediyor ve orası ÖNCE `Broadcast::routes(null)`
+// çağırıp SONRA bu dosyayı require ediyor. BroadcastManager::routes() null
+// attribute'u tam olarak `['middleware' => ['web']]`e çeviriyor, yani aşağıdaki
+// çağrı aynı rotayı aynı middleware ile ikinci kez kaydediyor — RouteCollection
+// aynı method+uri anahtarını üzerine yazdığı için `route:list --path=broadcasting`
+// tek satır gösteriyor. Bırakılıyor çünkü niyeti okunur kılıyor; ama "bu satır
+// olmazsa oturum bağlanmaz" DOĞRU DEĞİL.
 Broadcast::routes(['middleware' => ['web']]);
 
 Broadcast::channel('chat.{conversationId}', function ($user, $conversationId) {

@@ -57,8 +57,10 @@ use Throwable;
  * the same `.env` that sits next to the backups, and would protect nothing.
  *
  * APP_KEY is deliberately NOT reused. It is on the same disk as the artifacts,
- * and it is reserved for message-body encryption; sharing one key between the
- * two turns a single key loss into two separate disasters.
+ * and it is already the key `messages.body` is encrypted with - Message::casts()
+ * declares `'body' => 'encrypted'`, so that is the shipped state and not an
+ * intention. Sharing one key between the two roles would turn a single key
+ * loss into two separate disasters at once.
  *
  * Encrypt-then-rename, never rename-then-encrypt. The final name remains the
  * commit point, so it never appears on a file that anybody with disk access
@@ -261,9 +263,10 @@ class BackupDatabaseJob implements ShouldQueue
         }
 
         // Not a silent downgrade: every single run says so, and says it at
-        // warning level, because the artifact it is about to write is a
-        // plaintext copy of every password hash and message body in the
-        // database.
+        // warning level, because the artifact it is about to write is an
+        // unencrypted copy of every password hash in the database - plus the
+        // message bodies, which survive only as APP_KEY envelopes and so are
+        // exactly as protected as the `.env` sitting on the same disk.
         Log::warning('backup.unencrypted', [
             'reason' => 'no recipient configured and BACKUP_ENCRYPTION_REQUIRED is off',
             'consequence' => 'artifacts are readable by anyone who can read the backup directory',
