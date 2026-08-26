@@ -19,6 +19,19 @@ Broadcast::channel('chat.{conversationId}', function ($user, $conversationId) {
     return Gate::forUser($user)->allows('view', $conversation);
 });
 
+// Kullanıcının kendi özel kanalı — App\Events\NewNotification buraya yayın yapar.
+//
+// Neden burada Policy yok? Policy'ler bir MODEL üzerinde yetki tanımlar; burada
+// korunan bir Conversation/Notification kaydı değil, kullanıcının kimliğinin
+// kendisi. Kural modelden bağımsız ve tek satır: "yalnızca kendi kanalın". Bunu
+// bir UserPolicy'ye taşımak tek gerçek kaynağı bölmek dışında bir şey
+// kazandırmazdı.
+//
+// Karşılaştırma bilinçli olarak STRING üzerinden yapılıyor. `(int)` dönüşümü
+// "12abc" gibi bir kanal adını 12'ye indirger ve kullanıcı 12'ye `user.12abc`
+// aboneliğini açardı. O kanala kimse yayın yapmadığı için veri sızmazdı, ama
+// yetkilendirme kanal adını birebir doğrulamalı; gevşek eşleşmeye güvenmek
+// yerine reddediyoruz. (tests/Feature/ChatRealtimeTest.php bunu doğruluyor.)
 Broadcast::channel('user.{id}', function ($user, $id) {
-    return $user && (int) $user->id === (int) $id;
+    return $user && (string) $user->id === (string) $id;
 });

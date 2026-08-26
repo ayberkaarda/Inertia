@@ -4,6 +4,11 @@ import Sidebarheader from '@/Layouts/SidebarHeaderLayout';
 import { formatTime } from '@/utils/datetime';
 import axios from 'axios';
 
+// Peş peşe gelen mesajlar tek bir "okundu" isteğinde birleşsin diye bekleme
+// süresi. Kullanıcı için görünmez (çift tik zaten karşı tarafta belirir), ama
+// sohbet hızlandığında istek sayısını N'den 1'e indirir.
+const READ_DEBOUNCE_MS = 300;
+
 export default function Room({ auth, conversation, messages, receiver }) {
     const [messagesList, setMessagesList] = useState(messages);
     const [newMessage, setNewMessage] = useState('');
@@ -17,42 +22,84 @@ export default function Room({ auth, conversation, messages, receiver }) {
         ? `/storage/${receiver.avatar}`
         : `https://ui-avatars.com/api/?name=${encodeURIComponent(receiver.name)}&background=1a0b2e&color=8b5cf6&bold=true&size=128`;
 
-    // Okundu yapma tetiği
-    const triggerMarkAsRead = async () => {
-        try {
-            await axios.post(`/chat/${conversation.id}/read`);
-        } catch (error) {
+    // "Okundu" bildirimini tetikleyen TEK yer burası. Sunucu artık odaya
+    // girildiğinde (ChatController::show) kendiliğinden işaretleme yapmıyor;
+    // sayfanın gerçekten açık olduğunu yalnızca istemci bilir.
+    const readTimerRef = useRef(null);
+
+    const sendMarkAsRead = () => {
+        axios.post(`/chat/${conversation.id}/read`).catch((error) => {
             console.error('Read status sync error:', error);
+        });
+    };
+
+    // Trailing-edge debounce: art arda gelen mesajlarda her biri için ayrı
+    // istek atmak yerine, akış duruncaya kadar bekleyip tek istek atıyoruz.
+    // Sunucudaki toplu UPDATE zaten "o ana kadarki tüm okunmamışları" kapsadığı
+    // için arada atlanan tetikler bilgi kaybına yol açmaz.
+    const scheduleMarkAsRead = () => {
+        if (readTimerRef.current !== null) {
+            clearTimeout(readTimerRef.current);
         }
+
+        readTimerRef.current = setTimeout(() => {
+            readTimerRef.current = null;
+            sendMarkAsRead();
+        }, READ_DEBOUNCE_MS);
     };
 
     useEffect(() => {
-        // Odaya girildiğinde okunmamışları temizle
-        triggerMarkAsRead();
+        // Odaya girildiğinde: yalnızca gerçekten okunmamış bir şey varsa istek at.
+        // Her açılışta koşulsuz POST atmak, sunucuda 0 satır güncelleyen boş bir
+        // yazma ve karşı tarafa gereksiz bir yayın demekti.
+        const hasUnreadFromPeer = messages.some(
+            (msg) => msg.sender_id !== auth.user.id && !msg.read_at,
+        );
+
+        if (hasUnreadFromPeer) {
+            scheduleMarkAsRead();
+        }
 
         const channel = window.Echo.private(`chat.${conversation.id}`)
             .listen('MessageSent', (e) => {
                 if (e.message.sender_id !== auth.user.id) {
                     setMessagesList((prev) => [...prev, e.message]);
-                    triggerMarkAsRead(); // Odada açıkken gelen mesajı anında okundu yap
+                    // Oda açıkken gelen mesaj okundu sayılır — ama debounce'lu.
+                    scheduleMarkAsRead();
                 }
             })
             // Karşı taraf odayı okuduğunda tetiklenen sinyal
             .listen('.MessagesRead', (e) => {
-                if (e.userId !== auth.user.id) {
-                    setMessagesList((prev) =>
-                        prev.map((msg) =>
-                            msg.sender_id === auth.user.id && !msg.read_at
-                                ? { ...msg, read_at: new Date().toISOString() }
-                                : msg,
-                        ),
-                    );
+                // Damga sunucudan gelir; istemci `new Date()` ile kendi saatinden
+                // bir "okundu" zamanı UYDURMAZ. Beklenmedik biçimde damga
+                // gelmezse hiçbir şeyi değiştirmiyoruz: yanlış bir zaman
+                // göstermektense tik bir sonraki yenilemeye kadar gri kalsın.
+                if (e.userId === auth.user.id || !e.readAt) {
+                    return;
                 }
+
+                setMessagesList((prev) =>
+                    prev.map((msg) =>
+                        msg.sender_id === auth.user.id && !msg.read_at
+                            ? { ...msg, read_at: e.readAt }
+                            : msg,
+                    ),
+                );
             });
 
         return () => {
+            // Odadan 300 ms dolmadan çıkılırsa bekleyen tetiği düşürmüyoruz:
+            // mesajlar okundu, karşı taraf bunu öğrenmeli. Timer'ı iptal edip
+            // isteği hemen gönderiyoruz.
+            if (readTimerRef.current !== null) {
+                clearTimeout(readTimerRef.current);
+                readTimerRef.current = null;
+                sendMarkAsRead();
+            }
+
             window.Echo.leave(`chat.${conversation.id}`);
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [conversation.id, auth.user.id]);
 
     useEffect(() => {

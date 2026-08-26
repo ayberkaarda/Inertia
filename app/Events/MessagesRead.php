@@ -16,10 +16,22 @@ class MessagesRead implements ShouldBroadcastNow
 
     public $userId; // Mesajları o an okuyan (odaya giren) kişinin ID'si
 
-    public function __construct($conversationId, $userId)
+    /**
+     * Okundu damgası — ham UTC ISO 8601.
+     *
+     * Neden olayın içinde taşınıyor? Karşı taraf bu olayı alınca kendi
+     * mesajlarını "görüldü" işaretliyor. Damgayı istemcide `new Date()` ile
+     * üretmek, sunucunun veritabanına yazdığı değerden sapan bir zaman
+     * gösterir (istemci saati yanlışsa, ya da ağ gecikmesi varsa). Bu yüzden
+     * gerçek damga sunucudan gelir.
+     */
+    public $readAt;
+
+    public function __construct($conversationId, $userId, $readAt)
     {
         $this->conversationId = $conversationId;
         $this->userId = $userId;
+        $this->readAt = $readAt;
     }
 
     public function broadcastOn(): array

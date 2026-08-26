@@ -68,13 +68,13 @@ class ChatController extends Controller
             ]);
         }
 
-        Message::where('conversation_id', $conversation->id)
-            ->where('sender_id', $receiver->id)
-            ->whereNull('read_at')
-            ->update(['read_at' => now()]);
-
-        broadcast(new MessagesRead($conversation->id, $userId))->toOthers();
-
+        // 🌟 OKUNDU İŞARETLEME BURADA YAPILMAZ — bilinçli.
+        //
+        // Eskiden bu metot mesajları okundu işaretleyip MessagesRead yayını yapıyordu.
+        // Room.jsx da mount'ta POST /chat/{id}/read çağırıyordu: aynı iş iki kez,
+        // iki ayrı yayın. Sorumluluk tek bir yere, `markAsRead()`'e verildi
+        // (gerekçe o metodun başındaki nota bak).
+        //
         // 🌟 Mesajlar sunucuda formatlanmaz. created_at zaten UTC ISO 8601 olarak
         // serileşiyor; saat gösterimini istemci kullanıcının saat diliminde yapar.
         $messages = $conversation->messages()->with('sender')->get();
@@ -87,21 +87,57 @@ class ChatController extends Controller
         ]);
     }
 
-    // 🌟 MANUEL GÖRÜLDÜ TETİKLEYİCİ
+    // 🌟 OKUNDU BİLGİSİNİN TEK SAHİBİ
+    //
+    // Neden sunucu değil de istemci tetikliyor?
+    // "Okundu" bir GÖRÜNTÜLENME olayıdır, bir HTTP GET değil. `show()` HTML'i
+    // ürettiği anda işaretlemek; prefetch'i, arka plan sekmesini, link önizleme
+    // botunu ve hızlıca kapatılan sayfayı da "okundu" sayardı. Odanın gerçekten
+    // ekranda olduğunu yalnızca istemci bilir; üstelik oda açıkken gelen yeni
+    // mesajlar için zaten istemci tetiklemek zorunda. İki tetikleyici yerine tek
+    // tetikleyici: tek UPDATE, tek yayın, tek yetki kapısı (markAsRead policy'si).
+    //
+    // Yayın yalnızca GERÇEKTEN bir şey değiştiyse yapılır. `update()` etkilenen
+    // satır sayısını döndürür; 0 ise okunacak yeni bir şey yoktu ve karşı tarafa
+    // yollanacak bir haber de yok. İstemci debounce'una rağmen geçen fazladan
+    // istekler böylece yayına dönüşmez.
     public function markAsRead(Conversation $conversation)
     {
         Gate::authorize('markAsRead', $conversation);
 
         $userId = Auth::id();
 
-        Message::where('conversation_id', $conversation->id)
+        // Saniyeye yuvarlıyoruz: `read_at` kolonu saniye hassasiyetinde
+        // (timestamp). Yuvarlamazsak istemciye yayınlanan damga mikrosaniye
+        // taşır ama veritabanındaki değer taşımaz; aynı okuma iki farklı damga
+        // olarak görünür. Tek gerçek olsun diye ikisi de aynı değer.
+        $readAt = now()->startOfSecond();
+
+        // Toplu tek UPDATE — satır sayısından bağımsız olarak tek sorgu.
+        $updated = Message::where('conversation_id', $conversation->id)
             ->where('sender_id', '!=', $userId)
             ->whereNull('read_at')
-            ->update(['read_at' => now()]);
+            ->update(['read_at' => $readAt]);
 
-        broadcast(new MessagesRead($conversation->id, $userId))->toOthers();
+        if ($updated === 0) {
+            return response()->json([
+                'success' => true,
+                'updated' => 0,
+                'read_at' => null,
+            ]);
+        }
 
-        return response()->json(['success' => true]);
+        // Damgayı olayın içinde taşıyoruz: karşı tarafın istemcisi kendi saatiyle
+        // bir "okundu" zamanı uydurmak zorunda kalmasın, veritabanına yazılan
+        // gerçek değeri kullansın.
+        broadcast(new MessagesRead($conversation->id, $userId, $readAt->toISOString()))->toOthers();
+
+        return response()->json([
+            'success' => true,
+            'updated' => $updated,
+            // Ham UTC damgası; formatlama istemcide.
+            'read_at' => $readAt->toISOString(),
+        ]);
     }
 
     // 🌟 MESAJ GÖNDERME
