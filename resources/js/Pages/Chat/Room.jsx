@@ -9,6 +9,44 @@ import axios from 'axios';
 // sohbet hızlandığında istek sayısını N'den 1'e indirir.
 const READ_DEBOUNCE_MS = 300;
 
+/**
+ * Üst bardaki taşıma rozetinin TEK doğruluk kaynağı.
+ *
+ * Rozet eskiden sabit "TLS Secured" yazıyordu. Yerelde bu düpedüz yanlıştı:
+ * sayfa http:// üzerinden geliyor, soket ws:// ile açılıyordu ve ekranda yine
+ * de TLS iddiası duruyordu. Faz 0.5 rozeti "Encrypted" -> "TLS Secured" diye
+ * daraltmıştı, çünkü uçtan uca şifreleme yoktu. Bu, aynı hatanın bir kademe
+ * incesi: daraltılmış iddia da doğru değildi, çünkü TLS de yoktu.
+ *
+ * Neden ÇALIŞMA ZAMANINDA TESPİT, neden "iddiayı daraltmak" değil:
+ * Rozeti "Live"/"Realtime" gibi her ortamda doğru ama içi boş bir şeye
+ * çevirmek iddiayı ucuza kurtarırdı — ve gerçekten TLS'li bir dağıtımda
+ * kullanıcıya SÖYLENMESİ değerli olan tek bilgiyi çöpe atardı. Taşımanın
+ * şifreli olup olmadığı, bir sohbet ekranında güvenlikle ilgili gerçek bir
+ * sinyal; onu silmek yerine ÖLÇÜLEBİLİR hale getiriyoruz. Ölçüm ücretsiz:
+ * pusher-js soketin TLS olup olmadığını zaten biliyor.
+ *
+ * Sıralama kasıtlı:
+ *   1. `connection.isUsingTLS()` — pusher-js'in KENDİ hesabı. Kurulmuş
+ *      soketin gerçekte wss olup olmadığını söyler; TLS-only yeniden denemede
+ *      kendini günceller, yani yapılandırmanın değil BAĞLANTININ hali.
+ *   2. `Echo.options.forceTLS` — pusher henüz yokken (test, SSR, Echo'nun
+ *      stub'landığı durumlar) yapılandırılmış niyet. bootstrap.js bunu
+ *      sayfanın kendi protokolünden türettiği için yanlış olamayacağı
+ *      tek durum da bu.
+ * Hiçbiri okunamıyorsa cevap "hayır"dır: rozet, kanıtlayamadığı bir şeyi
+ * iddia etmeyecek.
+ */
+export function realtimeTransportIsTls(echo = typeof window === 'undefined' ? null : window.Echo) {
+    const connection = echo?.connector?.pusher?.connection;
+
+    if (connection && typeof connection.isUsingTLS === 'function') {
+        return connection.isUsingTLS() === true;
+    }
+
+    return echo?.options?.forceTLS === true;
+}
+
 export default function Room({ auth, conversation, messages, receiver }) {
     const [messagesList, setMessagesList] = useState(messages);
     const [newMessage, setNewMessage] = useState('');
@@ -106,6 +144,30 @@ export default function Room({ auth, conversation, messages, receiver }) {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messagesList]);
 
+    // Rozet, soketin ANLIK halini göstermeli. İlk render'da bağlantı henüz
+    // kurulmamış olabilir (o an yapılandırılmış niyet okunur) ve pusher-js
+    // yeniden bağlanırken taşımayı değiştirebilir; her iki durumda da rozetin
+    // bayat kalmaması için pusher'ın kendi durum olayına abone oluyoruz.
+    const [transportIsTls, setTransportIsTls] = useState(() => realtimeTransportIsTls());
+
+    useEffect(() => {
+        const sync = () => setTransportIsTls(realtimeTransportIsTls());
+
+        sync();
+
+        const connection = window.Echo?.connector?.pusher?.connection;
+
+        if (!connection || typeof connection.bind !== 'function') {
+            return undefined;
+        }
+
+        connection.bind('state_change', sync);
+
+        return () => {
+            connection.unbind?.('state_change', sync);
+        };
+    }, []);
+
     const sendMessage = async (e) => {
         e.preventDefault();
         if (!newMessage.trim()) return;
@@ -192,9 +254,26 @@ export default function Room({ auth, conversation, messages, receiver }) {
                             </Link>
                         </div>
 
-                        <div className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] sm:text-[10px] font-black tracking-widest uppercase shrink-0">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                            <span>TLS Secured</span>
+                        {/* Taşıma rozeti. Metin de renk de ÖLÇÜLEN duruma bağlı;
+                            hiçbir dalda sabitlenmiş bir güvenlik iddiası yok. */}
+                        <div
+                            className={`flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg border text-[9px] sm:text-[10px] font-black tracking-widest uppercase shrink-0 ${
+                                transportIsTls
+                                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                                    : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
+                            }`}
+                            title={
+                                transportIsTls
+                                    ? 'Realtime connection is carried over TLS (wss).'
+                                    : 'Realtime connection is plaintext (ws). Serve this app over HTTPS to upgrade it.'
+                            }
+                        >
+                            <span
+                                className={`w-2 h-2 rounded-full animate-ping ${
+                                    transportIsTls ? 'bg-emerald-500' : 'bg-amber-500'
+                                }`}
+                            ></span>
+                            <span>{transportIsTls ? 'TLS Secured' : 'No TLS'}</span>
                         </div>
                     </div>
 
