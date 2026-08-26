@@ -1,0 +1,55 @@
+# --- VCS / IDE ---
+.git
+.gitignore
+.gitattributes
+.editorconfig
+.idea
+.vscode
+.phpactor.json
+
+# --- Dependencies (rebuilt inside the image / mounted at runtime) ---
+vendor
+node_modules
+
+# --- Build output & dev server artefacts ---
+public/build
+public/hot
+public/storage
+
+# --- Runtime state ---
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/framework/testing/*
+storage/pail
+bootstrap/cache/*.php
+bootstrap/cache/*.tmp
+.phpunit.result.cache
+.phpunit.cache
+
+# --- Secrets / local env ---
+.env
+.env.*
+!.env.example
+auth.json
+
+# --- Docker's own files ---
+Dockerfile
+docker-compose.yml
+docker-compose.*.yml
+.dockerignore
+
+# --- Python side (built by ./ai-engine/Dockerfile with its own context) ---
+ai-engine/__pycache__
+**/__pycache__
+*.pyc
+
+# --- Misc ---
+*.log
+npm-debug.log
+yarn-error.log
+Homestead.yaml
+Homestead.json
+.vagrant
+baslat.bat

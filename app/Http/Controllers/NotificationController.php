@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class NotificationController extends Controller
 {
@@ -16,9 +16,14 @@ class NotificationController extends Controller
         $user = Auth::user();
 
         if ($user) {
-            // Kendi custom modelimiz üzerinden bildirimi bul
+            // Sorgu bilerek kullanıcının kendi ilişkisi üzerinden yapılıyor:
+            // başkasının bildirimi için 404 dönen mevcut davranış korunuyor.
             $notification = $user->notifications()->findOrFail($id);
-            
+
+            // Sahiplik kuralının tek kaynağı NotificationPolicy; burada ikinci
+            // savunma katmanı olarak doğrulanıyor.
+            Gate::authorize('markAsRead', $notification);
+
             // Okundu işaretini 'read_at' sütununa şu anki zamanı (now) yazarak yapıyoruz
             $notification->update(['read_at' => now()]);
         }

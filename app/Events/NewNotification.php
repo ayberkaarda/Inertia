@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Events;
 
 use App\Models\Notification;
@@ -22,9 +23,10 @@ class NewNotification implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('user.' . $this->notification->user_id),
+            new PrivateChannel('user.'.$this->notification->user_id),
         ];
     }
+
     public function broadcastAs(): string
     {
         return 'NewNotification';

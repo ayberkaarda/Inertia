@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import Sidebarheader from '@/Layouts/SidebarHeaderLayout';
+import { formatTime } from '@/utils/datetime';
 import axios from 'axios';
 
 export default function Room({ auth, conversation, messages, receiver }) {
@@ -8,8 +9,12 @@ export default function Room({ auth, conversation, messages, receiver }) {
     const [newMessage, setNewMessage] = useState('');
     const messagesEndRef = useRef(null);
 
-    const receiverAvatar = receiver.avatar 
-        ? `/storage/${receiver.avatar}` 
+    // Sunucu ham UTC damgası gönderir; saatler kullanıcının saat diliminde
+    // gösterilir, tercih yoksa tarayıcınınkine düşülür.
+    const timeZone = auth?.user?.timezone;
+
+    const receiverAvatar = receiver.avatar
+        ? `/storage/${receiver.avatar}`
         : `https://ui-avatars.com/api/?name=${encodeURIComponent(receiver.name)}&background=1a0b2e&color=8b5cf6&bold=true&size=128`;
 
     // Okundu yapma tetiği
@@ -17,7 +22,7 @@ export default function Room({ auth, conversation, messages, receiver }) {
         try {
             await axios.post(`/chat/${conversation.id}/read`);
         } catch (error) {
-            console.error("Read status sync error:", error);
+            console.error('Read status sync error:', error);
         }
     };
 
@@ -39,8 +44,8 @@ export default function Room({ auth, conversation, messages, receiver }) {
                         prev.map((msg) =>
                             msg.sender_id === auth.user.id && !msg.read_at
                                 ? { ...msg, read_at: new Date().toISOString() }
-                                : msg
-                        )
+                                : msg,
+                        ),
                     );
                 }
             });
@@ -59,27 +64,24 @@ export default function Room({ auth, conversation, messages, receiver }) {
         if (!newMessage.trim()) return;
 
         const tempMessage = newMessage;
-        setNewMessage(''); 
+        setNewMessage('');
 
         try {
             const response = await axios.post(`/chat/${conversation.id}/message`, {
-                body: tempMessage
+                body: tempMessage,
             });
-            
-            // 🌟 ANLIK TİK KAYBOLMA İLACI: Gelen verinin zaman formatını burada taş gibi sabitliyoruz
-            const currentLocalTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            
+
             const freshMessage = {
                 ...response.data,
-                // Eğer backend'den time alanı boş veya eksik dönerse anlık tarayıcı saatini (17:39) çakıyoruz
-                time: response.data.time || currentLocalTime, 
-                read_at: response.data.read_at || null // İlk saniyede kesinlikle tek gri tik kalması için
+                // Backend created_at göndermezse (beklenmedik durum) anlık saati kullan.
+                created_at: response.data.created_at || new Date().toISOString(),
+                read_at: response.data.read_at || null, // İlk saniyede kesinlikle tek gri tik kalması için
             };
-            
+
             setMessagesList((prev) => [...prev, freshMessage]);
         } catch (error) {
-            console.error("Message not sent:", error);
-            setNewMessage(tempMessage); 
+            console.error('Message not sent:', error);
+            setNewMessage(tempMessage);
         }
     };
     return (
@@ -88,24 +90,47 @@ export default function Room({ auth, conversation, messages, receiver }) {
 
             <div className="flex flex-col h-[calc(100vh-100px)] sm:h-[calc(100vh-140px)] max-w-5xl mx-auto mt-2 sm:pb-6 pb-2">
                 <div className="bg-[#160d33]/80 backdrop-blur-xl border border-purple-500/20 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col h-full overflow-hidden relative">
-                    
-                    <div className="absolute inset-0 opacity-5 pointer-events-none" 
-                         style={{ backgroundImage: 'radial-gradient(#a855f7 1px, transparent 1px)', backgroundSize: '20px 20px' }}>
-                    </div>
+                    <div
+                        className="absolute inset-0 opacity-5 pointer-events-none"
+                        style={{
+                            backgroundImage: 'radial-gradient(#a855f7 1px, transparent 1px)',
+                            backgroundSize: '20px 20px',
+                        }}
+                    ></div>
 
                     {/* ÜST BAR */}
-                    <div className="p-3 sm:p-4 border-b border-purple-500/20 bg-[#0f0822]/60 flex items-center justify-between relative z-10 shadow-sm">
+                    <div className="p-3 sm:p-4 border-b border-purple-500/20 bg-[#0f0822]/60 flex items-center justify-between relative z-10 shadow-xs">
                         <div className="flex items-center gap-3 sm:gap-6">
-                            <Link href="/inbox" className="w-8 h-8 sm:w-10 sm:h-10 flex shrink-0 items-center justify-center rounded-full bg-white/5 text-purple-400 hover:bg-purple-600 hover:text-white transition-all shadow-[0_0_10px_rgba(168,85,247,0.1)] border border-purple-500/20">
-                                <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+                            <Link
+                                href="/inbox"
+                                className="w-8 h-8 sm:w-10 sm:h-10 flex shrink-0 items-center justify-center rounded-full bg-white/5 text-purple-400 hover:bg-purple-600 hover:text-white transition-all shadow-[0_0_10px_rgba(168,85,247,0.1)] border border-purple-500/20"
+                            >
+                                <svg
+                                    className="w-4 h-4 sm:w-5 sm:h-5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth="2.5"
+                                        d="M15 19l-7-7 7-7"
+                                    />
                                 </svg>
                             </Link>
 
-                            <Link href={`/user-profile/${receiver.id}`} className="flex items-center space-x-3 sm:space-x-4 group overflow-hidden">
+                            <Link
+                                href={`/user-profile/${receiver.id}`}
+                                className="flex items-center space-x-3 sm:space-x-4 group overflow-hidden"
+                            >
                                 <div className="relative shrink-0">
                                     <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#1a0b2e] flex items-center justify-center overflow-hidden border-2 border-purple-500/40 shadow-[0_0_10px_rgba(168,85,247,0.3)] transition-all">
-                                        <img src={receiverAvatar} alt={receiver.name} className="w-full h-full object-cover" />
+                                        <img
+                                            src={receiverAvatar}
+                                            alt={receiver.name}
+                                            className="w-full h-full object-cover"
+                                        />
                                     </div>
                                     <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 bg-emerald-500 rounded-full border-2 border-[#0f0822] animate-pulse"></div>
                                 </div>
@@ -119,10 +144,10 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                 </div>
                             </Link>
                         </div>
-                        
+
                         <div className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] sm:text-[10px] font-black tracking-widest uppercase shrink-0">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                            <span>Encrypted</span>
+                            <span>TLS Secured</span>
                         </div>
                     </div>
 
@@ -130,38 +155,54 @@ export default function Room({ auth, conversation, messages, receiver }) {
                     <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 z-10 scrollbar-thin scrollbar-thumb-purple-500/30">
                         {messagesList.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-full text-center text-slate-500 font-mono text-xs sm:text-sm space-y-4 px-4">
-                                <p>[ SECURE CHANNEL OPENED ]</p>
+                                <p>[ CHANNEL OPENED ]</p>
                             </div>
                         ) : (
-                            messagesList.map((msg) => { 
+                            messagesList.map((msg) => {
                                 // Üst kısımda map içinde:
                                 const isMe = msg.sender_id === auth.user.id;
                                 // 🌟 Sadece string veya tarih damgası varsa true say, null veya undefined ise kesinlikle false!
-                                const isRead = msg.read_at !== null && msg.read_at !== undefined && msg.read_at !== '';
+                                const isRead =
+                                    msg.read_at !== null &&
+                                    msg.read_at !== undefined &&
+                                    msg.read_at !== '';
 
                                 return (
-                                    <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                                        <div className={`max-w-[85%] sm:max-w-[75%] px-4 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl text-sm md:text-base ${
-                                            isMe 
-                                            ? 'bg-gradient-to-br from-purple-600 to-purple-800 text-white rounded-br-none shadow-[0_0_15px_rgba(147,51,234,0.3)] border border-purple-500/50' 
-                                            : 'bg-white/5 text-slate-200 rounded-bl-none border border-white/10 backdrop-blur-md'
-                                        }`}>
-                                            <p className="break-words leading-relaxed">{msg.body}</p>
+                                    <div
+                                        key={msg.id}
+                                        className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                                    >
+                                        <div
+                                            className={`max-w-[85%] sm:max-w-[75%] px-4 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl text-sm md:text-base ${
+                                                isMe
+                                                    ? 'bg-linear-to-br from-purple-600 to-purple-800 text-white rounded-br-none shadow-[0_0_15px_rgba(147,51,234,0.3)] border border-purple-500/50'
+                                                    : 'bg-white/5 text-slate-200 rounded-bl-none border border-white/10 backdrop-blur-md'
+                                            }`}
+                                        >
+                                            <p className="wrap-break-word leading-relaxed">
+                                                {msg.body}
+                                            </p>
                                         </div>
-                                        
+
                                         <span className="text-[9px] sm:text-[10px] text-slate-500 mt-1 sm:mt-1.5 font-bold tracking-widest uppercase flex items-center gap-1.5 select-none">
-                                            {msg.time || new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} 
-                                            
+                                            {/* created_at ham UTC damgası. `msg.time` yalnızca
+                                                geriye dönük uyum için duruyor: bu prop şeklini
+                                                bekleyen çağıranlar/testler kırılmasın. */}
+                                            {formatTime(msg.created_at, timeZone) || msg.time}
+
                                             {/* 🌟 WHATSAPP STİLİ DİNAMİK TİK SİSTEMİ */}
-                                            {isMe && (
-                                                isRead ? (
+                                            {isMe &&
+                                                (isRead ? (
                                                     // 🟣 GÖRÜLDÜ: Çift mor tik
-                                                    <span className="text-purple-400 font-black tracking-tighter drop-shadow-[0_0_4px_rgba(168,85,247,0.8)] text-xs">✓✓</span>
+                                                    <span className="text-purple-400 font-black tracking-tighter drop-shadow-[0_0_4px_rgba(168,85,247,0.8)] text-xs">
+                                                        ✓✓
+                                                    </span>
                                                 ) : (
                                                     // ⚪ GÖRMEDİ: Tek gri tik
-                                                    <span className="text-slate-500 font-black text-xs">✓</span>
-                                                )
-                                            )}
+                                                    <span className="text-slate-500 font-black text-xs">
+                                                        ✓
+                                                    </span>
+                                                ))}
                                         </span>
                                     </div>
                                 );
@@ -178,21 +219,30 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
                                 placeholder="Type..."
-                                className="flex-1 bg-white/5 border border-white/10 text-slate-200 rounded-xl px-4 py-3 sm:px-5 sm:py-4 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all text-sm placeholder-slate-600"
+                                className="flex-1 bg-white/5 border border-white/10 text-slate-200 rounded-xl px-4 py-3 sm:px-5 sm:py-4 focus:outline-hidden focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all text-sm placeholder-slate-600"
                             />
-                            <button 
+                            <button
                                 type="submit"
                                 disabled={!newMessage.trim()}
                                 className="shrink-0 bg-purple-600 hover:bg-purple-500 text-white w-12 h-11 sm:w-auto px-0 sm:px-6 py-0 sm:py-4 rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(147,51,234,0.4)] flex items-center justify-center"
                             >
                                 <span className="hidden sm:inline mr-1">Send</span>
-                                <svg className="w-5 h-5 sm:w-4 sm:h-4 -rotate-45 sm:rotate-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                                <svg
+                                    className="w-5 h-5 sm:w-4 sm:h-4 -rotate-45 sm:rotate-0"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth="2"
+                                        d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
+                                    />
                                 </svg>
                             </button>
                         </form>
                     </div>
-
                 </div>
             </div>
         </Sidebarheader>

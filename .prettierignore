@@ -1,0 +1,11 @@
+node_modules
+public/build
+vendor
+storage
+*.md
+composer.json
+composer.lock
+package-lock.json
+phpstan-baseline.neon
+*.neon
+docs/

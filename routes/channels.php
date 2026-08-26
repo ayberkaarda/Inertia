@@ -1,14 +1,22 @@
 <?php
 
-use Illuminate\Support\Facades\Broadcast;
 use App\Models\Conversation;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Gate;
 
 // 🌟 BU SATIR HAYAT KURTARIR! Web oturumunu (session) Reverb'e bağlar.
 Broadcast::routes(['middleware' => ['web']]);
 
 Broadcast::channel('chat.{conversationId}', function ($user, $conversationId) {
     $conversation = Conversation::find($conversationId);
-    return $user && ($user->id === $conversation->user_one_id || $user->id === $conversation->user_two_id);
+
+    // Null kontrolü ŞART: olmayan bir conversation id ile 500 yerine ret dönmeli.
+    if (! $user || ! $conversation) {
+        return false;
+    }
+
+    // Üyelik kuralı inline tekrarlanmıyor; ConversationPolicy'den geliyor.
+    return Gate::forUser($user)->allows('view', $conversation);
 });
 
 Broadcast::channel('user.{id}', function ($user, $id) {

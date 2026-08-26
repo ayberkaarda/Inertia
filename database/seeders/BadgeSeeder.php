@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Badge;
+use Illuminate\Database\Seeder;
 
 class BadgeSeeder extends Seeder
 {
@@ -28,7 +28,7 @@ class BadgeSeeder extends Seeder
                 ['name' => $badge['name']], // İsimle kontrol et
                 [
                     'category' => $badge['category'],
-                    'icon' => $badge['icon'] // Klasör yolu: badgets/dosya.png
+                    'icon' => $badge['icon'], // Klasör yolu: badgets/dosya.png
                 ]
             );
         }

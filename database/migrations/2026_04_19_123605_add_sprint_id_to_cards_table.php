@@ -10,11 +10,11 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-{
-    Schema::table('cards', function (Blueprint $table) {
-        $table->foreignId('sprint_id')->nullable()->constrained()->onDelete('set null');
-    });
-}
+    {
+        Schema::table('cards', function (Blueprint $table) {
+            $table->foreignId('sprint_id')->nullable()->constrained()->onDelete('set null');
+        });
+    }
 
     /**
      * Reverse the migrations.

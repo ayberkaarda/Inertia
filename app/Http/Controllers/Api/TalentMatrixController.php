@@ -1,36 +1,18 @@
 <?php
 
-
-
 namespace App\Http\Controllers\Api;
 
-
-
 use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
-
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
-use Illuminate\Support\Facades\Auth;
-
-use App\Models\Badge;
-
-use Carbon\Carbon;
-
-
-
 class TalentMatrixController extends Controller
-
 {
-
     public function index()
-
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
-
-
 
         // 1. Competency Breakdown (Yetenek Kırılımı)
 
@@ -38,13 +20,9 @@ class TalentMatrixController extends Controller
 
         $activeBadges = $user->active_badges;
 
-        
-
         $competencies = [];
 
         $idCounter = 1;
-
-
 
         // Kategorileri güzel isimlere çevir
 
@@ -56,17 +34,21 @@ class TalentMatrixController extends Controller
 
             'devops' => 'DevOps & Infrastructure',
 
-            'general' => 'General Competencies'
+            'general' => 'General Competencies',
 
         ];
-
-
 
         // Rozetleri kategoriye göre gruplayıp Competency dizisini oluştur
 
         $groupedBadges = $activeBadges->groupBy('category');
 
-        
+        // N+1 düzeltmesi: her kategori için ayrı bir COUNT sorgusu atmak yerine,
+        // kullanıcının tamamlanmış görevlerini rozetleriyle birlikte TEK sorguda
+        // (+ eager-loaded badges) çekip, kategori bazlı sayımı bellekte yapıyoruz.
+        $completedCardsWithBadges = $user->cards()
+            ->where('is_completed', true)
+            ->with('badges:id')
+            ->get();
 
         foreach ($groupedBadges as $categoryKey => $badgesInCat) {
 
@@ -74,19 +56,18 @@ class TalentMatrixController extends Controller
 
             $skillNames = $badgesInCat->pluck('name')->implode(', ');
 
-            
-
             // O rozetlerle ilgili toplam yapılan görev sayısını (taslak olarak) hesapla
 
             // Gerçek senaryoda bu, $user->cards()->whereHas('badges', ...) ile hesaplanabilir
 
-            $totalTasks = $user->cards()
-            ->where('is_completed', true) // Sadece onaylanmış (bitmiş) görevleri sayıyoruz
-            ->whereHas('badges', function ($query) use ($badgesInCat) {
-            // Bu kategorideki rozetlerin ID'lerini al ve görevin rozetleriyle eşleştir
-            $query->whereIn('badges.id', $badgesInCat->pluck('id')); })->count(); 
+            $badgeIdsInCat = $badgesInCat->pluck('id');
 
-
+            $totalTasks = $completedCardsWithBadges
+                ->filter(function ($card) use ($badgeIdsInCat) {
+                    // Bu kategorideki rozetlerin ID'lerini al ve görevin rozetleriyle eşleştir
+                    return $card->badges->pluck('id')->intersect($badgeIdsInCat)->isNotEmpty();
+                })
+                ->count();
 
             $competencies[] = [
 
@@ -96,15 +77,11 @@ class TalentMatrixController extends Controller
 
                 'skill' => $skillNames,
 
-                'tasks' => $totalTasks
+                'tasks' => $totalTasks,
 
             ];
 
         }
-
-
-
-
 
         // 2. Learning Path & Evolution (Öğrenme Yolu ve Zaman Tüneli)
 
@@ -118,35 +95,25 @@ class TalentMatrixController extends Controller
 
             ->get();
 
-
-
         $learningPathNewest = [];
 
         $learningPathYesterday = [];
-
-        
 
         $now = Carbon::now();
 
         $yesterdayEnd = clone $now->subDays(1)->endOfDay();
 
-
-
-        foreach ($allBadgeHistory as $badge) {
+        foreach ($allBadgeHistory as $historyIndex => $badge) {
 
             $lastEarned = Carbon::parse($badge->pivot->last_earned_at);
 
             $expiresAt = Carbon::parse($badge->pivot->expires_at);
-
-            
 
             $status = ' Active';
 
             $type = 'in';
 
             $timeText = $lastEarned->format('j F Y, \a\t H:i A');
-
-
 
             // Eğer rozetin süresi dolmuşsa
 
@@ -156,9 +123,9 @@ class TalentMatrixController extends Controller
 
                 $type = 'out';
 
-                $timeText = 'Expired ' . $expiresAt->diffForHumans();
+                $timeText = 'Expired '.$expiresAt->diffForHumans();
 
-            } 
+            }
 
             // Eğer süresinin dolmasına 7 günden az kalmışsa uyarı ver
 
@@ -168,15 +135,19 @@ class TalentMatrixController extends Controller
 
                 $type = 'warn';
 
-                $timeText = "Last Activity " . $lastEarned->diffForHumans() . "\nIt will expire in " . $expiresAt->diffInDays($now) . " days.";
+                $timeText = 'Last Activity '.$lastEarned->diffForHumans()."\nIt will expire in ".$expiresAt->diffInDays($now).' days.';
 
             }
 
-
-
             $item = [
 
-                'id' => $badge->id . '-' . rand(100,999), // Benzersiz ID
+                // Deterministik ve render'lar arasında sabit benzersiz ID:
+                // rand() her render'da değişip React reconciliation'ı bozuyordu.
+                // badge_user tablosunda (badge_id, user_id) tekilliği garanti
+                // edilmediğinden (aynı rozet birden fazla kez kazanılabiliyor),
+                // sıralı geçmişteki konumu (historyIndex) badge id'ye ekleyerek
+                // hem tekilliği hem de kararlılığı koruyoruz.
+                'id' => $badge->id.'-'.$historyIndex, // Benzersiz ve deterministik ID
 
                 'skill' => $badge->name,
 
@@ -184,11 +155,9 @@ class TalentMatrixController extends Controller
 
                 'status' => $status,
 
-                'type' => $type
+                'type' => $type,
 
             ];
-
-
 
             // Öğeyi tarihe göre (Bugün olanlar vs Eskiler) ayır
 
@@ -204,13 +173,11 @@ class TalentMatrixController extends Controller
 
         }
 
-
-
         // Eğer Yeni sekmesi boş kalırsa, UI kırılmasın diye varsayılan bir yazı atalım
 
         if (empty($learningPathNewest)) {
 
-             $learningPathNewest[] = [
+            $learningPathNewest[] = [
 
                 'id' => 9999,
 
@@ -220,27 +187,22 @@ class TalentMatrixController extends Controller
 
                 'status' => 'Standby',
 
-                'type' => 'warn'
+                'type' => 'warn',
 
             ];
 
         }
 
-
-
-
-
         return Inertia::render('TalentMatrix', [
 
-            'talentScore' => $user->talent_score, 
-            
+            'talentScore' => $user->talent_score,
+
             'dbCompetencies' => $competencies,
             'dbLearningPathNewest' => $learningPathNewest,
             'dbLearningPathYesterday' => $learningPathYesterday,
-            'topBadge' => $activeBadges->first() 
+            'topBadge' => $activeBadges->first(),
 
         ]);
 
     }
-
 }

@@ -1,17 +1,18 @@
 <?php
+
 namespace App\Http\Controllers;
 
+use App\Events\MessageSent;
+use App\Events\MessagesRead;
+use App\Events\NewNotification;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Notification;
 use App\Models\User;
-use App\Models\Notification; 
-use App\Events\MessageSent;
-use App\Events\NewNotification; 
-use App\Events\MessagesRead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
-use Carbon\Carbon;
 
 class ChatController extends Controller
 {
@@ -19,32 +20,33 @@ class ChatController extends Controller
     public function index()
     {
         $userId = Auth::id();
-        
+
         $conversations = Conversation::where('user_one_id', $userId)
             ->orWhere('user_two_id', $userId)
-            ->with(['userOne', 'userTwo', 'messages' => function($query) {
-                $query->latest()->limit(1); 
+            ->with(['userOne', 'userTwo', 'messages' => function ($query) {
+                $query->latest()->limit(1);
             }])
             ->get()
             ->map(function ($conv) use ($userId) {
                 $otherUser = $conv->user_one_id === $userId ? $conv->userTwo : $conv->userOne;
                 $lastMessage = $conv->messages->first();
-                
+
                 return [
                     'id' => $conv->id,
                     'other_user' => [
                         'id' => $otherUser->id,
                         'name' => $otherUser->name,
-                        'avatar' => $otherUser->avatar, 
+                        'avatar' => $otherUser->avatar,
                     ],
                     'last_message' => $lastMessage ? $lastMessage->body : 'No messages yet...',
-                    // Uygulama timezone'u ayarlandığı için sadece diffForHumans yeterli
-                    'time' => $lastMessage ? $lastMessage->created_at->diffForHumans() : '', 
+                    // Ham UTC damgası; göreli/yerel gösterim istemcide, kullanıcının
+                    // saat diliminde yapılır (resources/js/utils/datetime.js).
+                    'last_message_at' => $lastMessage ? $lastMessage->created_at->toISOString() : null,
                 ];
             });
 
         return Inertia::render('Chat/Inbox', [
-            'conversations' => $conversations
+            'conversations' => $conversations,
         ]);
     }
 
@@ -59,7 +61,7 @@ class ChatController extends Controller
             $query->where('user_one_id', $receiver->id)->where('user_two_id', $userId);
         })->first();
 
-        if (!$conversation) {
+        if (! $conversation) {
             $conversation = Conversation::create([
                 'user_one_id' => $userId,
                 'user_two_id' => $receiver->id,
@@ -73,12 +75,9 @@ class ChatController extends Controller
 
         broadcast(new MessagesRead($conversation->id, $userId))->toOthers();
 
-        // 🌟 Eski mesajları çekerken sadece H:i formatında alıyoruz. 
-        // config/app.php 'Europe/Istanbul' olduğu için otomatik Türkiye saati gelecek.
-        $messages = $conversation->messages()->with('sender')->get()->map(function($msg) {
-            $msg->time = $msg->created_at->format('H:i');
-            return $msg;
-        });
+        // 🌟 Mesajlar sunucuda formatlanmaz. created_at zaten UTC ISO 8601 olarak
+        // serileşiyor; saat gösterimini istemci kullanıcının saat diliminde yapar.
+        $messages = $conversation->messages()->with('sender')->get();
 
         return Inertia::render('Chat/Room', [
             'conversation' => $conversation,
@@ -91,8 +90,10 @@ class ChatController extends Controller
     // 🌟 MANUEL GÖRÜLDÜ TETİKLEYİCİ
     public function markAsRead(Conversation $conversation)
     {
+        Gate::authorize('markAsRead', $conversation);
+
         $userId = Auth::id();
-        
+
         Message::where('conversation_id', $conversation->id)
             ->where('sender_id', '!=', $userId)
             ->whereNull('read_at')
@@ -106,35 +107,33 @@ class ChatController extends Controller
     // 🌟 MESAJ GÖNDERME
     public function store(Request $request, Conversation $conversation)
     {
-        $request->validate(['body' => 'required|string']);
+        Gate::authorize('sendMessage', $conversation);
 
         $userId = Auth::id();
+
+        $request->validate(['body' => 'required|string|max:5000']);
 
         $message = $conversation->messages()->create([
             'sender_id' => $userId,
             'body' => $request->body,
-            'read_at' => null, 
+            'read_at' => null,
         ]);
 
         $message->load('sender');
         $message->read_at = null;
 
-        // Config'ten dolayı direkt Türkiye saati olarak formatlanır
-        $messageTime = $message->created_at->format('H:i');
-        $message->time = $messageTime;
-
         broadcast(new MessageSent($message))->toOthers();
 
         $receiverId = $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id;
         $notificationData = json_encode([
-            'text' => Auth::user()->name . " sent you an encrypted message.",
-            'link' => '/chat/' . $userId 
+            'text' => Auth::user()->name.' sent you a message.',
+            'link' => '/chat/'.$userId,
         ]);
 
         $notification = Notification::create([
             'user_id' => $receiverId,
             'type' => 'message',
-            'message' => $notificationData 
+            'message' => $notificationData,
         ]);
 
         broadcast(new NewNotification($notification))->toOthers();
@@ -144,10 +143,10 @@ class ChatController extends Controller
             'conversation_id' => $message->conversation_id,
             'sender_id' => $message->sender_id,
             'body' => $message->body,
-            'read_at' => null, 
-            'time' => $messageTime,
+            'read_at' => null,
+            // Ham UTC damgası; formatlama istemcide.
             'created_at' => $message->created_at->toISOString(),
-            'sender' => $message->sender
-        ]); 
+            'sender' => $message->sender,
+        ]);
     }
 }

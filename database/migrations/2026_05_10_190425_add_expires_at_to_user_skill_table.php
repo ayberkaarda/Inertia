@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('user_skill', function (Blueprint $table) {
-        $table->timestamp('expires_at')->nullable();
-    });
+            $table->timestamp('expires_at')->nullable();
+        });
     }
 
     /**

@@ -2,14 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use App\Models\BoardList;
 use App\Models\Board;
+use App\Models\BoardList;
 use App\Models\Card;
-use App\Models\Skill;
+use App\Models\User;
 use App\Models\Workspace;
-use Illuminate\Database\Seeder;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
@@ -52,7 +51,7 @@ class DatabaseSeeder extends Seeder
         for ($i = 1; $i <= 6; $i++) {
             $card = Card::create([
                 'list_id' => $list->id,
-                'title' => "Archived Task System Log #" . rand(100, 999),
+                'title' => 'Archived Task System Log #'.rand(100, 999),
                 'description' => 'Historical data for efficiency metrics.',
                 'complexity_level' => rand(5, 10),
                 'estimated_hours' => rand(15, 25),

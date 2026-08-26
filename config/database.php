@@ -144,7 +144,7 @@ return [
 
     'redis' => [
 
-        'client' => env('REDIS_CLIENT', 'phpredis'),
+        'client' => env('REDIS_CLIENT', 'predis'), // 'predis' bilinçli bir seçim: predis/predis paketi kurulu, phpredis eklentisi yok
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
