@@ -2,12 +2,12 @@
 
 namespace App\Services\AiEngine;
 
+use App\Logging\RequestId;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
-use Illuminate\Support\Str;
 
 /**
  * FastAPI öneri motoruna giden TEK giriş noktası.
@@ -170,7 +170,7 @@ class AiEngineClient
     {
         $headers = [
             'Accept' => 'application/json',
-            'X-Request-Id' => $requestId,
+            RequestId::HEADER => $requestId,
         ];
 
         $secret = (string) config('services.ai_engine.secret', '');
@@ -207,17 +207,23 @@ class AiEngineClient
     }
 
     /**
-     * Dağıtık iz sürme: gelen isteğin korelasyon kimliği varsa devral,
-     * yoksa üret. Laravel log'u ile FastAPI log'u böyle eşleşir.
+     * Dağıtık iz sürme: bu sürecin korelasyon kimliği.
+     *
+     * Kimlik ARTIK BURADA TÜRETİLMİYOR. Eskiden `request()->header(...)`
+     * okunuyordu; bu, kimliği yalnızca giden isteğin başlığına koyuyor ama
+     * Laravel'in KENDİ log satırlarına bağlamıyordu — yani FastAPI tarafında
+     * görünen id, aynı çağrıyı anlatan Laravel satırlarında yoktu ve iki
+     * servis birbirine bağlanamıyordu. Üstelik kuyruk işlerinde HTTP isteği
+     * olmadığı için her seferinde YENİ bir uuid üretiliyor, işi tetikleyen
+     * isteğin izi kopuyordu.
+     *
+     * App\Logging\RequestId tek kaynak: middleware'in benimsediği (veya
+     * ürettiği) kimliği Context üzerinden okur, kuyrukta iş yüküyle birlikte
+     * taşınan aynı değeri döndürür ve hiçbiri yoksa üretip SAKLAR — böylece
+     * bu çağrının ardından yazılan log satırları da aynı kimliği taşır.
      */
     private function requestId(): string
     {
-        $incoming = request()->header('X-Request-Id');
-
-        if (is_string($incoming) && trim($incoming) !== '') {
-            return substr(trim($incoming), 0, 128);
-        }
-
-        return (string) Str::uuid();
+        return RequestId::get();
     }
 }

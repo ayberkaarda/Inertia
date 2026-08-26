@@ -48,6 +48,26 @@ x-laravel-env: &laravel-env
     REVERB_PORT: '8080'
     REVERB_SCHEME: http
 
+    # --- logging ----------------------------------------------------------
+    # BOTH channels, on purpose.
+    #
+    #   json   -> one JSON object per line on stderr, which is what
+    #             `docker compose logs app` (and any real log driver) reads.
+    #             Same shape and same `request_id` field the ai-engine emits,
+    #             so a single correlation id can be grepped across the two
+    #             services with one query.
+    #   single -> storage/logs/laravel.log, still readable, still what
+    #             `php artisan pail` and a plain `tail -f` show.
+    #
+    # LOG_STACK names channels explicitly and therefore overrides the
+    # LOG_FORMAT-derived default in config/logging.php. That is deliberate:
+    # a container is a production-shaped environment (it must emit structured
+    # logs to stdio) while the developer running it is still a human who wants
+    # to read a file. Setting only one of the two would give up one or the
+    # other; both cost one extra handler per line.
+    LOG_STACK: single,json
+    LOG_FORMAT: json
+
     AI_ENGINE_URL: http://ai-engine:5000
 
     # HMAC-SHA256 paylasilan sirri. Bu deger, ai-engine servisine verilen
