@@ -1,9 +1,9 @@
-"""Collapse the two accepted request shapes into the engine's flat input.
+"""Collapse the two accepted request shapes into the engine's input.
 
-The engine takes `(task_description, [ScoringUser(id, name, skills[str])])`
-and nothing else. Everything the current schema added beyond that is carried
-to the logs and dropped here, on purpose - see the note in
-`app/schemas/matching.py` about Faz 3C.
+Faz 3A dropped everything but the skill NAME here, because the scorer could
+not read anything else: proficiency, expiry and the task's own requirements
+were validated, logged, and thrown away at this boundary. Faz 3C's scorer
+reads all of them, so this module now carries them through instead.
 """
 
 from __future__ import annotations
@@ -11,26 +11,37 @@ from __future__ import annotations
 from typing import Any
 
 from app.schemas.matching import RecommendRequest, UserPayload
-from app.services.scoring import ScoringUser
+from app.services.scoring import RequiredSkill, ScoringSkill, ScoringTask, ScoringUser
 
 
 def flatten_user(user: UserPayload) -> ScoringUser:
-    """Flatten one candidate to the skill strings the engine scores.
+    """Flatten one candidate to what the engine scores.
 
-    Badge names are appended to the skill list. That is not a new rule: the
-    legacy contract had Laravel merge skills and badges into a single
-    `skills` array before sending ("Laravel'den birleşik geliyor" in the
-    original code), so keeping them merged here is what preserves behavior
-    when the client moves to the structured shape. No de-duplication, again
-    to match the old merged list exactly - a skill that is also a badge
-    counts twice, as it always did.
+    Badges join the skill list. That is not a new rule: the legacy contract
+    had Laravel merge skills and badges into a single `skills` array before
+    sending, so keeping them merged is what preserves behaviour for clients
+    that have not moved to the structured shape. A badge carries no
+    proficiency level - it is an award, not a graded skill - so it arrives
+    with `proficiency_level=None`, which the scorer reads as "meets the
+    requirement, level unrecorded".
 
-    Order and original casing are preserved: this list is echoed back as
-    `matched_skills`.
+    Duplicates are NOT removed here. The scorer collapses a repeated concept
+    to its strongest evidence (`MatchingEngine._held_skills`), which is the
+    only place that can compare "react level 2" with "React badge".
     """
-    names = [skill.name for skill in user.skills]
-    names.extend(badge.name for badge in user.badges)
-    return ScoringUser(id=user.id, name=user.name, skills=names)
+    skills = [
+        ScoringSkill(
+            name=skill.name,
+            proficiency_level=skill.proficiency_level,
+            expires_at=skill.expires_at,
+        )
+        for skill in user.skills
+    ]
+    skills.extend(
+        ScoringSkill(name=badge.name, proficiency_level=None, expires_at=badge.expires_at)
+        for badge in user.badges
+    )
+    return ScoringUser(id=user.id, name=user.name, skills=tuple(skills))
 
 
 def to_scoring_users(request: RecommendRequest) -> list[ScoringUser]:
@@ -38,11 +49,34 @@ def to_scoring_users(request: RecommendRequest) -> list[ScoringUser]:
     return [flatten_user(user) for user in request.users]
 
 
-def unused_fields_summary(request: RecommendRequest) -> dict[str, Any]:
-    """Fields the client sent that the engine does not consume yet.
+def to_scoring_task(request: RecommendRequest) -> ScoringTask:
+    """The task side, in whichever shape it arrived.
 
-    Emitted as a log record so that, by the time Faz 3C switches them on,
-    there is evidence of what clients actually populate in practice.
+    The legacy payload has a description and nothing else, so it produces a
+    task with no complexity and no required skills - which is exactly what
+    it knows, and the engine falls back to reading the description.
+    """
+    if request.task is None:
+        return ScoringTask(description=request.description)
+
+    return ScoringTask(
+        description=request.task.description,
+        complexity_level=request.task.complexity_level,
+        required_skills=tuple(
+            RequiredSkill(name=skill.name, min_required_level=skill.min_required_level)
+            for skill in request.task.required_skills
+        ),
+    )
+
+
+def request_summary(request: RecommendRequest) -> dict[str, Any]:
+    """What the client sent, for the log line.
+
+    This used to be `unused_fields_summary`: a record of everything the
+    engine ACCEPTED AND IGNORED, kept so that 3C would know what clients
+    actually populate before switching them on. 3C switched them on, so the
+    same counts now describe what the score was computed FROM. `max_candidates`
+    is the one field still accepted and not acted on.
     """
     proficiency_levels = [
         skill.proficiency_level
@@ -64,6 +98,8 @@ def unused_fields_summary(request: RecommendRequest) -> dict[str, Any]:
             if request.task
             else 0
         ),
+        # Still accepted, still not acted on: the engine returns every
+        # candidate and lets the caller cut the list.
         "max_candidates": request.max_candidates,
         "skills_with_proficiency": len(proficiency_levels),
         "skills_with_expiry": expiring_skills,

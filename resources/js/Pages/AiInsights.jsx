@@ -3,6 +3,10 @@ import { Head, Link } from '@inertiajs/react';
 import React, { useState } from 'react';
 import axios from 'axios';
 
+// Motorun dondurdugu bilesenler [0, 1] araliginda; arayuzde yuzde olarak
+// gosteriliyor. Tek satirlik bir yardimci, cunku dort yerde tekrarlaniyor.
+const toPercent = (value) => `${Math.round((value ?? 0) * 100)}%`;
+
 export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
     const [taskDescription, setTaskDescription] = useState('');
     const [aiResults, setAiResults] = useState(null);
@@ -61,10 +65,10 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
             <Head title="AI Insights" />
 
             <div className="flex flex-col gap-4 sm:gap-8 pb-6 sm:pb-10 px-1 sm:px-0 mt-2 sm:mt-0">
-                {/* 🧠 KAGGER ML GÖREV EŞLEŞTİRME MOTORU BİLEŞENİ */}
+                {/* 🧠 GÖREV EŞLEŞTİRME MOTORU BİLEŞENİ */}
                 <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col relative overflow-hidden">
                     <h3 className="text-white font-black text-base sm:text-lg tracking-tight mb-2 uppercase relative z-10 flex items-center gap-2">
-                        🧠 Kaggle Predictive Matcher
+                        🧠 Predictive Matcher
                     </h3>
                     <p className="text-slate-400 text-xs sm:text-sm mb-4 relative z-10">
                         Choose a project task and let our AI analyze the required skills to
@@ -108,6 +112,15 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                     Total Candidates: {aiResults.length}
                                 </span>
                             </div>
+
+                            {/* Skorun ne OLMADIGI, skorun yaninda yaziyor. Motor bir
+                                uyum endeksi uretiyor; hicbir yerde bir basari
+                                olasiligina kalibre edilmis degil (docs/MATCHING.md,
+                                "Calibration"). Arayuzun bunu ima etmemesi gerekir. */}
+                            <p className="text-[10px] sm:text-xs text-slate-500 mb-2">
+                                Fit index: how much of what the task asks for this person has, how
+                                deep, and how current. Not a probability of success.
+                            </p>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                                 {currentResults.map((result, idx) => {
@@ -154,6 +167,22 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                                                     {badge}
                                                                 </span>
                                                             ))}
+
+                                                        {/* 3. Gorevin istedigi ama kiside OLMAYAN
+                                                            yetenekler. Skorun neden dustugunu
+                                                            gosteren tek alan bu; eksigi saklamak
+                                                            skoru aciklanamaz yapar. */}
+                                                        {result.explanation?.missing_skills?.map(
+                                                            (skill, i) => (
+                                                                <span
+                                                                    key={`missing-${i}`}
+                                                                    title="Required by the task, not on this profile"
+                                                                    className="text-[8px] sm:text-[9px] bg-slate-500/5 text-slate-500 px-1.5 py-0.5 rounded-sm border border-dashed border-slate-500/30 font-bold uppercase shadow-xs"
+                                                                >
+                                                                    {skill}
+                                                                </span>
+                                                            ),
+                                                        )}
                                                     </div>
                                                 </div>
                                                 <div className="text-right shrink-0">
@@ -175,6 +204,41 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
                                                     style={{ width: `${result.match_score}%` }}
                                                 />
                                             </div>
+
+                                            {/* Skoru olusturan dort bilesen. Motor bunlari
+                                                zaten donduruyor; gostermek, rakamin nereden
+                                                geldigini kullanicinin dogrulayabilmesi demek.
+                                                Agirliklarla carpilip toplandiklarinda
+                                                yukaridaki yuzdeyi verirler. */}
+                                            {result.explanation?.components && (
+                                                <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[8px] sm:text-[9px] text-slate-500 font-bold uppercase tracking-tighter">
+                                                    <span title="Share of the task's required skills this person has">
+                                                        Coverage{' '}
+                                                        {toPercent(
+                                                            result.explanation.components.coverage,
+                                                        )}
+                                                    </span>
+                                                    <span title="How their level compares with the level the task asks for">
+                                                        Level{' '}
+                                                        {toPercent(
+                                                            result.explanation.components
+                                                                .proficiency_fit,
+                                                        )}
+                                                    </span>
+                                                    <span title="How far the matched skills are from expiring">
+                                                        Fresh{' '}
+                                                        {toPercent(
+                                                            result.explanation.components.freshness,
+                                                        )}
+                                                    </span>
+                                                    <span title="Text similarity between task and profile - a tie-breaker only">
+                                                        Text{' '}
+                                                        {toPercent(
+                                                            result.explanation.components.text_sim,
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            )}
                                         </Link>
                                     );
                                 })}

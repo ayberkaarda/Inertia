@@ -9,15 +9,19 @@ Two request shapes are accepted on the same endpoint:
            "skills":[{"id":5,"name":"react","proficiency_level":3,...}],
            "badges":[...]}], "max_candidates": null}
 
-They are normalized to one flat internal form (`ScoringUser`) before scoring.
+They are normalized to the engine's internal form (`ScoringTask`,
+`ScoringUser`) before scoring.
 
-FIELDS THE ENGINE DOES NOT READ YET - `complexity_level`,
-`min_required_level`, `proficiency_level`, `expires_at`, `tasks_completed`,
-`required_skills`, `max_candidates` - are accepted, validated and logged so
-the Laravel client can start sending them today, but they are deliberately
-NOT fed into the score. Consuming them is Faz 3C's job, gated behind the
-measurement harness of Faz 3B; wiring them in now would change scores with
-nothing in place to tell an improvement from a regression.
+WHAT THE ENGINE READS, AS OF FAZ 3C: `description`, `complexity_level`,
+`required_skills[].name`, `required_skills[].min_required_level`,
+`skills[].name`, `skills[].proficiency_level`, `skills[].expires_at`,
+`badges[].name`, `badges[].expires_at`. Everything on that list used to be
+accepted, logged and discarded.
+
+STILL ACCEPTED AND NOT ACTED ON: `tasks_completed` (a count of finished
+work is a seniority signal, not a fit signal, and nothing measures it yet)
+and `max_candidates` (the engine returns every candidate; truncation is the
+caller's decision to make).
 """
 
 from __future__ import annotations
@@ -27,9 +31,10 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-# Hard ceilings. A single request is a synchronous TF-IDF fit over the whole
-# corpus, so an unbounded `users` list is a trivially cheap way to pin a
-# worker. Pydantic enforces this before any of our code runs.
+# Hard ceilings. Scoring is linear in candidates x skills and runs
+# synchronously in the request, so an unbounded `users` list is a trivially
+# cheap way to pin a worker. Pydantic enforces this before any of our code
+# runs.
 MAX_USERS = 1000
 MAX_SKILLS_PER_USER = 500
 MAX_TASK_DESCRIPTION_CHARS = 20_000
@@ -46,7 +51,13 @@ class _Payload(BaseModel):
 
 
 class RequiredSkill(_Payload):
-    """A skill the task asks for. NOT used by the engine yet (Faz 3C)."""
+    """A skill the task asks for, at the level it asks for it.
+
+    When a task carries any of these they are authoritative: the engine
+    computes coverage against exactly this list and does not go looking for
+    more skills in the description. An empty list means the description is
+    all there is, and the engine extracts what it can from the text.
+    """
 
     skill_id: int | None = None
     name: str
@@ -134,34 +145,94 @@ class RecommendRequest(_Payload):
         return self.task_description
 
 
+class MatchedSkill(BaseModel):
+    """One skill that actually earned score, and at what level."""
+
+    name: str
+    user_level: int | None
+    required_level: int
+    fresh: bool
+
+
+class ScoreComponents(BaseModel):
+    """The four terms of the convex combination. Each is in [0, 1]."""
+
+    coverage: float = Field(ge=0.0, le=1.0)
+    proficiency_fit: float = Field(ge=0.0, le=1.0)
+    freshness: float = Field(ge=0.0, le=1.0)
+    text_sim: float = Field(ge=0.0, le=1.0)
+
+
+class Explanation(BaseModel):
+    """Why this candidate got this number.
+
+    `matched_skills` holds the intersection with what the task asked for -
+    not, as before Faz 3C, the candidate's entire skill list regardless of
+    whether any of it was relevant. `components` are the raw terms, so the
+    score can be recomputed from the response with the weights the envelope
+    reports.
+    """
+
+    matched_skills: list[MatchedSkill]
+    missing_skills: list[str]
+    components: ScoreComponents
+
+
 class Recommendation(BaseModel):
-    """One scored candidate. Field ORDER is part of the wire contract."""
+    """One scored candidate. Field ORDER is part of the wire contract.
+
+    `match_score` is a 0-100 fit index: the convex combination in [0, 1],
+    expressed as a percentage. It is NOT a probability of success and must
+    not be presented as one - see docs/MATCHING.md, "Calibration".
+    """
 
     user_id: int
     name: str
-    match_score: float
+    match_score: float = Field(ge=0.0, le=100.0)
     matched_skills: list[str]
+    explanation: Explanation
 
 
 class RecommendResponse(BaseModel):
     """The response envelope. Field ORDER is part of the wire contract.
 
-    `task` and `engine` are optional because the no-candidates short circuit
-    returns `{"recommendations": []}` and nothing else. That asymmetry is
-    pre-existing observable behavior pinned by a test, so it is reproduced
-    exactly rather than tidied up.
+    `task`, `engine`, `weights` and `required_skills` are optional because
+    the no-candidates short circuit returns `{"recommendations": []}` and
+    nothing else. That asymmetry is pre-existing observable behavior pinned
+    by a test, so it is reproduced exactly rather than tidied up.
     """
 
     task: str | None = None
     engine: str | None = None
+    weights: dict[str, float] | None = None
+    required_skills: list[str] | None = None
     recommendations: list[Recommendation]
 
 
 class SkillTaxonomyHealth(BaseModel):
-    """Taxonomy facts reported by /healthz."""
+    """Taxonomy facts reported by /healthz.
+
+    Faz 3D replaced `rows` with three counts. `rows` was the line count of an
+    11-row CSV, and a line count is not a fact anyone can act on: it went up
+    when a row was added and said nothing about whether the matcher could
+    recognise anything. The alias table is now the only taxonomy, so the
+    report describes it in the terms that decide whether matching works.
+
+      concepts       canonical skills the matcher knows
+      surface_forms  spellings that resolve to one of them, canonicals
+                     included - this is the number that collapses to
+                     something tiny when a table half-loads
+      domains        distinct field labels in use (frontend, backend, ...)
+
+    A truncated or wrong-shaped table is visible from outside the process as
+    a collapsed `surface_forms`, which is what `rows` was meant to give and
+    never did.
+    """
 
     loaded: bool
-    rows: int
+    concepts: int
+    surface_forms: int
+    domains: int
     path: str
 
 

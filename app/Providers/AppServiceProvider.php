@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Observers\DashboardCacheObserver;
 use App\Policies\CardPolicy;
+use App\Services\AiEngine\RosterCache;
 use App\Services\Dashboard\DashboardCache;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,11 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         $this->registerDashboardCacheInvalidation();
+
+        // Öneri motoruna giden aday listesinin önbelleği. Neyin roster'ı
+        // bayatlattığını bilen tek yer RosterCache olduğu için tetikleyici
+        // listesi orada duruyor; burası yalnızca kayıt noktası.
+        RosterCache::registerInvalidation($this->app->make(RosterCache::class));
 
         // 1. Sprint Oluşturma İzni (Sadece Admin)
         // Not: Observer görebilir ama oluşturamaz, o yüzden burası admin kalabilir.

@@ -1,0 +1,216 @@
+# Skill alias table - the vocabulary the matcher is allowed to recognise.
+#
+# WHY THIS FILE EXISTS
+# Before Faz 3C the engine decided that a task word matched a candidate by
+# asking `word in " ".join(user.skills)` - a SUBSTRING test. "java" matched
+# "javascript", "go" matched "mongodb", "css" matched "tailwind css" (that
+# one by luck rather than design). Substring matching is not a lookup, it is
+# a coincidence detector.
+#
+# The replacement is this table: a closed set of canonical concepts, each
+# with the surface forms people actually type for it. Matching is exact, on
+# whole tokens or whole multi-word phrases, against this table. If a form is
+# not listed, it does not match - which is a bug report against this file,
+# not against the scorer, and is fixed by adding a line here.
+#
+# WHY NOT EMBEDDINGS
+# ~60 concepts. A sentence-transformer would add a 90 MB model, a warm-up
+# cost and a class of failure nobody can debug ("why did it think Redis was
+# 30% Kafka?") in order to answer a question a dictionary answers exactly.
+# When this table passes a few hundred concepts and starts missing forms
+# faster than they can be added, that trade changes. It has not yet.
+#
+# SHAPE
+#   skills: <canonical name>: [alias, alias, ...]
+#   domains: <domain>: [canonical name, ...]
+# The canonical name is itself always a valid form; it does not need to be
+# repeated in its own alias list. A concept listed under `domains` also
+# contributes that domain to the TF-IDF corpus and to the profile document.
+# Ones that do not are still matched - a concept with no domain is no longer
+# worth zero, it simply adds no domain token.
+#
+# THIS FILE IS THE ONLY TAXONOMY THE ENGINE LOADS
+# Until Faz 3D the domain of a concept came from a separate 11-row CSV
+# (`extended_skill_task_assignment.csv`), which the service refused to start
+# without and which was never committed to the repository - so a fresh clone
+# could not boot the engine at all. Its `weight` column had already stopped
+# entering the score in Faz 3C; its `category` column had not, and it is
+# preserved here verbatim (see `domains` below).
+#
+# NORMALISATION (applied to this file, to task text and to skill names alike)
+#   lowercase -> apply `symbol_forms` -> non-word characters become spaces
+#   -> runs of whitespace collapse to one.
+# So "React.js" and "react js" are the same form, and "API'si" tokenises to
+# "api si", which is what makes the Turkish apostrophe suffix ("Laravel'de",
+# "React'i") fall away on its own. Suffixes written WITHOUT the apostrophe
+# ("Reactte") are not handled and would need an alias.
+
+version: 1
+
+# Replacements applied to the raw lowercased text BEFORE punctuation is
+# stripped, for the handful of names where the punctuation IS the name.
+# Without these, "c#" would normalise to the bare token "c" and ".net" to
+# "net" - which is an ordinary Turkish word ("net" = clear) and would fire
+# on prose.
+symbol_forms:
+    'c#': csharp
+    'c++': cpp
+    'f#': fsharp
+    '.net': dotnet
+    'ci/cd': cicd
+
+# Forms that are only trusted when they arrive as DECLARED data - a
+# candidate's skill row or a task's required_skills entry - and never when
+# scraped out of free-form task prose. Every one of them is an ordinary
+# English or Turkish word, so reading them out of a sentence produces
+# confident nonsense ("go to the dashboard" is not a Golang task).
+text_ambiguous:
+    - go
+    - rust
+    - swift
+    - dart
+
+skills:
+    # --- frontend ---------------------------------------------------------
+    javascript: [js, ecmascript, java script, vanilla js]
+    typescript: [ts]
+    react: [reactjs, react js]
+    vue: [vuejs, vue js]
+    angular: [angularjs, angular js]
+    svelte: [sveltejs, svelte kit, sveltekit]
+    nextjs: [next js, next.js]
+    html: [html5]
+    css: [css3]
+    tailwind css: [tailwind, tailwindcss]
+    bootstrap: []
+    sass: [scss]
+    jquery: []
+    redux: [redux toolkit]
+    inertia: [inertiajs, inertia js]
+    livewire: []
+    vite: []
+    webpack: []
+
+    # --- backend ----------------------------------------------------------
+    php: []
+    laravel: []
+    symfony: []
+    python: []
+    django: []
+    flask: []
+    fastapi: [fast api]
+    java: [jvm]
+    spring boot: [springboot, spring]
+    kotlin: []
+    csharp: [c sharp]
+    dotnet: [asp net, aspnet, dotnet core, net core]
+    go: [golang, go lang]
+    ruby: []
+    rails: [ruby on rails, ror]
+    rust: []
+    cpp: [cplusplus]
+    nodejs: [node js, node]
+    express: [expressjs, express js]
+    graphql: []
+    rest api: [rest, restful, restful api]
+    websocket: [websockets, web socket, socket io, socketio]
+    microservices: [microservice, mikroservis]
+
+    # --- data -------------------------------------------------------------
+    mysql: []
+    postgresql: [postgres, psql]
+    mongodb: [mongo]
+    redis: []
+    elasticsearch: [elastic search]
+    sqlite: []
+    sql: []
+    rabbitmq: [rabbit mq]
+    kafka: [apache kafka]
+
+    # --- devops -----------------------------------------------------------
+    docker: [dockerfile, docker compose]
+    kubernetes: [k8s]
+    nginx: []
+    linux: []
+    git: []
+    github actions: [github action]
+    cicd: [ci cd, continuous integration, continuous delivery]
+    jenkins: []
+    terraform: []
+    ansible: []
+    aws: [amazon web services]
+    azure: [microsoft azure]
+    gcp: [google cloud, google cloud platform]
+    prometheus: []
+    grafana: []
+
+    # --- data science / ml ------------------------------------------------
+    pandas: []
+    numpy: []
+    scikit learn: [sklearn, scikit-learn]
+    tensorflow: []
+    pytorch: [torch]
+    machine learning: [makine ogrenmesi, makine ogrenimi]
+    nlp: [natural language processing, dogal dil isleme]
+
+    # --- mobile -----------------------------------------------------------
+    flutter: []
+    dart: []
+    react native: [reactnative]
+    swift: [swiftui]
+    android: []
+    ios: []
+
+    # --- testing / quality ------------------------------------------------
+    pytest: []
+    phpunit: []
+    pest: []
+    jest: []
+    playwright: []
+    cypress: []
+    selenium: []
+
+    # --- design / process -------------------------------------------------
+    figma: []
+    ui ux: [ux, ui design, ux design, kullanici deneyimi]
+    scrum: []
+    agile: [cevik]
+    jira: []
+
+# ---------------------------------------------------------------------------
+# DOMAINS - the field a concept belongs to.
+# ---------------------------------------------------------------------------
+# A concept's domain is appended to its document in the TF-IDF corpus and to
+# the profile document of anyone who holds it. That is the whole of its
+# effect, and it is what lets a `vue` profile pick up a little similarity to
+# a task about `frontend` WITHOUT that ever becoming a skill match. Domain is
+# a tie-breaker input (w4 = 0.10), never a coverage input.
+#
+# WHY ONLY ELEVEN CONCEPTS ARE LISTED
+# These eleven rows and these exact domain names are the `category` column of
+# the retired `extended_skill_task_assignment.csv`, carried over BYTE FOR
+# BYTE. Retiring that file is therefore provably a no-op on every score - the
+# golden records did not move by a thousandth, which is the point: a file can
+# be deleted in one change or the numbers it fed can be changed in another,
+# but not both at once, or neither is reviewable.
+#
+# The gap is real and is a known inconsistency, not a design: `mysql` carries
+# a `database` token and `postgresql` does not, because a hand-written sample
+# file happened to list one and not the other. Filling in the remaining 79
+# concepts was measured during Faz 3D - it moves 9 of 15 golden scores by at
+# most 1.2 points out of 100 and changes NO ranking - and was deliberately
+# left out of a phase whose mandate is the data layer, not the score. It
+# belongs in a phase that is allowed to move the numbers.
+#
+# Domain names are also the vocabulary of the Laravel `skills.domain` column
+# (see database/seeders/SkillSeeder.php). That column is a DIFFERENT axis
+# from `skills.category`, which is 'hard'/'soft'; a skill has both.
+#
+# Rules enforced at load time: every name listed must be a canonical skill
+# above, and no concept may appear under two domains.
+domains:
+    frontend: [react, vue, angular, javascript, tailwind css]
+    backend: [laravel, php]
+    data science: [python]
+    database: [mysql, redis]
+    devops: [docker]

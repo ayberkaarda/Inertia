@@ -136,7 +136,8 @@ def test_healthz_needs_no_signature() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["taxonomy"]["rows"] > 0
+    assert body["taxonomy"]["concepts"] > 0
+    assert body["taxonomy"]["surface_forms"] >= body["taxonomy"]["concepts"]
 
 
 def test_docs_and_openapi_need_no_signature() -> None:

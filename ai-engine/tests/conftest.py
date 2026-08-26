@@ -35,7 +35,6 @@ TEST_SECRET = "test-secret-do-not-use-in-any-real-environment"
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
 
 os.environ["AI_ENGINE_SECRET"] = TEST_SECRET
-os.environ.setdefault("TAXONOMY_PATH", str(SERVICE_ROOT / "extended_skill_task_assignment.csv"))
 os.environ.setdefault("LOG_LEVEL", "WARNING")
 
 # Imported after the environment is set: app.core.security has no import-time

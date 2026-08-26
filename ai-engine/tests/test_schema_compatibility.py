@@ -2,7 +2,20 @@
 
 The Laravel client is migrating from the flat legacy payload to the
 structured one. During the migration both are on the wire at once, so the
-only acceptable difference between them is the shape - never the score.
+only acceptable difference between them is the SHAPE - two payloads carrying
+the same information must produce the same answer.
+
+WHAT CHANGED IN FAZ 3C. Until 3C the structured payload's extra fields
+(proficiency, expiry, complexity, required skills) were accepted and thrown
+away, so "same shape, same information" and "same shape, more information"
+were the same test and both demanded byte-identical answers. The engine now
+reads those fields, so the two questions have split:
+
+  * a structured payload carrying NOTHING the legacy one lacks must still
+    answer identically - that is the migration guarantee, and it is the
+    first test below;
+  * a structured payload carrying MORE must answer differently, or the
+    fields are decorative - that is the second.
 """
 
 from __future__ import annotations
@@ -29,7 +42,7 @@ LEGACY_PAYLOAD: dict[str, Any] = {
 }
 
 # Same candidates, same skills, same order - expressed in the structured
-# shape and carrying every field the engine does not consume yet.
+# shape and carrying every field the engine consumes.
 STRUCTURED_PAYLOAD: dict[str, Any] = {
     "task": {
         "description": DESCRIPTION,
@@ -76,49 +89,98 @@ STRUCTURED_PAYLOAD: dict[str, Any] = {
 }
 
 
-def test_legacy_and_structured_payloads_produce_identical_responses() -> None:
+# The structured payload stripped back to exactly what the legacy one can
+# express: names, and nothing else.
+EQUIVALENT_PAYLOAD: dict[str, Any] = {
+    "task": {"description": DESCRIPTION},
+    "users": [
+        {
+            "id": 1,
+            "name": "Ada",
+            "skills": [{"name": "react"}, {"name": "javascript"}, {"name": "tailwind css"}],
+            "badges": [],
+        },
+        {
+            "id": 2,
+            "name": "Cobol Dev",
+            "skills": [{"name": "cobol"}, {"name": "fortran"}],
+            "badges": [],
+        },
+    ],
+}
+
+
+def test_the_two_shapes_agree_when_they_carry_the_same_information() -> None:
     """Byte-identical, not merely equal scores.
 
-    If normalization dropped a skill, reordered one, or changed its casing,
-    `matched_skills` (echoed verbatim) would differ even when the numbers
-    happened to line up.
+    This is the migration guarantee: a client that moves from the flat array
+    to the object form, without filling in any of the new fields, must see
+    no change at all. If normalization dropped a skill, reordered one, or
+    changed its casing, `matched_skills` and the explanation would differ
+    even when the numbers happened to line up.
     """
     legacy = client.post(RECOMMEND_URL, json=LEGACY_PAYLOAD)
-    structured = client.post(RECOMMEND_URL, json=STRUCTURED_PAYLOAD)
+    structured = client.post(RECOMMEND_URL, json=EQUIVALENT_PAYLOAD)
 
     assert legacy.status_code == 200
     assert structured.status_code == 200
     assert structured.content == legacy.content
 
 
-def test_fields_the_engine_does_not_use_yet_do_not_move_the_score() -> None:
-    """Faz 3A accepts proficiency/expiry/complexity and ignores them.
+def test_the_fields_the_structured_shape_adds_do_move_the_score() -> None:
+    """Faz 3C consumes proficiency, complexity and the task's requirements.
 
-    This test is the guard rail on that promise: flipping every unused field
-    to a different value must not change a single byte of the answer. When
-    Faz 3C starts consuming them, this test is expected to fail - and that
-    failure is the signal that the behavior change landed where it was meant
-    to, rather than leaking in early.
+    The inverse of a Faz 3A test that demanded these fields change NOTHING
+    ("when Faz 3C starts consuming them, this test is expected to fail - and
+    that failure is the signal that the behavior change landed"). It failed.
+    Rewritten to demand the opposite, because a field that is accepted,
+    documented and inert is worse than one that is absent: the client pays
+    to send it and the response implies it was used.
     """
     baseline = client.post(RECOMMEND_URL, json=STRUCTURED_PAYLOAD)
 
-    altered: dict[str, Any] = {
+    demanding: dict[str, Any] = {
         "task": {
             **STRUCTURED_PAYLOAD["task"],
-            "complexity_level": 1,
-            "required_skills": [],
+            "complexity_level": 5,
+            "required_skills": [{"skill_id": 1, "name": "react", "min_required_level": 5}],
         },
         "users": [
             {
                 **user,
-                "skills": [
-                    {**skill, "proficiency_level": 1, "tasks_completed": 0}
-                    for skill in user["skills"]
-                ],
+                "skills": [{**skill, "proficiency_level": 1} for skill in user["skills"]],
             }
             for user in STRUCTURED_PAYLOAD["users"]
         ],
-        "max_candidates": 1,
+    }
+
+    response = client.post(RECOMMEND_URL, json=demanding)
+
+    assert response.status_code == 200
+    assert response.content != baseline.content
+
+    # Specifically: the same candidate, asked for more than they have, is
+    # worth less than when they were asked for what they had.
+    before = {r["user_id"]: r["match_score"] for r in baseline.json()["recommendations"]}
+    after = {r["user_id"]: r["match_score"] for r in response.json()["recommendations"]}
+    assert after[1] < before[1]
+
+
+def test_tasks_completed_still_does_not_move_the_score() -> None:
+    """The one candidate field 3C deliberately left inert.
+
+    A count of finished tasks is a seniority signal, not a fit signal, and
+    nothing in the harness measures whether it predicts anything. It stays
+    accepted and unused until something does.
+    """
+    baseline = client.post(RECOMMEND_URL, json=STRUCTURED_PAYLOAD)
+
+    altered: dict[str, Any] = {
+        **STRUCTURED_PAYLOAD,
+        "users": [
+            {**user, "skills": [{**skill, "tasks_completed": 999} for skill in user["skills"]]}
+            for user in STRUCTURED_PAYLOAD["users"]
+        ],
     }
 
     response = client.post(RECOMMEND_URL, json=altered)

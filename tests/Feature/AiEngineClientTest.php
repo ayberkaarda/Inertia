@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Card;
+use App\Models\Skill;
 use App\Models\User;
 use App\Services\AiEngine\AiEngineBadResponseException;
 use App\Services\AiEngine\AiEngineClient;
 use App\Services\AiEngine\AiEngineUnavailableException;
 use App\Services\AiEngine\CircuitBreaker;
+use App\Services\AiEngine\RosterCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\DB;
@@ -628,6 +630,339 @@ class AiEngineClientTest extends TestCase
         // + oturum/kimlik sorguları. İkinci bir "önerilen kullanıcıları yeniden
         // çek" sorgusu ARTIK YOK; dönen zenginleştirme aynı koleksiyondan yapılıyor.
         $this->assertLessThanOrEqual(7, $withNine, "Beklenenden fazla sorgu: {$withNine}.");
+    }
+
+    // =====================================================================
+    // 7. Roster önbelleği ve ön filtre (Faz 3D)
+    // =====================================================================
+
+    /**
+     * Global anahtar şemasının DAYANDIĞI VARSAYIM, test hâline getirilmiş.
+     *
+     * RosterCache anahtarı kullanıcı kimliği TAŞIMIYOR ve bu yalnızca aday
+     * havuzu isteği atana göre değişmediği sürece doğru. Havuz bir gün
+     * workspace'e, role ya da görünürlüğe göre daraltılırsa bu test kırmızıya
+     * döner — ve o an yapılacak şey testi gevşetmek değil, anahtara kapsamı
+     * eklemektir, yoksa ilk çağıranın gördüğü liste herkese servis edilir.
+     */
+    public function test_the_roster_is_identical_regardless_of_who_asks(): void
+    {
+        $this->seedCandidates(3);
+
+        $alice = User::factory()->create(['role' => 'user']);
+        $bob = User::factory()->create(['role' => 'admin']);
+
+        $bodies = [];
+        foreach ([$alice, $bob] as $caller) {
+            $this->flushRoster();
+            $this->fakeOk();
+
+            $this->actingAs($caller)->postJson('/api/v1/ai/recommendations', [
+                'task_description' => 'Write the ingestion worker',
+            ])->assertOk();
+
+            Http::assertSent(function (ClientRequest $request) use (&$bodies): bool {
+                $decoded = json_decode($request->body(), true);
+                $bodies[] = $decoded['users'];
+
+                return true;
+            });
+        }
+
+        $this->assertSame(
+            $bodies[0],
+            $bodies[1],
+            'Aday listesi isteği atana göre DEĞİŞMEMELİ; değişiyorsa RosterCache anahtarı kullanıcı bazlı olmak zorunda.'
+        );
+    }
+
+    public function test_a_second_recommendation_serves_the_roster_from_cache(): void
+    {
+        $this->fakeOk();
+        $this->seedCandidates(5);
+        $caller = User::factory()->create();
+
+        $this->flushRoster();
+
+        $cold = $this->measureQueries($caller);
+        $warm = $this->measureQueries($caller);
+
+        // Düşen üç sorgu: users + user_skill/skills + badge_user/badges.
+        $this->assertSame(
+            3,
+            $cold - $warm,
+            "Önbellek tam olarak üç sorgu düşürmeli (users, user_skill/skills, badge_user/badges). Soğuk: {$cold}, sıcak: {$warm}."
+        );
+    }
+
+    public function test_granting_a_skill_invalidates_the_roster(): void
+    {
+        $this->fakeOk();
+        [$skillId] = $this->seedCandidates(3);
+        $caller = User::factory()->create();
+
+        $this->flushRoster();
+        $cold = $this->measureQueries($caller);
+        $warm = $this->measureQueries($caller);
+        $this->assertLessThan($cold, $warm, 'Önbellek hiç ısınmamış; testin geri kalanı anlamsız.');
+
+        // Pivot yazması: HİÇBİR Eloquent model olayı üretmez, yalnızca
+        // RosterCache'teki DB::listen katmanı görebilir.
+        $newcomer = User::factory()->create();
+        DB::table('user_skill')->insert([
+            'user_id' => $newcomer->id,
+            'skill_id' => $skillId,
+            'proficiency_level' => 3,
+            'tasks_completed' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $afterGrant = $this->measureQueries($caller);
+
+        $this->assertGreaterThan(
+            $warm,
+            $afterGrant,
+            'Yetenek atandıktan sonraki istek SOĞUK olmalı; pivot yazması önbelleği düşürmemiş.'
+        );
+    }
+
+    public function test_renaming_a_skill_invalidates_the_roster(): void
+    {
+        $this->fakeOk();
+        [$skillId] = $this->seedCandidates(3);
+        $caller = User::factory()->create();
+
+        $this->flushRoster();
+        $cold = $this->measureQueries($caller);
+        $warm = $this->measureQueries($caller);
+        $this->assertLessThan($cold, $warm, 'Önbellek hiç ısınmamış; testin geri kalanı anlamsız.');
+
+        // Model yazması: observer katmanının kapsadığı yol. Yetenek adı
+        // gövdeye birebir gittiği için bu gerçekten bayatlatır.
+        Skill::query()->findOrFail($skillId)->update(['name' => 'golang']);
+
+        $afterRename = $this->measureQueries($caller);
+
+        $this->assertGreaterThan(
+            $warm,
+            $afterRename,
+            'Yetenek adı değiştikten sonraki istek SOĞUK olmalı; observer önbelleği düşürmemiş.'
+        );
+    }
+
+    public function test_below_the_threshold_every_candidate_is_sent(): void
+    {
+        $this->fakeOk();
+        $this->seedCandidates(3);
+
+        // Gerekli yeteneği KİMSE tutmuyor; eşiğin altında olduğumuz için
+        // yine de herkes gitmeli — ön filtre bu ölçekte hiç devreye girmez.
+        $card = $this->makeCard();
+        $cobolId = DB::table('skills')->insertGetId([
+            'name' => 'cobol', 'category' => 'hard', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('card_skill')->insert([
+            'card_id' => $card->id, 'skill_id' => $cobolId,
+            'min_required_level' => 3, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $caller = User::factory()->create();
+        $this->flushRoster();
+
+        $this->actingAs($caller)->postJson('/api/v1/ai/recommendations', [
+            'task_description' => 'Maintain the mainframe',
+            'card_id' => $card->id,
+        ])->assertOk();
+
+        Http::assertSent(function (ClientRequest $request): bool {
+            $sent = json_decode($request->body(), true)['users'];
+            $this->assertGreaterThan(3, count($sent), 'Eşiğin altında hiçbir aday elenmemeli.');
+
+            return true;
+        });
+    }
+
+    public function test_above_the_threshold_only_candidates_holding_a_required_skill_are_sent(): void
+    {
+        $this->fakeOk();
+
+        $wanted = DB::table('skills')->insertGetId([
+            'name' => 'rust', 'category' => 'hard', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $unwanted = DB::table('skills')->insertGetId([
+            'name' => 'cobol', 'category' => 'hard', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // Eşiğin (150) ÜSTÜNE çıkacak kadar aday; yalnızca 5'i aranan
+        // yeteneği tutuyor.
+        $rows = [];
+        foreach ($this->bulkUsers(160) as $index => $userId) {
+            $rows[] = [
+                'user_id' => $userId,
+                'skill_id' => $index < 5 ? $wanted : $unwanted,
+                'proficiency_level' => 4,
+                'tasks_completed' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+        DB::table('user_skill')->insert($rows);
+
+        $card = $this->makeCard();
+        DB::table('card_skill')->insert([
+            'card_id' => $card->id, 'skill_id' => $wanted,
+            'min_required_level' => 3, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $caller = User::factory()->create();
+        $this->flushRoster();
+
+        $this->actingAs($caller)->postJson('/api/v1/ai/recommendations', [
+            'task_description' => 'Port the parser to Rust',
+            'card_id' => $card->id,
+            'max_candidates' => 5,
+        ])->assertOk();
+
+        Http::assertSent(function (ClientRequest $request): bool {
+            $sent = json_decode($request->body(), true)['users'];
+
+            $this->assertCount(5, $sent, 'Yalnızca aranan yeteneği tutan adaylar gönderilmeliydi.');
+            foreach ($sent as $entry) {
+                $names = array_column($entry['skills'], 'name');
+                $this->assertContains('rust', $names);
+            }
+
+            return true;
+        });
+    }
+
+    public function test_the_prefilter_falls_back_to_the_full_pool_when_nobody_matches(): void
+    {
+        $this->fakeOk();
+
+        $unwanted = DB::table('skills')->insertGetId([
+            'name' => 'cobol', 'category' => 'hard', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $wanted = DB::table('skills')->insertGetId([
+            'name' => 'rust', 'category' => 'hard', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // Eşiğin üstünde aday var ama HİÇBİRİ aranan yeteneği tutmuyor.
+        $rows = [];
+        foreach ($this->bulkUsers(160) as $userId) {
+            $rows[] = [
+                'user_id' => $userId, 'skill_id' => $unwanted,
+                'proficiency_level' => 4, 'tasks_completed' => 0,
+                'created_at' => now(), 'updated_at' => now(),
+            ];
+        }
+        DB::table('user_skill')->insert($rows);
+
+        $card = $this->makeCard();
+        DB::table('card_skill')->insert([
+            'card_id' => $card->id, 'skill_id' => $wanted,
+            'min_required_level' => 3, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $caller = User::factory()->create();
+        $this->flushRoster();
+
+        $this->actingAs($caller)->postJson('/api/v1/ai/recommendations', [
+            'task_description' => 'Port the parser to Rust',
+            'card_id' => $card->id,
+        ])->assertOk();
+
+        Http::assertSent(function (ClientRequest $request): bool {
+            $sent = json_decode($request->body(), true)['users'];
+
+            // "Kimse tam uymuyor ama en yakınları bunlar" cevabı, boş
+            // listeden iyidir: ön filtre bir optimizasyon, iş kuralı değil.
+            $this->assertGreaterThan(150, count($sent), 'Hiç eşleşme yoksa tam havuza dönülmeliydi.');
+
+            return true;
+        });
+    }
+
+    // ---------------------------------------------------------------------
+    // Roster testlerinin yardımcıları
+    // ---------------------------------------------------------------------
+
+    private function flushRoster(): void
+    {
+        app(RosterCache::class)->flush();
+    }
+
+    /**
+     * Tek sorguda N kullanıcı. Factory döngüsü 160 kullanıcıda testi
+     * saniyelerce yavaşlatırdı ve burada ölçülen şey kullanıcı oluşturma
+     * değil, gövdenin nasıl daraltıldığı.
+     *
+     * @return list<int>
+     */
+    private function bulkUsers(int $count): array
+    {
+        $rows = [];
+        for ($i = 0; $i < $count; $i++) {
+            $rows[] = [
+                'name' => 'Bulk '.$i,
+                'email' => 'bulk-'.$i.'-'.uniqid().'@example.test',
+                'password' => bcrypt('secret'),
+                'role' => 'user',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+        DB::table('users')->insert($rows);
+
+        /** @var list<int> $ids */
+        $ids = DB::table('users')->where('name', 'like', 'Bulk %')->pluck('id')->all();
+
+        return $ids;
+    }
+
+    /**
+     * @return array{0:int,1:int} [skillId, badgeId]
+     */
+    private function seedCandidates(int $count): array
+    {
+        $skillId = DB::table('skills')->insertGetId([
+            'name' => 'go', 'category' => 'hard', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $badgeId = DB::table('badges')->insertGetId([
+            'name' => 'Go', 'category' => 'backend', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        for ($i = 0; $i < $count; $i++) {
+            $u = User::factory()->create();
+            DB::table('user_skill')->insert([
+                'user_id' => $u->id, 'skill_id' => $skillId,
+                'proficiency_level' => 4, 'tasks_completed' => 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('badge_user')->insert([
+                'user_id' => $u->id, 'badge_id' => $badgeId,
+                'last_earned_at' => now(), 'expires_at' => null,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        return [$skillId, $badgeId];
+    }
+
+    private function measureQueries(User $caller): int
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->actingAs($caller)->postJson('/api/v1/ai/recommendations', [
+            'task_description' => 'Write the ingestion worker',
+        ])->assertOk();
+
+        $count = count(DB::getQueryLog());
+        DB::flushQueryLog();
+
+        return $count;
     }
 
     /**

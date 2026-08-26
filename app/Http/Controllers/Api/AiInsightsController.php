@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AiRecommendationResource;
 use App\Models\Card;
+use App\Models\Skill;
 use App\Models\User;
 use App\Services\AiEngine\AiEngineBadResponseException;
 use App\Services\AiEngine\AiEngineClient;
 use App\Services\AiEngine\AiEngineException;
 use App\Services\AiEngine\RecommendationPayloadBuilder;
+use App\Services\AiEngine\RosterCache;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +34,26 @@ class AiInsightsController extends Controller
     public function __construct(
         private readonly AiEngineClient $aiEngine,
         private readonly RecommendationPayloadBuilder $payloadBuilder,
+        private readonly RosterCache $rosterCache,
     ) {}
+
+    /**
+     * Ön filtrenin devreye girdiği aday sayısı eşiği.
+     *
+     * Neden 150 — ölçümle, sezgiyle değil (bkz. docs/MATCHING.md,
+     * "Performance"): 100 sahte kullanıcıyla uçtan uca istek ~ölçülen süre
+     * içinde tamamlanıyor ve bunun ezici çoğunluğu HTTP + JSON, skorlama
+     * değil. Bu ölçekte ön filtre net bir kayıp: gövdeyi küçültmek için
+     * fazladan bir sorgu atar, kazandığı milisaniye ölçüm gürültüsünün
+     * altında kalır ve motoru gereksizce daraltır.
+     *
+     * Eşik, gövdenin taşımaya başladığı yerde duruyor. 150 aday × ~10
+     * yetenek, JSON'da yüz kilobaytlar mertebesinde bir istek gövdesi
+     * demek; asıl maliyet orada, skorlamanın kendisinde değil. Motorun sert
+     * tavanı 1000 aday (MAX_USERS), yani eşik tavanın epey altında ve
+     * havuzun tavana dayanması ihtimalinden ÖNCE devreye giriyor.
+     */
+    private const PREFILTER_THRESHOLD = 150;
 
     /**
      * AI Insights Ana Sayfa Verileri
@@ -209,6 +230,79 @@ class AiInsightsController extends Controller
     }
 
     /**
+     * Havuzu, görevin istediği yeteneklerden EN AZ BİRİNE sahip adaylara indirir.
+     *
+     * NE ZAMAN ÇALIŞIR — üç koşul birden:
+     *   1. Havuz PREFILTER_THRESHOLD'u aşıyor. Altındaysa filtre net kayıp:
+     *      kazanacağı milisaniye ölçüm gürültüsünün altında (bkz. sabitin
+     *      açıklaması ve docs/MATCHING.md "Performance").
+     *   2. Görevin KÜRATE EDİLMİŞ bir yetenek listesi var (card_skill).
+     *      Serbest metinde filtre uygulanamaz: hangi yeteneklerin istendiğini
+     *      metinden çıkaran taksonomi motorda, Laravel'de değil. Burada
+     *      tahmin yürütmek, iki yerde iki farklı eşleştirici tutmak olurdu.
+     *   3. Filtre sonucu, motorun döndürmesi beklenen aday sayısını
+     *      karşılıyor (aşağıdaki taban kontrolü).
+     *
+     * NEDEN SONUÇLARI DEĞİŞTİRMEZ
+     * Gerekli yeteneklerin hiçbirine sahip olmayan bir adayın coverage,
+     * proficiency_fit ve freshness bileşenleri TANIM GEREĞİ sıfırdır; geriye
+     * yalnızca text_sim kalır, ağırlığı 0.10. Yani böyle bir aday 10 puanın
+     * üstüne çıkamaz, en az bir eşleşmesi olan aday ise coverage'dan tek
+     * başına en az 50/n puan alır. Eleyip elemenin sıralamanın tepesini
+     * değiştirmediği yer burası.
+     *
+     * ...AMA BİR İSTİSNA VAR, VE ONU ELEMİYORUZ
+     * Hiç kimse gerekli yeteneklere sahip değilse, filtre havuzu BOŞALTIR ve
+     * motor `{"recommendations": []}` döner — oysa filtresiz hâlde düşük
+     * puanlı da olsa bir liste dönerdi. "Kimse tam uymuyor ama en yakınları
+     * bunlar" cevabı, "cevap yok"tan iyidir. Bu yüzden filtre sonucu
+     * beklenen aday sayısını karşılamıyorsa TAM HAVUZA geri dönülür; ön
+     * filtre bir optimizasyondur, bir iş kuralı değil.
+     *
+     * @param  array<int, array<string, mixed>>  $roster
+     * @return array<int, array<string, mixed>>
+     */
+    private function prefilter(array $roster, ?Card $card, ?int $maxCandidates): array
+    {
+        if (count($roster) <= self::PREFILTER_THRESHOLD || $card === null) {
+            return $roster;
+        }
+
+        $required = $card->requiredSkills
+            ->map(fn (Skill $skill): string => mb_strtolower(trim((string) $skill->name)))
+            ->filter()
+            ->all();
+
+        if ($required === []) {
+            return $roster;
+        }
+
+        $required = array_flip($required);
+
+        $matching = array_values(array_filter(
+            $roster,
+            static function (array $entry) use ($required): bool {
+                foreach ((array) ($entry['skills'] ?? []) as $skill) {
+                    $name = mb_strtolower(trim((string) ($skill['name'] ?? '')));
+                    if ($name !== '' && isset($required[$name])) {
+                        return true;
+                    }
+                }
+
+                return false;
+            },
+        ));
+
+        // Taban: motordan kaç aday isteniyorsa en az o kadarı kalmalı.
+        // max_candidates verilmediyse çağıran tüm listeyi bekliyor demektir;
+        // o durumda filtre yalnızca hiç kimseyi elemediğinde değil, en az
+        // bir aday bıraktığında kabul edilir.
+        $floor = $maxCandidates ?? 1;
+
+        return count($matching) >= $floor ? $matching : $roster;
+    }
+
+    /**
      * Öneri isteğinin doğrulaması.
      *
      * task_description sözleşmesi DEĞİŞMEDİ. card_id ve max_candidates
@@ -246,23 +340,32 @@ class AiInsightsController extends Controller
     {
         $taskDescription = (string) $request->input('task_description');
 
-        // TEK sorguda tüm kullanıcılar + pivot verisi. skills/badges eager
-        // yüklenir (3 sorgu: users + user_skill/skills + badge_user/badges);
-        // sorgu sayısı kullanıcı sayısıyla BÜYÜMEZ.
-        $users = User::with(['skills', 'badges'])->get();
-
         $cardId = $request->input('card_id');
         $card = is_numeric($cardId)
             ? Card::with('requiredSkills')->find((int) $cardId)
             : null;
 
         $maxCandidates = $request->input('max_candidates');
+        $maxCandidates = is_numeric($maxCandidates) ? (int) $maxCandidates : null;
+
+        // ÖNBELLEK: aday listesi isteği atana göre DEĞİŞMEDİĞİ için tek,
+        // kimlik taşımayan anahtarla saklanıyor — gerekçesi ve o gerekçenin
+        // testi RosterCache'te. Sıcak yolda üç sorgu birden düşüyor
+        // (users + user_skill/skills + badge_user/badges) ve payload kurulumu
+        // da atlanıyor, çünkü önbellekte duran şey gövdenin kendisi.
+        $roster = $this->rosterCache->remember(
+            fn (): array => $this->payloadBuilder->roster(
+                // TEK sorguda tüm kullanıcılar + pivot verisi. skills/badges
+                // eager yüklenir; sorgu sayısı kullanıcı sayısıyla BÜYÜMEZ.
+                User::with(['skills', 'badges'])->get()
+            ),
+        );
 
         $payload = $this->payloadBuilder->build(
             $taskDescription,
-            $users,
+            $this->prefilter($roster, $card, $maxCandidates),
             $card,
-            is_numeric($maxCandidates) ? (int) $maxCandidates : null,
+            $maxCandidates,
         );
 
         try {
@@ -278,30 +381,42 @@ class AiInsightsController extends Controller
         /** @var array<int, mixed> $recommendations */
         $recommendations = array_values((array) ($aiData['recommendations'] ?? []));
 
-        // 2. YAPAY ZEKADAN DÖNERKEN: UI için Skills ve Badges'i tekrar ayır.
-        // Kullanıcılar yukarıda zaten yüklendi; ikinci bir sorgu atmıyoruz.
-        $usersDb = $users->keyBy('id');
+        // 2. YAPAY ZEKADAN DÖNERKEN: yalnızca UI'ın ihtiyaç duyduğu rozetleri ekle.
+        //
+        // Faz 3C: burası eskiden motorun `matched_skills` alanını KULLANICININ
+        // TÜM YETENEK LİSTESİYLE eziyordu. İki ayrı sorun birdendi:
+        //   - Motorun cevabı zaten sahteydi (aynı listeyi geri döndürüyordu),
+        //     bu yüzden ezmek fark ettirmiyordu; skoru 0 olan adayın bile
+        //     "eşleşen yetenekleri" doluydu.
+        //   - Motor artık GERÇEK kesişimi döndürüyor. Onu ezmek, arayüzde
+        //     görünen gerekçeyi skorun hesaplandığı veriden koparırdı.
+        // Bu yüzden `matched_skills` ve `explanation` motordan geldiği gibi
+        // geçer; Laravel yalnızca rozetleri ekler, çünkü rozetler eşleşmenin
+        // değil profilin bir parçası ve motor onları ayrı döndürmüyor.
+        // Roster yukarıda zaten elimizde; ikinci bir sorgu atmıyoruz.
+        $rosterById = [];
+        foreach ($roster as $entry) {
+            if (is_array($entry) && isset($entry['id'])) {
+                $rosterById[(int) $entry['id']] = $entry;
+            }
+        }
 
         foreach ($recommendations as &$rec) {
             if (! is_array($rec)) {
                 continue;
             }
 
-            $user = $usersDb->get($rec['user_id'] ?? null);
+            $entry = $rosterById[(int) ($rec['user_id'] ?? 0)] ?? null;
 
-            if ($user) {
-                $actualSkills = $user->skills->pluck('name')->toArray();
-                $actualBadges = $user->badges->pluck('name')->toArray();
+            if ($entry !== null) {
+                $actualBadges = array_column((array) ($entry['badges'] ?? []), 'name');
 
-                // Eğer ikisi de boşsa Rookie rozetini bas
-                if (empty($actualSkills) && empty($actualBadges)) {
-                    $rec['matched_skills'] = [];
-                    $rec['badges'] = ['🛡️ Rookie', '🌱 Fast Learner'];
-                } else {
-                    // Değilse gerçek verileri ata
-                    $rec['matched_skills'] = $actualSkills;
-                    $rec['badges'] = $actualBadges;
-                }
+                // Profilinde hiç veri olmayan kullanıcı için arayüz etiketi.
+                // Bunlar bir EŞLEŞME iddiası değil, boş profilin görsel
+                // karşılığıdır; skorun hesabına girmez.
+                $rec['badges'] = $actualBadges === [] && ((array) ($entry['skills'] ?? [])) === []
+                    ? ['🛡️ Rookie', '🌱 Fast Learner']
+                    : $actualBadges;
             }
         }
         unset($rec);

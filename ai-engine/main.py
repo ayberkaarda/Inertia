@@ -25,7 +25,8 @@ from app.core.logging import configure_logging
 from app.middleware.hmac_auth import HmacAuthMiddleware
 from app.middleware.request_id import RequestIdMiddleware
 from app.routers import health, matching
-from app.services.taxonomy import load_taxonomy
+from app.services.aliases import load_vocabulary, phrase_count
+from app.services.scoring import build_engine
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +34,27 @@ logger = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the ASGI app.
 
-    Raises `TaxonomyError` if the skill taxonomy CSV is missing or malformed.
+    Raises `AliasError` if the skill alias table is missing or malformed.
     That is intentional: the service cannot score anything without it, so it
-    refuses to start rather than serving nonsense from generated sample data.
+    refuses to start rather than matching nothing at all while reporting
+    itself healthy.
+
+    Faz 3D removed the second startup load. The service used to also require
+    an 11-row taxonomy CSV that was never committed to the repository, so a
+    fresh clone could not boot at all; its only remaining contribution to the
+    score - the `category` column - now lives in the alias table as
+    `domains`, and there is one taxonomy instead of two.
     """
     settings = settings or get_settings()
     configure_logging(settings.log_level)
 
-    taxonomy = load_taxonomy(settings.taxonomy_path)
+    vocabulary = load_vocabulary(settings.skill_aliases_path)
+
+    # Startup work, done once: this fits the TF-IDF vocabulary over the skill
+    # corpus. Before 3C the vectorizer was fitted PER REQUEST over the
+    # candidate pool, which cost a fit on every call and made each
+    # candidate's score depend on who else was in the request.
+    engine = build_engine(vocabulary)
 
     application = FastAPI(
         title="Inertia AI Talent Matrix Engine",
@@ -52,7 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     application.state.settings = settings
-    application.state.taxonomy = taxonomy
+    application.state.vocabulary = vocabulary
+    application.state.engine = engine
     application.state.started_at = time.monotonic()
 
     # Added last => runs first. Order matters: the correlation id must be
@@ -68,12 +83,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.error(
             "AI_ENGINE_SECRET is not set: every signed route will return 401. "
             "Set it in the environment; no development fallback secret exists.",
-            extra={"taxonomy_rows": int(len(taxonomy))},
+            extra={"skill_concepts": len(vocabulary.canonical_names)},
         )
     else:
         logger.info(
             "ai-engine started",
-            extra={"taxonomy_rows": int(len(taxonomy)), "engine_version": ENGINE_VERSION},
+            extra={
+                "engine_version": ENGINE_VERSION,
+                "skill_concepts": len(vocabulary.canonical_names),
+                "skill_forms": len(vocabulary.forms),
+                "skill_domains": len(vocabulary.domain_names),
+                "multi_word_forms": phrase_count(list(vocabulary.forms)),
+                "weights": engine.weights.as_dict(),
+            },
         )
 
     return application

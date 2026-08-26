@@ -31,19 +31,37 @@ use Illuminate\Support\Collection;
 class RecommendationPayloadBuilder
 {
     /**
+     * Aday listesini gövde biçimine çevirir — ÖNBELLEĞE GİREN parça budur.
+     *
+     * `build()`'den ayrıldı çünkü gövdenin iki yarısının ömrü farklı: aday
+     * listesi isteği atana ve göreve göre DEĞİŞMEZ (bkz. RosterCache), görev
+     * tarafı ise her istekte farklıdır. Ayırmadan önbelleğe almak, görev
+     * metnini de anahtara koymak ya da her görev için ayrı bir kopya tutmak
+     * demekti; ikisi de önbelleği anlamsızlaştırırdı.
+     *
      * @param  Collection<int, User>  $users  skills ve badges ilişkileri ÖNCEDEN
      *                                        yüklenmiş olmalı (N+1 koruması).
+     * @return array<int, array<string, mixed>>
+     */
+    public function roster(Collection $users): array
+    {
+        return $users->map(fn (User $user): array => $this->user($user))->values()->all();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $roster  roster() çıktısı —
+     *                                                    önbellekten gelmiş olabilir.
      * @return array<string, mixed>
      */
     public function build(
         string $taskDescription,
-        Collection $users,
+        array $roster,
         ?Card $card = null,
         ?int $maxCandidates = null,
     ): array {
         return [
             'task' => $this->task($taskDescription, $card),
-            'users' => $users->map(fn (User $user): array => $this->user($user))->values()->all(),
+            'users' => array_values($roster),
             'max_candidates' => $maxCandidates,
         ];
     }

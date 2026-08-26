@@ -21,16 +21,22 @@ router = APIRouter(tags=["health"])
 def healthz(request: Request) -> HealthResponse:
     """Report taxonomy size, engine version, uptime and whether signing is configured."""
     state = request.app.state
-    taxonomy_rows = int(len(state.taxonomy))
+    vocabulary = state.vocabulary
     return HealthResponse(
         status="ok",
         engine=ENGINE_NAME,
         engine_version=ENGINE_VERSION,
         uptime_seconds=round(time.monotonic() - state.started_at, 3),
+        # Reported off the loaded vocabulary rather than off the file, so the
+        # numbers describe what the process is actually matching with. If the
+        # table ever half-loads, `surface_forms` collapses and that is visible
+        # here without shelling into the container.
         taxonomy=SkillTaxonomyHealth(
             loaded=True,
-            rows=taxonomy_rows,
-            path=str(state.settings.taxonomy_path),
+            concepts=len(vocabulary.canonical_names),
+            surface_forms=len(vocabulary.forms),
+            domains=len(vocabulary.domain_names),
+            path=str(state.settings.skill_aliases_path),
         ),
         # False here means every signed route is returning 401. Surfaced so a
         # broken deployment is visible from the outside instead of looking
