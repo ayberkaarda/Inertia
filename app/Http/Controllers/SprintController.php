@@ -70,6 +70,7 @@ class SprintController extends Controller
             $request->sprintName(),
             $request->endDate(),
             $request->requiredSkill(),
+            $request->user()?->id,
         );
 
         return redirect()->route('sprints.index');

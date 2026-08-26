@@ -35,8 +35,12 @@ class Card extends Model
         'position', 'complexity_level', 'estimated_hours', 'actual_hours', 'version', 'sprint_id', 'is_completed',
     ];
 
+    // 'due_date' cast'i KALDIRILDI: cards tablosunda boyle bir kolon hic
+    // olmadi (ne create_cards_table'da ne sonraki hicbir migration'da) ve
+    // uygulamanin baska hicbir yerinde adi gecmiyordu. Var olmayan bir
+    // kolona cast tanimlamak sessizce yaniltici: modele bakan "kartin bir
+    // teslim tarihi var" saniyor. Kolon eklenirse cast de geri gelir.
     protected $casts = [
-        'due_date' => 'date',
         'is_completed' => 'boolean',
     ];
 

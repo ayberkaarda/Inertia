@@ -44,7 +44,7 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbBoards = [], dbA
                                 <thead>
                                     <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/5">
                                         <th className="pb-3 pl-2">Board Name</th>
-                                        <th className="pb-3 text-center">AI Health</th>
+                                        <th className="pb-3 text-center">Complexity Balance</th>
                                         <th className="pb-3 text-left">Complexity</th>
                                     </tr>
                                 </thead>
@@ -58,7 +58,7 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbBoards = [], dbA
                                                 {board.name}
                                             </td>
                                             <td className="py-3 sm:py-4 text-center text-xs sm:text-sm font-black text-emerald-400">
-                                                %{board.match}
+                                                %{board.balance}
                                             </td>
                                             <td className="py-3 sm:py-4 pr-3">
                                                 <div className="flex items-center gap-2 sm:gap-3">

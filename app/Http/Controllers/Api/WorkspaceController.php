@@ -45,13 +45,21 @@ class WorkspaceController extends Controller
                 // Bu sprinte ait görevlerin ortalama zorluğunu al (Görev yoksa 0)
                 $avgSprintComplexity = round($sprint->tasks()->avg('complexity_level')) ?: 0;
 
-                // Dinamik AI Match Skoru: Sprint zorluğu ortalama bir seviyeye (ör: 7)
-                // ne kadar yakınsa eşleşme o kadar yüksektir. (Gerçek veriden türetilir)
-                $matchScore = max(0, 100 - (abs($avgSprintComplexity - 7) * 10));
+                // COMPLEXITY BALANCE (eski adiyla "AI Match / AI Health").
+                //
+                // Burada AI yok: deger tek bir aritmetik ifadeden geliyor -
+                // sprint gorevlerinin ORTALAMA complexity_level'i referans
+                // seviye 7'den ne kadar sapiyorsa endeks o kadar dusuyor.
+                // Girdi tek bir kolon (cards.complexity_level), model yok,
+                // AI motoruna cagri yok. "AI" etiketi olculmemis bir zekayi
+                // olculmus gibi gosteriyordu; metrik duruyor, adi gercege
+                // uyduruldu. Anahtar da 'match' -> 'balance' oldu, cunku
+                // "match" bir esleme oldugu izlenimini veriyordu.
+                $balanceIndex = max(0, 100 - (abs($avgSprintComplexity - 7) * 10));
 
                 return [
                     'name' => $sprint->name,
-                    'match' => $matchScore,
+                    'balance' => $balanceIndex,
                     'complexity' => $avgSprintComplexity,
                 ];
             });
