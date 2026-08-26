@@ -30,9 +30,10 @@ Devam eden çalışma: hobi/portfolyo seviyesindeki kod tabanını production-gr
 | **3D** | Veri katmanı ve ölçekleme (S) | ✅ tamamlandı |
 | **4** | Realtime & chat: read-receipt çift tetikleme, kanal sıkılaştırma | ✅ tamamlandı |
 | **5** | Vault: kota, audit log, yetim dosya temizliği, `SprintFile::$fillable`, indirme throttle'ı (`file_type` bir bulgu değildi, geri çekildi — bkz. `docs/AUDIT.md` C-5) | ✅ tamamlandı |
+| **6** | Gözlemlenebilirlik: yapılandırılmış JSON loglama + uçtan uca `request_id`, derin health-check ucu, `.env.example` kod-karşı denetimi, prod imaj doğrulaması, hata izleme kararı | ✅ tamamlandı |
 | **7** | Dokümantasyon: README, `docs/ARCHITECTURE.md`, ADR'ler, TS migrasyonunun tamamlanması, bileşen bölme | ⬜ bekliyor |
 
-> Faz 6 (Docker + gözlemlenebilirlik) bölündü: Docker kısmı ortam engeli olduğu için Faz -1'e çekildi, loglama/health-check kısmı Faz 7 ile birleşti.
+> Faz 6 (Docker + gözlemlenebilirlik) bölündü: Docker kısmı ortam engeli olduğu için Faz -1'e çekildi; loglama / health-check / `.env.example` denetimi Faz 6 başlığıyla ayrıca tamamlandı (bkz. Karar 8).
 
 ---
 
@@ -170,6 +171,87 @@ Her iki observer da açık transaction varsa fiziksel silmeyi `DB::afterCommit`'
 
 Denetim, `file_type`'ın "içerik yerine uzantıdan" türetildiğini söylüyordu. Ölçüldü ve doğru değil: `UploadedFile::extension()` → `FileHelpers::extension()` → `guessExtension()` → `MimeTypes::getExtensions($this->getMimeType())`, yani **içerikten sniff edilen** MIME'den türüyor. İstemcinin verdiği uzantı `clientExtension()` olurdu ve o kullanılmıyor. Değişiklik yapılmadı; AUDIT girdisi düzeltilmeli.
 
+### 8. Faz 6 — gözlemlenebilirlik
+
+**8.1 — Korelasyon kimliği tek bir yerde yaşıyor: `Context`.**
+
+Sorun ölçüldü, varsayılmadı: `AiEngineClient` giden isteğe `X-Request-Id` koyuyordu ama kimliği `request()->header(...)`'dan **kendi** türetiyordu. Sonuç, kulağa doğru gelen ama işe yaramayan bir durumdu — FastAPI log'unda görünen kimlik, aynı çağrıyı anlatan Laravel satırlarının hiçbirinde yoktu; kuyrukta ise HTTP isteği olmadığı için her seferinde **yeni** bir uuid üretiliyor, işi doğuran isteğin izi tamamen kopuyordu.
+
+Kimlik artık `App\Logging\RequestId` üzerinden, Laravel'in **Context** deposunda ve **gizli (hidden)** olarak tutuluyor. İki ayrı gerekçe:
+
+- **Gizli, çünkü** Context'in kendi log processor'ı *görünür* veriyi her kaydın `extra`'sına kopyalıyor. Görünür tutsaydık aynı değer hem `extra` içinde hem `RequestIdProcessor`'ın üst seviyeye taşıdığı alanda, yani iki yerde iki kez dururdu ve tüketicinin hangisine güveneceğini söyleyen hiçbir şey olmazdı.
+- **Context, çünkü** Laravel'in kuyruk yüküne serileştirip işçide geri çözdüğü tek depo o (`ContextServiceProvider`: `Queue::createPayloadUsing` + `JobProcessing` dinleyicisi), ve gizli veri de görünür veriyle birlikte taşınıyor. Yani **bir web isteğinin dağıttığı iş, o isteğin kimliğiyle koşuyor** ve bunun için tek satır taşıma kodu yazmıyoruz. Depo seçiminin bütün gerekçesi bu bedavalık.
+
+**Kuyruk için ikinci yarı:** devralacak kimliği olmayan iş (scheduler, artisan, yeniden başlatma sonrası retry) sonsuza kadar `-` ile loglardı. `bootstrap/app.php` içindeki `booted` kancası bu durumda işin **kendi uuid'sini** bağlıyor: zaten benzersiz, işin denemeleri boyunca sabit, ve `failed_jobs` satırına yazılan değerin ta kendisi — yani hata kaydıyla log satırları karşılıklı aranabilir hâle geliyor. Kanca `AppServiceProvider`'da değil `booted`'da, çünkü framework'ün kendi `JobProcessing` dinleyicisinden **sonra** koşması şart; önce koşsaydı hydrate işlemi bizim yazdığımızı silerdi.
+
+**HTTP sınırı:** `AssignRequestId` global yığının **başına** ekleniyor (`web` grubuna değil). Grup kapsamlı bir kayıt `/up` ve `/health`'i — yani bir operatörün ilk baktığı istekleri — kimliksiz bırakırdı; ilk sırada koşmak ise oturum, CSRF veya Inertia middleware'i içindeki bir hatanın bile isimlendirilebilir bir isteğe bağlanmasını sağlıyor.
+
+Gelen başlık **onarılmıyor, doğrulanıyor**: yalnızca yazdırılabilir ASCII, boş değil, ≤128 karakter. Uzunluk tavanı ai-engine'in 200'ünün **altında** bilerek: Laravel'in kabul edip ilettiği hiçbir kimlik karşı tarafta reddedilemez, dolayısıyla iki log akışındaki kimlik "biri kabul etti diğeri etmedi" diye ayrışamaz. Uzun bir kimlik **kırpılmıyor, reddediliyor** — kırpılmış bir değer çağıranın hiç kullanmadığı ve arayamayacağı bir şeydir, ama yine de başarılı korelasyon gibi görünür; yenisini üretmek kopukluğu yanıt başlığında görünür kılıyor.
+
+**8.2 — JSON formatı: ai-engine ile AYNI şekil, ama bağlam iç içe.**
+
+`App\Logging\JsonFormatter` satır başına bir JSON nesnesi yazıyor ve anahtarları `ai-engine/app/core/logging.py` ile birebir aynı: `timestamp`, `level`, `logger`, `request_id`, `message`. İki servis tek bir kimlikle birlikte okunuyor; ayrışan anahtar adlarının bedeli sorgu zamanında, sonsuza kadar ödenir.
+
+Bilerek ayrıştığımız tek nokta: ai-engine `extra=` anahtarlarını üst seviyeye düzleştiriyor, biz Laravel `context`'ini `context` altında **iç içe** tutuyoruz. Laravel bağlamı çağıran tarafından veriliyor ve rutin olarak `message`, `level`, `exception` gibi anahtarlar taşıyor; düzleştirmek tek bir `Log::info()` çağrısının kaydın kendi zarfını ezmesine izin verirdi. İç içe olması bunu **yapısal olarak** imkânsız kılıyor (testle bağlandı).
+
+Kanal seçimi ortamdan türüyor: `LOG_FORMAT` yoksa `APP_ENV=production` iken `json`, aksi hâlde `text`. Sabit bir varsayılan iki yönde de sessiz başarısız olur — üretimde okunabilir log, ancak biri sorgulamaya kalkınca; yerelde JSON, ancak biri okumaya kalkınca fark edilir. `LOG_STACK` açıkça yazıldığında kazanıyor, çünkü kanalları doğrudan isimlendiren daha özgül talimat o; konteynerler tam olarak bunu kullanıp **ikisini birden** koşuyor (`single,json`): `docker compose logs` yapılandırılmış akışı okuyor, `storage/logs/laravel.log` insan için okunabilir kalıyor.
+
+`json` kanalı **stderr**'e yazıyor, stdout'a değil: php-fpm işçilerin stdout'unu açılışta kapatıyor (php bug #73886), bu yüzden resmî imajın `docker.conf`'u işçi çıktısını `catch_workers_output = yes` + `decorate_workers_output = no` ile fd 2'ye yönlendiriyor — satırların "child said into stderr:" önekiyle bozulmadan geçmesini sağlayan tam olarak bu ikili.
+
+Okunabilir `single` kanalı `processors` anahtarını okumuyor (o yalnızca `monolog` sürücüsünde var), bu yüzden kimlik oraya bir **`tap`** ile giriyor. Aksi hâlde `request_id` yalnızca JSON'a özgü bir lüks olurdu ve geliştiricinin gerçekten `tail`'lediği dosya, korelasyonu olmayan tek log olarak kalırdı.
+
+**8.3 — Sentry EKLENMEDİ. Gerekçe.**
+
+Karar: `sentry/sentry-laravel` bu projeye **eklenmiyor**. `.env.example`'da yorum satırı hâlinde bir yer tutucu var, kod tarafında hiçbir şey yok.
+
+Değerlendirme:
+
+- **Bugün ne kazandırırdı?** Hiçbir şey. Sağlanmış bir DSN yok, bu depoda bir üretim dağıtım hedefi yok. Sentry'nin somut faydası (gruplanmış istisnalar, sürüm bazlı regresyon takibi, uyarı yönlendirme) yalnızca gerçek bir DSN ve gerçek trafik varken doğuyor.
+- **Ne kadara?** Yeni bir birinci seviye bağımlılık ve onun geçişli bağımlılıkları, PHP 8.4 / Symfony 8'e sabitlenmiş ve daha önce kırılmış bir lock dosyasının üstüne. "DSN boşken no-op" iddiası da bedava değil: paket yine keşfediliyor, servis sağlayıcısı yine boot ediliyor, istisna işleyicisi yine sarılıyor. Sıfır fayda karşılığında yeni bir boot yolu ve yeni bir arıza yüzeyi.
+- **Boşluk gerçekten var mı?** Hayır. Bu faz sonunda uygulama, iki servisi kapsayan tek bir korelasyon kimliğiyle **yapılandırılmış JSON** üretiyor ve konteyner çalışma zamanı bunu zaten topluyor. Hata *raporlaması* bir yönlendirme problemi; stdout + log toplayıcı onu çözüyor.
+- **Yarın pahalıya patlar mı?** Hayır — ve kritik olan bu. Laravel'in `withExceptions(...)` kancası ve log yığını zaten takılabilir dikişler. DSN gerçekten var olduğunda `composer require sentry/sentry-laravel` + tek bir env değişkeni bütün değişiklik. Bu fazda hiçbir şey o kapıyı kapatmıyor.
+
+Yani bu "gerekmiyor" değil, **"henüz karşılığı yok ve ertelemenin maliyeti sıfır"**. Bir DSN sağlandığı gün karar yeniden açılmalı.
+
+**8.4 — `/health`: ayrı bir uç, kimlik doğrulaması yok, gövde redakte.**
+
+Laravel'in `/up`'ına **dokunulmadı**. O bir *liveness* probu ("süreç framework'ü boot edip yanıt verebiliyor mu"), framework onu kendisi kullanıyor, ve veritabanına bağlanan bir liveness probu yeniden başlatma döngüsünün tarifidir.
+
+`/health` farklı soruyu yanıtlıyor: "bu örnek gerçekten trafik karşılayabilir mi". Dört kontrol: `database`, `cache`, `queue`, `ai_engine`.
+
+**Middleware'siz kayıt.** Rota `routes/web.php`'de değil `bootstrap/app.php` içinde tanımlı, çünkü `web` grubunu taşımaması gerekiyor: `web` oturum açıyor, oturum sürücüsü de Redis. Redis'i raporlamak için Redis destekli bir oturum açan uç, sağlık ucu değildir — Redis öldüğü an hiç yanıt vermez ve operatör "redis düştü" yerine "500" öğrenir. Aynı gerekçe `throttle:`'ı da eliyor: hız sınırlayıcı, bu ucun teşhis ettiği cache deposunun üstünde duruyor.
+
+**Kimlik doğrulaması yok — sızıntı kapıda değil KAYNAKTA kapatıldı.** Açık bir sağlık ucuna itiraz gerçek: sağlık çıktısı sürüm, sunucu adı, sürücü adı, tablo/kullanıcı adı geçen istisna metni sızdırır. Ama yanıtı "oturum iste" olamaz, çünkü önemli çağıranların oturumu yok ve hiç olmayacak: konteyner HEALTHCHECK'i, k8s readiness probu, yük dengeleyici, uptime monitörü. Paylaşılan bir token da sorunu yalnızca **taşır** — sağlanacak, döndürülecek ve sızacak bir sır daha, üstelik aceleyle yapılandırılan bir probe'ta ilk atlanan şey odur ve uç yanlış sebeple "sağlıksız" rapor eder.
+
+Bu yüzden gövdede sürüm, sunucu adı, bağlantı dizesi, sürücü adı veya istisna metni **yok**. Kontrol başına yalnızca üç alan: `status`, `critical`, `duration_ms`. Tam teşhis (istisna sınıfı ve mesajı) aynı `request_id` altında **yapılandırılmış loga** yazılıyor: sistemin içindeki operatör okuyabiliyor, internet tarayıcısı okuyamıyor. Geriye kalan tek açıklama "X bileşeni düştü" — ki bu ucun indirgenemez amacı ve iki istek atabilen birinin 200/503 farkından zaten öğrendiğinden fazlası değil.
+
+**Kritiklik.** `database` ve `cache` kritik → 503. `cache` "hız için güzel" olduğundan değil: bu dağıtımda oturum sürücüsü de cache deposu da Redis, yani ölü bir cache arka ucu "kimse giriş yapamaz" demek. `queue` ve `ai_engine` kritik **değil** → 200 + `status: "degraded"`.
+
+`ai_engine` için gerekçe açıkça yazıya geçiyor: `AiEngineClient` motoru zaten opsiyonel muamelesi yapıyor (timeout, retry, devre kesici, önerisiz de render eden arayüz). Motor düştü diye 503 dönmek, yük dengeleyicinin **sapasağlam** web örneklerini bozulan bir **özellik** yüzünden rotasyondan çıkarmasına izin verirdi — özellik kesintisini site kesintisine çeviren tam olarak budur. "Bozulmuş ama hizmet veriyor" durumunun ayrı bir hâl olarak var olmasının bütün sebebi bu.
+
+`queue` kritik değil çünkü işler birikir, senkron istek yolları çalışmaya devam eder; örnekleri rotasyondan çıkarmak birikmiş kuyruğu daha hızlı boşaltmaz, yalnızca kullanıcıya ayrılan kapasiteyi azaltır. (Kuyruk Redis destekli olduğu için gerçek bir Redis kesintisi zaten `cache` üzerinden 503 üretiyor; iki kez saymak yalnızca yanlış isimlendirilmiş bir kuyruk gibi kuyruğa özgü arızalarda 503 tetiklerdi.)
+
+**Zaman bütçesi ve dürüstlük.** Her kontrol kendi `try/catch`'i içinde koşuyor; düşen bir bağımlılık diğerlerinin raporlanmasını engellemiyor — çok kontrollü bir ucun bütün varlık sebebi bu (testle bağlandı, ayrıca canlı doğrulandı). Bütçe sürücü seviyesinde zorlanıyor: veritabanı probu `PDO::ATTR_TIMEOUT` ile **ayrı, kısa ömürlü** bir bağlantı açıyor (uygulamanın bağlantısı bu worker içinde hâlâ açık ve sağlıklı görünürken sunucu gitmiş olabilir), ai-engine çağrısı hem connect hem toplam timeout veriyor.
+
+Bunun **ne kadar sert** olduğu açıkça kayda geçiyor: php-fpm altında bloke olmuş bir soket okuması kesilemez (worker'da pcntl sinyali yok). Sürücünün kendi timeout'unun bulunmadığı yerde bütçe yine ölçülüyor ve aşan kontrol `ok` değil **`timeout`** olarak raporlanıyor — bekleme önlenemese bile yanıt dürüst kalıyor. Canlı ölçüm bunu doğruladı: `docker compose stop redis` sonrası cache 4.1 s, queue 3.9 s sürdü ve ikisi de `timeout` raporlandı; kalan bekleme `REDIS_TIMEOUT` değil, konteyner adının **DNS'te çözülememesi** (`getaddrinfo for redis failed`) — sürücü timeout'unun kapsamadığı tek bileşen. Uç yine de yanıt verdi ve diğer iki kontrolü raporladı.
+
+**Motor probu imzasız.** `/healthz` ai-engine'in `UNSIGNED_PATHS` listesinde ve bu bilinçli: imzalı bir probe "süreç ayakta ama yanlış yapılandırılmış" ile "süreç ölü" durumlarının ikisinde de 401 döner ve bu ayrımı asla yapamaz. Ayrıca motor 200 dönüp `signing_secret_configured: false` raporladığında bunu **down** sayıyoruz — süreç canlı ama her imzalı çağrı 401 alıyor, yani özellik tamamen kapalı; yeşil raporlamak tam bir kesintiyi yeşil bir tikin arkasına saklardı.
+
+**8.5 — `.env.example` koda karşı denetlendi (gözle değil).**
+
+`config/**` altındaki her `env()` çağrısı programatik olarak çıkarıldı ve `.env.example`'daki anahtarlarla diff'lendi. Denetim komutu dosyanın sonuna yazıldı ki tekrarlanabilir olsun.
+
+Sonuç: **201** ayrı anahtar okunuyor, denetim öncesi **71**'i tanımlıydı. Eklenenler (proje boyunca gerçekten kullanılan, ama hiç yazıya geçmemiş olanlar): tüm `VAULT_*` kotaları ve audit anahtarı, `REDIS_TIMEOUT` / `REDIS_QUEUE*` / `REDIS_USERNAME`, `QUEUE_FAILED_DRIVER`, `DB_CHARSET` / `DB_COLLATION` / `MYSQL_ATTR_SSL_CA`, `SESSION_SECURE_COOKIE` / `SESSION_SAME_SITE` / `SESSION_HTTP_ONLY`, `REVERB_SERVER_HOST` / `REVERB_SERVER_PORT` / `REVERB_APP_PING_INTERVAL` / `REVERB_APP_ACTIVITY_TIMEOUT` / `REVERB_SCALING_ENABLED`, `APP_PREVIOUS_KEYS`, `SANCTUM_STATEFUL_DOMAINS`, `INERTIA_*` anahtarları, `LOG_DEPRECATIONS_TRACE` / `LOG_DAILY_DAYS` ve bu fazın kendi `LOG_FORMAT` / `LOG_JSON_STREAM` / `HEALTH_*` anahtarları.
+
+İki anahtar **boş değil, yorumlu** bırakıldı çünkü boş bir değer varsayılanı geri getirmiyor, **eziyor**: `SANCTUM_STATEFUL_DOMAINS=` → `explode(',', '')` → `['']`, yani "hiçbir alan adı stateful değil" ve çerez kimlik doğrulaması sessizce kırılır. `INERTIA_SSR_ENABLED` de aynı sebeple yorumda: projenin henüz vermediği bir kararı dondurmanın anlamı yok.
+
+Kalan **96** anahtar bilerek dışarıda ve bu da dosyaya yazıldı: kullanılmayan sürücülerin (SQS, Beanstalkd, DynamoDB, Pusher, Ably, Postmark, Resend, Papertrail, Memcached detayları, pgsql/sqlsrv bağlantı seçenekleri) ve hiçbir yerde ezilmeyen framework iç ayarlarının anahtarları. Hepsini listelemek, önemli olanları ~100 satır gürültünün altına gömerdi.
+
+**8.6 — Prod imajı doğrulandı.**
+
+`docker build --target prod` başarılı. İmajda dev bağımlılığı **yok** (`pestphp`, `phpunit`, `larastan`, `pint`, `sail`, `breeze`, `mockery`, `collision`, `faker` — hepsi absent; `vendor/bin` yalnızca çalışma zamanı ikilileri barındırıyor), `PHPUnit\Framework\TestCase` autoload'dan **çözülemiyor**, uygulama sınıfları çözülüyor, otomatik yükleyici `--classmap-authoritative` (5787 giriş), `APP_ENV=production` / `APP_DEBUG=false`. Boyut: prod 328 MB, dev 359 MB. Compose'un `dev` hedefine dokunulmadı.
+
+
 ---
 
 ## Bilinen engeller
@@ -190,6 +272,10 @@ Denetim, `file_type`'ın "içerik yerine uzantıdan" türetildiğini söylüyord
 | 12 | **Kullanıcı silinince vault dosyaları yetim kalıyor** — `sprint_files.user_id` de `cascadeOnDelete`; `$user->delete()` satırları veritabanı seviyesinde siliyor ve (Karar 7.3'teki ölçümle aynı sebeple) hiçbir model olayı üretmiyor. Sprint yolunun aksine bunun için ebeveyn tarafında bir observer YOK — yalnızca yetim tarayıcı görüyor, o da varsayılan kuru çalışmada. | Açık — `User` modeli bu fazın sahipliği dışında |
 | 13 | **`/dropbox` sayfasında vault DIŞI bir N+1** — sayfa yanıtındaki sorgu sayısı sprint sayısıyla artıyor; kaynak kota değil, `User::$appends` (`developer_title`, `talent_score`). Serialize edilen her yükleyici için rozet sorguları atılıyor. Vault agregasyonunun kendisi sabit sorgu sayısında (testle bağlandı). | Açık — `User` modeli geneli ilgilendiriyor |
 | 14 | **AUDIT C-5 yanlış bir bulgu** — `file_type` içerikten sniff edilen MIME'den türüyor (Karar 7.5). | `docs/AUDIT.md` düzeltilmeli |
+| 15 | **Redis düştüğünde `/health` bütçesini aşıyor** — kalan bekleme sürücü timeout'undan değil, konteyner adının DNS'te çözülememesinden geliyor (`getaddrinfo for redis failed`, ~4 sn). Uç yine yanıt veriyor ve kontrolü dürüstçe `timeout` raporluyor, ama 2 sn'lik bütçe bu yolda zorlanamıyor. PHP-fpm altında bloke soket okumasını kesecek bir mekanizma yok. | Kabul edilen ödünleşim; gerçek çözüm ayrı bir probe süreci olurdu |
+| 16 | **`request_id` yalnızca uygulama katmanında** — nginx erişim logu ve Reverb kendi satırlarına bu kimliği koymuyor. Bir isteğin izi Laravel'de başlıyor; nginx tarafındaki 4xx/5xx'ler korele edilemiyor. | Açık — nginx log_format değişikliği gerektirir |
+| 17 | **Konsol komutları `-` ile logluyor** — artisan komutları bir iş dağıtmadıkları sürece korelasyon kapsamı açmıyor (ai-engine'in startup satırlarıyla aynı davranış). Kuyruk işleri kapsanıyor, komutlar kapsanmıyor. | Kabul edilen tasarım |
+| 18 | **Hata izleme servisi yok** — Sentry bilinçli olarak eklenmedi (Karar 8.3). Bugün istisnalar yalnızca yapılandırılmış logda; gruplama, sürüm bazlı regresyon takibi ve uyarı yönlendirme yok. | Kabul edilen karar; bir DSN sağlandığında yeniden açılmalı |
 
 ---
 
