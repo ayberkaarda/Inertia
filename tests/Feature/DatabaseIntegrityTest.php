@@ -156,12 +156,20 @@ class DatabaseIntegrityTest extends TestCase
     }
 
     /**
-     * badge_user'ın composite anahtarı 2026_05_04_093542_create_final_badge_pivot_tables
-     * içinde amaçlanmış ama `if (! Schema::hasTable('badge_user'))` koşulu yüzünden
-     * hiç uygulanmamıştı (tablo daha önce create_badges_table tarafından
-     * oluşturulmuştu). Bu test o niyetin artık gerçekten yürürlükte olduğunu tutuyor.
+     * badge_user BİLEREK unique DEĞİL — ve bu test o durumu görünür tutuyor.
+     *
+     * Denetimin tespiti doğru: composite anahtar hiç uygulanmamış (bkz.
+     * 2026_08_26_090100_add_unique_constraints_to_pivot_tables docblock'u).
+     * Ama mükerrer (user_id, badge_id) satırı burada kaza değil, yürürlükteki
+     * davranış: Api\TalentMatrixController learning path öğelerini
+     * `badge->id.'-'.$historyIndex` ile numaralandırıyor, yani aynı rozetin
+     * birden çok kez kazanılabildiğini VARSAYIYOR.
+     *
+     * Dolayısıyla bu test bir iddia değil, bir İŞARET: gün gelip "aynı rozet tek
+     * satır, last_earned_at güncellenir" kararı verilirse bu test kırmızıya döner
+     * ve karar bilinçli olarak buradan geçer — sessizce kaymaz.
      */
-    public function test_badge_user_rejects_duplicate_pair(): void
+    public function test_badge_user_still_allows_duplicate_pairs_by_design(): void
     {
         $user = User::factory()->create();
         $badgeId = $this->makeBadge();
@@ -176,9 +184,9 @@ class DatabaseIntegrityTest extends TestCase
         ];
 
         DB::table('badge_user')->insert($row);
-
-        $this->expectException(UniqueConstraintViolationException::class);
         DB::table('badge_user')->insert($row);
+
+        $this->assertSame(2, DB::table('badge_user')->where('user_id', $user->id)->count());
     }
 
     // ------------------------------------------------------------------

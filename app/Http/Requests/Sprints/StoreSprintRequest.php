@@ -34,4 +34,25 @@ class StoreSprintRequest extends FormRequest
             'required_skill' => 'nullable|string|max:255',
         ];
     }
+
+    public function sprintName(): string
+    {
+        return (string) $this->validated('name');
+    }
+
+    public function endDate(): string
+    {
+        return (string) $this->validated('end_date');
+    }
+
+    /**
+     * Kolon NOT NULL degil ama tum okuyucular metin bekliyor; alan
+     * gonderilmediginde null donup varsayilani Action belirliyor.
+     */
+    public function requiredSkill(): ?string
+    {
+        $value = $this->validated('required_skill');
+
+        return $value === null ? null : (string) $value;
+    }
 }

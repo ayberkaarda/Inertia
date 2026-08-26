@@ -30,9 +30,11 @@ export default function Dashboard({ auth }) {
 
     const fetchDashboardStats = () => {
         axios
-            .get('/dashboard-stats')
+            // Sürümlenmiş JSON API. Yanıt gövdesi API Resource zarfı
+            // kullanır: yük `data` anahtarının altındadır.
+            .get('/api/v1/dashboard')
             .then((response) => {
-                setStats((prev) => ({ ...prev, ...response.data }));
+                setStats((prev) => ({ ...prev, ...response.data.data }));
             })
             .catch((error) => console.error('Sync Error:', error));
     };

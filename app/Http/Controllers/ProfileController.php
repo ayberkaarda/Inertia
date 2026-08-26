@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use DateTimeZone;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,9 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            // Saat dilimi seçimi için geçerli IANA kimlikleri. Doğrulama tarafındaki
+            // `timezone` kuralı da aynı listeye bakar.
+            'timezones' => DateTimeZone::listIdentifiers(),
         ]);
     }
 

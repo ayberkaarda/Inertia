@@ -1,12 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import Sidebarheader from '@/Layouts/SidebarHeaderLayout';
+import { formatTime } from '@/utils/datetime';
 import axios from 'axios';
 
 export default function Room({ auth, conversation, messages, receiver }) {
     const [messagesList, setMessagesList] = useState(messages);
     const [newMessage, setNewMessage] = useState('');
     const messagesEndRef = useRef(null);
+
+    // Sunucu ham UTC damgası gönderir; saatler kullanıcının saat diliminde
+    // gösterilir, tercih yoksa tarayıcınınkine düşülür.
+    const timeZone = auth?.user?.timezone;
 
     const receiverAvatar = receiver.avatar
         ? `/storage/${receiver.avatar}`
@@ -66,16 +71,10 @@ export default function Room({ auth, conversation, messages, receiver }) {
                 body: tempMessage,
             });
 
-            // 🌟 ANLIK TİK KAYBOLMA İLACI: Gelen verinin zaman formatını burada taş gibi sabitliyoruz
-            const currentLocalTime = new Date().toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-            });
-
             const freshMessage = {
                 ...response.data,
-                // Eğer backend'den time alanı boş veya eksik dönerse anlık tarayıcı saatini (17:39) çakıyoruz
-                time: response.data.time || currentLocalTime,
+                // Backend created_at göndermezse (beklenmedik durum) anlık saati kullan.
+                created_at: response.data.created_at || new Date().toISOString(),
                 read_at: response.data.read_at || null, // İlk saniyede kesinlikle tek gri tik kalması için
             };
 
@@ -186,11 +185,10 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                         </div>
 
                                         <span className="text-[9px] sm:text-[10px] text-slate-500 mt-1 sm:mt-1.5 font-bold tracking-widest uppercase flex items-center gap-1.5 select-none">
-                                            {msg.time ||
-                                                new Date(msg.created_at).toLocaleTimeString([], {
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                })}
+                                            {/* created_at ham UTC damgası. `msg.time` yalnızca
+                                                geriye dönük uyum için duruyor: bu prop şeklini
+                                                bekleyen çağıranlar/testler kırılmasın. */}
+                                            {formatTime(msg.created_at, timeZone) || msg.time}
 
                                             {/* 🌟 WHATSAPP STİLİ DİNAMİK TİK SİSTEMİ */}
                                             {isMe &&

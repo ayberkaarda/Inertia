@@ -13,21 +13,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $read_at
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
- * @property-read string $time
  * @property-read \App\Models\Conversation $conversation
  * @property-read \App\Models\User $sender
  */
 class Message extends Model
 {
     protected $fillable = ['conversation_id', 'sender_id', 'body', 'read_at'];
-
-    // Mesajlar Inertia (React) tarafına giderken tarih formatı siberpunk/okunabilir olsun
-    protected $appends = ['time'];
-
-    public function getTimeAttribute()
-    {
-        return $this->created_at->format('H:i');
-    }
 
     public function conversation(): BelongsTo
     {

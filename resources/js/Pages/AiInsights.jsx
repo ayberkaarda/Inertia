@@ -24,13 +24,17 @@ export default function AiInsights({ auth, dbTalent = [], dbProjects = [] }) {
         setCurrentPage(1); // Yeni aramada her zaman 1. sayfaya dön
 
         try {
-            const response = await axios.post('/api/ai/recommendations', {
+            // Sürümlenmiş JSON API. Yanıt gövdesi API Resource zarfı
+            // kullanır: yük `data` anahtarının altındadır.
+            const response = await axios.post('/api/v1/ai/recommendations', {
                 task_description: taskDescription,
             });
-            setAiResults(response.data.recommendations);
+            setAiResults(response.data.data.recommendations);
         } catch (err) {
+            // Sürümlenmiş uçlar hataları RFC 7807 (problem+json) ile
+            // döndürür; okunabilir mesaj `detail` alanındadır.
             setError(
-                err.response?.data?.error ||
+                err.response?.data?.detail ||
                     'Yapay Zeka motoruyla iletişim kurulurken bir hata oluştu.',
             );
         } finally {

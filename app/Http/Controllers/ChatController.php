@@ -39,8 +39,9 @@ class ChatController extends Controller
                         'avatar' => $otherUser->avatar,
                     ],
                     'last_message' => $lastMessage ? $lastMessage->body : 'No messages yet...',
-                    // Uygulama timezone'u ayarlandığı için sadece diffForHumans yeterli
-                    'time' => $lastMessage ? $lastMessage->created_at->diffForHumans() : '',
+                    // Ham UTC damgası; göreli/yerel gösterim istemcide, kullanıcının
+                    // saat diliminde yapılır (resources/js/utils/datetime.js).
+                    'last_message_at' => $lastMessage ? $lastMessage->created_at->toISOString() : null,
                 ];
             });
 
@@ -74,13 +75,9 @@ class ChatController extends Controller
 
         broadcast(new MessagesRead($conversation->id, $userId))->toOthers();
 
-        // 🌟 Eski mesajları çekerken sadece H:i formatında alıyoruz.
-        // config/app.php 'Europe/Istanbul' olduğu için otomatik Türkiye saati gelecek.
-        $messages = $conversation->messages()->with('sender')->get()->map(function ($msg) {
-            $msg->time = $msg->created_at->format('H:i');
-
-            return $msg;
-        });
+        // 🌟 Mesajlar sunucuda formatlanmaz. created_at zaten UTC ISO 8601 olarak
+        // serileşiyor; saat gösterimini istemci kullanıcının saat diliminde yapar.
+        $messages = $conversation->messages()->with('sender')->get();
 
         return Inertia::render('Chat/Room', [
             'conversation' => $conversation,
@@ -125,10 +122,6 @@ class ChatController extends Controller
         $message->load('sender');
         $message->read_at = null;
 
-        // Config'ten dolayı direkt Türkiye saati olarak formatlanır
-        $messageTime = $message->created_at->format('H:i');
-        $message->time = $messageTime;
-
         broadcast(new MessageSent($message))->toOthers();
 
         $receiverId = $conversation->user_one_id === $userId ? $conversation->user_two_id : $conversation->user_one_id;
@@ -151,7 +144,7 @@ class ChatController extends Controller
             'sender_id' => $message->sender_id,
             'body' => $message->body,
             'read_at' => null,
-            'time' => $messageTime,
+            // Ham UTC damgası; formatlama istemcide.
             'created_at' => $message->created_at->toISOString(),
             'sender' => $message->sender,
         ]);

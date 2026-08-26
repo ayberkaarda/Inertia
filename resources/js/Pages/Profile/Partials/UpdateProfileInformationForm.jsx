@@ -3,14 +3,22 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { Transition } from '@headlessui/react';
+import { browserTimeZone } from '@/utils/datetime';
 import { Link, useForm, usePage } from '@inertiajs/react';
 
-export default function UpdateProfileInformation({ mustVerifyEmail, status, className = '' }) {
+export default function UpdateProfileInformation({
+    mustVerifyEmail,
+    status,
+    timezones = [],
+    className = '',
+}) {
     const user = usePage().props.auth.user;
 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
         name: user.name,
         email: user.email,
+        // Boş string = tercih yok; sunucuda null olarak kaydedilir.
+        timezone: user.timezone ?? '',
     });
 
     const submit = (e) => {
@@ -60,6 +68,30 @@ export default function UpdateProfileInformation({ mustVerifyEmail, status, clas
                     />
 
                     <InputError className="mt-2" message={errors.email} />
+                </div>
+
+                <div>
+                    <InputLabel htmlFor="timezone" value="Timezone" />
+
+                    <select
+                        id="timezone"
+                        value={data.timezone}
+                        onChange={(e) => setData('timezone', e.target.value)}
+                        className="mt-1 block w-full bg-[#0f0822] border-purple-500/30 text-slate-200 focus:border-purple-500 focus:ring-purple-500/20 rounded-xl shadow-inner"
+                    >
+                        <option value="">Automatic ({browserTimeZone()})</option>
+                        {timezones.map((timezone) => (
+                            <option key={timezone} value={timezone}>
+                                {timezone}
+                            </option>
+                        ))}
+                    </select>
+
+                    <p className="mt-2 text-sm text-slate-400 font-medium">
+                        Dates and times are stored in UTC and displayed in this timezone.
+                    </p>
+
+                    <InputError className="mt-2" message={errors.timezone} />
                 </div>
 
                 {mustVerifyEmail && user.email_verified_at === null && (

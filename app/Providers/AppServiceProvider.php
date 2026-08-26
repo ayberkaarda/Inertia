@@ -2,17 +2,42 @@
 
 namespace App\Providers;
 
+use App\Events\SprintUpdated;
+use App\Models\Badge;
 use App\Models\Card;
+use App\Models\Notification;
+use App\Models\Skill;
+use App\Models\Sprint;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Observers\DashboardCacheObserver;
 use App\Policies\CardPolicy;
+use App\Services\Dashboard\DashboardCache;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /**
+     * Eloquent'in model olayı ÜRETEMEDİĞİ, dashboard gövdesini besleyen
+     * pivot tablolar (bkz. registerDashboardCacheInvalidation, Katman 3).
+     *
+     * @var list<string>
+     */
+    private const DASHBOARD_PIVOT_TABLES = [
+        'card_user',
+        'card_skill',
+        'badge_user',
+        'badge_card',
+        'user_skill',
+    ];
+
     /**
      * Aşağıdaki Gate'ler MODEL'E BAĞLI DEĞİL — hiçbiri bir Eloquent örneği almıyor,
      * hepsi salt rol kontrolü. Laravel'de Policy çözümlemesi ability'nin ilk
@@ -30,6 +55,8 @@ class AppServiceProvider extends ServiceProvider
         // 500 döndürmemeli, orada yavaşlamak patlamaktan iyidir. Böylece ihlal
         // geliştirme ve test aşamasında yakalanıyor, canlıda değil.
         Model::preventLazyLoading(! $this->app->isProduction());
+
+        $this->registerDashboardCacheInvalidation();
 
         // 1. Sprint Oluşturma İzni (Sadece Admin)
         // Not: Observer görebilir ama oluşturamaz, o yüzden burası admin kalabilir.
@@ -84,5 +111,93 @@ class AppServiceProvider extends ServiceProvider
                 ->line('If you did not request a password reset or did it by mistake, no further action is required.')
                 ->salutation('Best regards, '.config('app.name'));
         });
+    }
+
+    /**
+     * Api\DashboardController'ın ürettiği (ve artık önbelleğe alınan) gövdeyi
+     * bayatlatan yazmaları dinler.
+     *
+     * Geçersiz kılma SÜRE BAZLI DEĞİL, OLAY BAZLI. DashboardCache::TTL_SECONDS
+     * yalnızca aşağıdaki hiçbir katmanın göremediği yazmalar için üst sınır.
+     * Üç katman var çünkü Laravel'de tek bir kanca hepsini göremiyor:
+     *
+     *  KATMAN 1 — Alan olayı (SprintUpdated).
+     *      Sprint/görev yazan bütün uçlar zaten bunu atıyor: sprint oluşturma,
+     *      sprint durum değişimi, görev oluşturma/güncelleme/silme, kullanıcıyı
+     *      göreve atama, göreve katılma, görev tamamlama (rozet + yetenek
+     *      motoru dahil). Niyeti en açık ifade eden katman bu.
+     *
+     *  KATMAN 2 — Model observer'ları.
+     *      SprintUpdated atmayan Eloquent yazmalarını yakalar: kullanıcı
+     *      kaydı/silinmesi (dbTalent, search_users), bildirim oluşturma
+     *      (notifications), skill/badge/workspace tanımları (skill_balance,
+     *      search_workspaces) ve sprint akışının dışında oluşturulan kartlar.
+     *
+     *  KATMAN 3 — Pivot yazma dinleyicisi.
+     *      belongsToMany attach/sync/detach HİÇBİR model olayı üretmez; bir
+     *      kullanıcıya yetenek/rozet verilmesi (Admin\UserManagementController
+     *      sync'leri) ya da bir karta kullanıcı bağlanması Katman 2'ye
+     *      görünmez. Bu tabloları Eloquent üzerinden gözlemlemek yapısal
+     *      olarak mümkün olmadığı için tek çare yazma sorgusunu dinlemek.
+     *      Bedava gelen kazanç: ApplySkillDecayJob user_skill'e HAM query
+     *      builder ile yazıyor (bu yüzden observer'lar onu göremiyordu) —
+     *      bu katman skill decay'i de kapsıyor.
+     *
+     * BİLİNEN BOŞLUK: ExpireSprintsJob, Sprint::query()->update() ile TOPLU
+     * güncelleme yapıyor; toplu güncelleme model olayı üretmez ve 'sprints'
+     * bir pivot tablo değil. O yol yalnızca TTL emniyet ağıyla kapanıyor
+     * (en fazla 60 sn bayatlık). Job başkasının dosyası olduğu için oraya
+     * bir olay eklenmedi.
+     */
+    private function registerDashboardCacheInvalidation(): void
+    {
+        $cache = $this->app->make(DashboardCache::class);
+
+        // KATMAN 1
+        Event::listen(SprintUpdated::class, static function () use ($cache): void {
+            $cache->flush();
+        });
+
+        // KATMAN 2
+        Card::observe(DashboardCacheObserver::class);
+        Sprint::observe(DashboardCacheObserver::class);
+        User::observe(DashboardCacheObserver::class);
+        Skill::observe(DashboardCacheObserver::class);
+        Badge::observe(DashboardCacheObserver::class);
+        Workspace::observe(DashboardCacheObserver::class);
+        Notification::observe(DashboardCacheObserver::class);
+
+        // KATMAN 3
+        DB::listen(static function (QueryExecuted $query) use ($cache): void {
+            if (self::touchesDashboardPivot($query->sql)) {
+                $cache->flush();
+            }
+        });
+    }
+
+    /**
+     * Sorgu, dashboard gövdesini besleyen bir pivot tabloya YAZIYOR mu?
+     *
+     * Tablo adı SQL'den ayrıştırılmıyor (sürücüye göre değişen bir gramer
+     * yeniden yazmak kırılgan olurdu); sadece "yazma fiili + tırnaklanmış
+     * tablo adı" aranıyor. MySQL backtick, SQLite çift tırnak kullanır.
+     * Yanlış pozitif (ör. alt sorguda pivot adı geçen bir UPDATE) yalnızca
+     * fazladan bir flush demek — davranışsal olarak zararsız.
+     */
+    private static function touchesDashboardPivot(string $sql): bool
+    {
+        $verb = strtolower((string) strtok(ltrim($sql), " \t\r\n"));
+
+        if (! in_array($verb, ['insert', 'update', 'delete', 'replace', 'truncate'], true)) {
+            return false;
+        }
+
+        foreach (self::DASHBOARD_PIVOT_TABLES as $table) {
+            if (str_contains($sql, '`'.$table.'`') || str_contains($sql, '"'.$table.'"')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

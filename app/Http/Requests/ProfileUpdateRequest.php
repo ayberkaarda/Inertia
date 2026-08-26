@@ -10,6 +10,17 @@ use Illuminate\Validation\Rule;
 class ProfileUpdateRequest extends FormRequest
 {
     /**
+     * Boş gönderilen saat dilimini "tercih yok" (null) olarak normalize eder;
+     * aksi halde '' değeri `timezone` kuralına takılırdı.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('timezone') && $this->input('timezone') === '') {
+            $this->merge(['timezone' => null]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -26,6 +37,10 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            // Geçerli bir IANA saat dilimi olmalı. Alan isteğe bağlıdır; boş
+            // bırakılırsa tercih temizlenir (bkz. prepareForValidation) ve
+            // gösterim tarayıcının saat dilimine düşer.
+            'timezone' => ['nullable', 'timezone'],
         ];
     }
 }

@@ -66,12 +66,10 @@ class SprintController extends Controller
     {
         Gate::authorize('create-sprint');
 
-        $validated = $request->validated();
-
         $createSprint(
-            (string) $validated['name'],
-            (string) $validated['end_date'],
-            isset($validated['required_skill']) ? (string) $validated['required_skill'] : null,
+            $request->sprintName(),
+            $request->endDate(),
+            $request->requiredSkill(),
         );
 
         return redirect()->route('sprints.index');

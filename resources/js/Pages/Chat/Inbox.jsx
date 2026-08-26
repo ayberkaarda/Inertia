@@ -1,8 +1,12 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import Sidebarheader from '@/Layouts/SidebarHeaderLayout';
+import { formatDateTime, formatRelativeTime } from '@/utils/datetime';
 
 export default function Inbox({ auth, conversations }) {
+    // Sunucu ham UTC damgası gönderir; gösterim kullanıcının saat diliminde,
+    // tercih yoksa tarayıcınınkinde yapılır.
+    const timeZone = auth?.user?.timezone;
     return (
         <Sidebarheader pageTitle="Inbox">
             <Head title="Inbox" />
@@ -100,8 +104,11 @@ export default function Inbox({ auth, conversations }) {
                                         </div>
 
                                         {/* Zaman Damgası */}
-                                        <div className="shrink-0 ml-2 sm:ml-4 text-slate-500 text-[9px] sm:text-[10px] uppercase font-black tracking-widest whitespace-nowrap bg-black/20 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-white/5 group-hover:border-purple-500/30 group-hover:text-purple-300 transition-colors shadow-inner">
-                                            {chat.time}
+                                        <div
+                                            className="shrink-0 ml-2 sm:ml-4 text-slate-500 text-[9px] sm:text-[10px] uppercase font-black tracking-widest whitespace-nowrap bg-black/20 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-white/5 group-hover:border-purple-500/30 group-hover:text-purple-300 transition-colors shadow-inner"
+                                            title={formatDateTime(chat.last_message_at, timeZone)}
+                                        >
+                                            {formatRelativeTime(chat.last_message_at)}
                                         </div>
                                     </Link>
                                 );

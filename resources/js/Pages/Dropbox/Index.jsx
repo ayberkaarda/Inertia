@@ -1,9 +1,13 @@
 import SidebarHeader from '@/Layouts/SidebarHeaderLayout';
 import { Head, useForm, router } from '@inertiajs/react';
 import React, { useState, useRef } from 'react';
+import { formatDate, formatTime } from '@/utils/datetime';
 
 export default function DropboxIndex({ auth, sprints }) {
     const [selectedSprint, setSelectedSprint] = useState(sprints.length > 0 ? sprints[0] : null);
+    // Sunucu ham UTC damgası gönderir; gösterim kullanıcının saat diliminde,
+    // tercih yoksa tarayıcınınkinde yapılır.
+    const timeZone = auth?.user?.timezone;
     const fileInputRef = useRef(null);
     const { data, setData, post, processing, errors, reset } = useForm({
         file: null,
@@ -257,20 +261,19 @@ export default function DropboxIndex({ auth, sprints }) {
                                                                     •
                                                                 </span>
                                                                 <span>
-                                                                    {new Date(
+                                                                    {formatDate(
                                                                         file.created_at,
-                                                                    ).toLocaleDateString()}
+                                                                        timeZone,
+                                                                    )}
                                                                 </span>
                                                                 <span className="hidden sm:inline">
                                                                     •
                                                                 </span>
                                                                 <span>
-                                                                    {new Date(
+                                                                    {formatTime(
                                                                         file.created_at,
-                                                                    ).toLocaleTimeString([], {
-                                                                        hour: '2-digit',
-                                                                        minute: '2-digit',
-                                                                    })}
+                                                                        timeZone,
+                                                                    )}
                                                                 </span>
                                                             </div>
                                                         </div>

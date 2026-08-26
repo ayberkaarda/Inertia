@@ -27,9 +27,11 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
 
     useEffect(() => {
         axios
-            .get('/dashboard-stats')
+            // Sürümlenmiş JSON API. Yanıt gövdesi API Resource zarfı
+            // kullanır: yük `data` anahtarının altındadır.
+            .get('/api/v1/dashboard')
             .then((response) => {
-                const data = response.data;
+                const data = response.data.data;
                 setSearchData({
                     workspaces: data.search_workspaces || [],
                     tasks: data.search_tasks || [],
