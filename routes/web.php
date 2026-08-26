@@ -24,7 +24,26 @@ Route::get('/', function () {
 });
 
 // 🔒 AUTH REQUIRED
-Route::middleware(['auth', 'verified'])->group(function () {
+//
+// `auth.session` (Illuminate\Session\Middleware\AuthenticateSession) BURADA,
+// çünkü onsuz Laravel'de parola değiştirmek MEVCUT OTURUMLARI KAPATMIYOR.
+// Oturum, kullanıcının kimliğini yalnızca `login_web_*` anahtarıyla taşır;
+// parola hash'i değişse bile o anahtar geçerli kalır. Bu middleware, oturumda
+// kayıtlı parola hash'ini her istekte kullanıcının güncel hash'iyle
+// karşılaştırıp uyuşmazsa oturumu düşürüyor.
+//
+// Bu, admin parola sıfırlamasının (UserManagementController::resetPassword)
+// gerçekten bir "kilitleme" olması için şart: aksi halde ele geçirilmiş bir
+// hesabın saldırgan oturumu sıfırlamadan sonra da açık kalırdı — yani işlem
+// hiçbir şey başarmamış olurdu.
+//
+// KAPSAM DÜRÜSTLÜĞÜ: middleware yalnızca bu dosyadaki yolları ve (aşağıda
+// aynı şekilde sarmalanan) routes/auth.php'yi kapsıyor; bootstrap/app.php'de
+// `web` yığınına bağlanan /api/v1/* uçları kapsam dışında. Pratikte fark
+// yaratmıyor, çünkü o uçlar tarayıcıdaki bir SAYFADAN çağrılıyor ve her sayfa
+// ziyareti buradan geçiyor — geçersiz kılma en geç ilk gezinmede iniyor. Yine
+// de eksiksiz kapsama, middleware'in `web` grubuna eklenmesini gerektirir.
+Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
 
     Route::get('/dashboard', fn () => Inertia::render('Dashboard'))->name('dashboard');
     // ⚠️ KULLANIMDAN KALDIRILDI — gerçek JSON API artık /api/v1/dashboard.
@@ -64,6 +83,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
     Route::put('/admin/users/{user}/role', [UserManagementController::class, 'updateRole'])->name('admin.users.role');
     Route::delete('/admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
+
+    // Admin parola sıfırlama. MAIL_MAILER=log olduğu için forgot-password
+    // akışı fiilen çalışmıyor (e-posta log dosyasına gidiyor), dolayısıyla
+    // kilitlenen bir kullanıcının başka çıkış yolu yok. Gerekçenin tamamı
+    // UserManagementController::resetPassword docblock'unda.
+    //
+    // throttle:10,1 — bu uç bir kimlik bilgisi ÜRETİYOR ve her çağrı hedefin
+    // parolasını döndürüyor. Ele geçirilmiş bir admin oturumu için bir sınır
+    // değil (o oturum zaten her şeyi yapabilir); amacı, hatalı bir istemci
+    // döngüsünün ya da çift tıklamanın bir hesabın parolasını arka arkaya
+    // döndürüp admin'in az önce okuduğu geçici parolayı geçersizleştirmesini
+    // engellemek.
+    Route::post('/admin/users/{user}/password', [UserManagementController::class, 'resetPassword'])
+        ->middleware('throttle:10,1')
+        ->name('admin.users.password');
 
     // Skill Management
     Route::post('/admin/skills', [UserManagementController::class, 'storeSkill'])->name('admin.skills.store');
@@ -108,4 +142,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 });
 
-require __DIR__.'/auth.php';
+// auth.php de `auth.session` altına alınıyor — yukarıdaki grupla AYNI nedenle,
+// artı bir tanesi daha: PUT /password (kullanıcının kendi parola değişikliği)
+// bu dosyada yaşıyor. Middleware yanıt sonrasında oturumdaki hash'i tazeliyor;
+// eğer o istek middleware'den GEÇMEZSE, kullanıcı kendi parolasını değiştirdiği
+// anda oturumundaki hash bayat kalır ve bir sonraki sayfa isteğinde kendi
+// oturumu düşer. Yani bu sarmalama isteğe bağlı değil, yukarıdakinin doğru
+// çalışması için gereken diğer yarısı.
+//
+// `guest` yolları (login, forgot-password) da kapsama giriyor; zararsız:
+// middleware oturumda kullanıcı yoksa hiçbir şey yapmadan geçiyor.
+Route::middleware('auth.session')->group(function () {
+    require __DIR__.'/auth.php';
+});
