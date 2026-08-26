@@ -2,7 +2,7 @@
 
 > Bu dosya her oturumun başında okunur (bkz. `CLAUDE.md`). Amacı: nerede kalındığını, hangi kararların verildiğini ve hangi engellerin açık olduğunu tek bakışta göstermek.
 >
-> Son güncelleme: 2026-08-25
+> Son güncelleme: 2026-08-26
 
 ---
 
@@ -18,18 +18,18 @@ Devam eden çalışma: hobi/portfolyo seviyesindeki kod tabanını production-gr
 
 | Faz | Kapsam | Durum |
 |---|---|---|
-| **-1** | Docker Compose (PHP 8.4, MySQL, Redis, Reverb, ai-engine, Vite), `.env.example` tamamlama, bozuk `config/database.php` düzeltmesi | 🔄 devam |
-| **0** | Denetim raporu (`docs/AUDIT.md`) + bu dosya | 🔄 devam |
-| **0.5** | Güvenlik hotfix'leri: chat IDOR, vault private disk, sprint/görev yetkileri, `cards.user_id`, rate limit, "Encrypted" dürüstleştirmesi | ⬜ bekliyor |
-| **1** | Kalite altyapısı: Pint + Larastan, ESLint + Prettier, ruff + mypy, Pest, Vitest + RTL, Playwright smoke, GitHub Actions CI | ⬜ bekliyor |
-| **1.5** | Sürüm yükseltmeleri: Laravel 13, Inertia 3, React 19, Tailwind 4, Vite 8, Python bağımlılık pinleri | ⬜ bekliyor |
-| **2** | Mimari refactor: `app/Actions` + `app/Services`, Policy'ler, Scheduler + Job'lar, index'ler, N+1 çözümü, timezone, `withTimestamps()` düzeltmesi, `skill_user` temizliği | ⬜ bekliyor |
-| **3A** | Servis iskeleti ve veri sözleşmesi (M) | ⬜ bekliyor |
-| **3B** | Değerlendirme altyapısı (M) | ⬜ bekliyor |
-| **3C** | Dürüst skorlama çekirdeği (L) | ⬜ bekliyor |
-| **3D** | Veri katmanı ve ölçekleme (S) | ⬜ bekliyor |
-| **4** | Realtime & chat: read-receipt çift tetikleme, kanal sıkılaştırma | ⬜ bekliyor |
-| **5** | Vault: kota, audit log, yetim dosya temizliği, `file_type` düzeltmesi | ⬜ bekliyor |
+| **-1** | Docker Compose (PHP 8.4, MySQL, Redis, Reverb, ai-engine, Vite), `.env.example` tamamlama, bozuk `config/database.php` düzeltmesi | ✅ tamamlandı |
+| **0** | Denetim raporu (`docs/AUDIT.md`) + bu dosya | ✅ tamamlandı |
+| **0.5** | Güvenlik hotfix'leri: chat IDOR, vault private disk, sprint/görev yetkileri, `cards.user_id`, rate limit, "Encrypted" dürüstleştirmesi | ✅ tamamlandı |
+| **1** | Kalite altyapısı: Pint + Larastan, ESLint + Prettier, ruff + mypy, Pest, Vitest + RTL, Playwright smoke, GitHub Actions CI | ✅ tamamlandı |
+| **1.5** | Sürüm yükseltmeleri: Laravel 13, Inertia 3, React 19, Tailwind 4, Vite 8, Python bağımlılık pinleri | ✅ tamamlandı |
+| **2** | Mimari refactor: `app/Actions` + `app/Services`, Policy'ler, Scheduler + Job'lar, index'ler, N+1 çözümü, timezone, `withTimestamps()` düzeltmesi, `skill_user` temizliği | ✅ tamamlandı |
+| **3A** | Servis iskeleti ve veri sözleşmesi (M) | ✅ tamamlandı |
+| **3B** | Değerlendirme altyapısı (M) | ✅ tamamlandı |
+| **3C** | Dürüst skorlama çekirdeği (L) | ✅ tamamlandı |
+| **3D** | Veri katmanı ve ölçekleme (S) | ✅ tamamlandı |
+| **4** | Realtime & chat: read-receipt çift tetikleme, kanal sıkılaştırma | ✅ tamamlandı |
+| **5** | Vault: kota, audit log, yetim dosya temizliği, `SprintFile::$fillable`, indirme throttle'ı (`file_type` bir bulgu değildi, geri çekildi — bkz. `docs/AUDIT.md` C-5) | ✅ tamamlandı |
 | **7** | Dokümantasyon: README, `docs/ARCHITECTURE.md`, ADR'ler, TS migrasyonunun tamamlanması, bileşen bölme | ⬜ bekliyor |
 
 > Faz 6 (Docker + gözlemlenebilirlik) bölündü: Docker kısmı ortam engeli olduğu için Faz -1'e çekildi, loglama/health-check kısmı Faz 7 ile birleşti.
@@ -75,7 +75,7 @@ Eski "Faz 3 — FastAPI Sertleştirme" iptal edilmedi; beş maddesi (modülerle�
 
 ### Faz 3D — Veri Katmanı ve Ölçekleme (S)
 
-- CSV ve "Kaggle veri seti" iması silinir. Taksonominin tek kaynağı: `skills` tablosu + repo içinde `skill_aliases.yaml`.
+- CSV ve "Kaggle veri seti" iması silinir. Taksonominin tek kaynağı: `skills` tablosu + repo içinde `skill_aliases.yaml`. *(tamamlandı — CSV kaldırıldı.)*
 - Roster push modeli korunur; üzerine cache ve `max_candidates` sınırı eklenir.
 - Servis **senkron kalır**, batch endpoint eklenmez.
 
@@ -119,6 +119,57 @@ Eşleştirme motoru Faz 3C'de **kural tabanlı ama dürüst** bir skorlamaya ta�
 
 Faz 7'de ADR olarak yazılacak: **"Neden ML değil (henüz)"**.
 
+### 7. Faz 5 — Vault kararları (kota, denetim izi, yetim dosyalar)
+
+Faz 0.5 vault'un **erişimini** kapatmıştı (private disk + yetkilendirilmiş indirme). Faz 5 geriye kalan üç boşluğu kapatıyor: kapasite yok (C-2), denetim izi yok (C-3), yetim dosyalar (C-4).
+
+**7.1 — Denetim izi ayrı bir tabloda, `nullOnDelete` ile.**
+
+`vault_audit_logs`: aktör (`user_id` + denormalize `user_name`), eylem, `sprint_id`, `sprint_file_id`, dosya adı/yolu/boyutu, IP, User-Agent, `created_at` (immutable satır olduğu için `updated_at` yok).
+
+Üç foreign key de **nullable + `nullOnDelete`**; `cascade` bilinçli olarak REDDEDİLDİ. Cascade, kaydı anlattığı şeyle birlikte yok ederdi — kapatılmak istenen boşluk tam olarak buydu. "Hiç foreign key koymamak" da reddedildi: hedef satır yaşadığı sürece işaretçinin geçerli olması (geri dönüştürülmüş bir id'ye sessizce join olmaması) isteniyor. `nullOnDelete`'in doğrudan sonucu olarak dosya adı/yolu/boyutu **denormalize** ediliyor: aksi halde silme kaydı, dosya satırı gidince "biri bir şeyi sildi" demeye indirgenirdi.
+
+Aynı gerekçe aktör için de geçerli: kullanıcı hesabı silinince `user_id` NULL'a düşüyor ama `user_name` duruyor.
+
+**IP ve User-Agent kaydediliyor.** "Kim ne yaptı" tek başına yetmiyor: ele geçirilmiş bir oturum, kaydın geri kalanında meşru sahibiyle birebir aynı görünür. IPv6 için 45 karakter; User-Agent saldırgan kontrolünde olduğu için 512'ye kırpılıyor. İkisi de nullable (kuyruk/konsol bağlamında yok).
+
+**İndirme de loglanıyor** (`vault.audit.log_downloads`, varsayılan açık). Yükleme ve silme "kim koydu"yu yanıtlıyor ama veriyi kimin **okuduğunu** yanıtlamıyor; bu kasanın asıl tehdit modeli ise sızdırma (dosyalar C-1 düzeltilene kadar oturumsuz herkese açıktı). Hacim itirazı gerçek ama sınırlı: indirme ucu dakikada 30 istekle sınırlı ve bir satır ~200 bayt, yani patolojik bir günde 10 bin indirme ~2 MB. Yine de operatöre kapatma anahtarı bırakıldı. Yalnızca **teslim edilen** indirme loglanıyor — 403 ve 404 yolları kaydı hiç görmüyor.
+
+**Log yazımı asıl işlemi bozmuyor.** `VaultAuditLogger` her yazmayı `try/catch Throwable` içine alıp `report()` ediyor — `DashboardCache::flush()` ile aynı karar, aynı gerekçe: kullanıcı eyleminin yan etkisi olarak koşan defter tutma, başarılı bir yüklemeyi 500'e çeviremez. Bedeli açıkça kayda geçiyor: bu log **best-effort**, kurcalamaya karşı kanıt değil. Daha güçlüsü, yazmanın işlemle aynı transaction'a girmesini gerektirirdi — reddedilen bağın ta kendisi.
+
+**7.2 — Kota: sprint başına 500 MB, sprint içinde kullanıcı başına 100 MB.**
+
+500 MB, dosya başına 10 MB tavanıyla 50 dosya demek; sprint çalışma belgeleri için cömert, buna karşılık 40 sprintlik bir proje 20 GB'ın altında kalıyor. Kullanıcı payı ayrıca gerekiyordu çünkü sprint kotası **paylaşılan** bir kaynak: onsuz tek bir dikkatsiz (veya ele geçirilmiş) hesap bütün bütçeyi tüketip takımı kilitleyebilirdi. 100 MB, sprint tavanının beşte biri — sınırı zorlamak için en az beş ayrı yükleyici gerekiyor, tek hesap en fazla %20'sini israf edebiliyor. Kapsam bilerek sprint bazlı: erişim zaten sprint bazlı (`SprintFilePolicy`) ve iki toplam aynı tek sorguda çıkıyor.
+
+Hesap **tek bir DB agregasyonu**: bir düz `SUM` ile bir koşullu `SUM` yan yana, `where sprint_id = ?` mevcut FK index'iyle. Kapsayıcı bir `(sprint_id, file_size)` index'i EKLENMEDİ — en soldaki kolonu FK kolonu olan index, MySQL'i FK'nin kendi index'ini düşürmeye ve rollback'i errno 1553'e sürükleyen şeklin ta kendisi (bkz. Faz 2 index migration'ı). Listeleme ekranı da aynı toplamları `withSum` ile alıyor: sprint sayısı dörde katlandığında `sprint_files`'a giden sorgu sayısı sabit kalıyor (testle bağlandı).
+
+Aşım **`ValidationException`** olarak dönüyor (422 / `file` alanında hata), 500 değil; frontend zaten `errors.file`'ı gösteriyor. Bilinçli olarak **transactional değil**: iki eşzamanlı yükleme aynı "önceki" toplamı okuyup sınırı birkaç megabayt aşabilir. Alternatif, dosya yüklemesi süresince sprint satırlarını kilitlemek olurdu — bir muhasebe defteri değil, kapasite korkuluğu için fazla pahalı. Aşım, dosya tavanı × eşzamanlı yükleme sayısıyla sınırlı.
+
+**Yan düzeltme:** `sprint_files.file_size` `VARCHAR` → `BIGINT UNSIGNED`. Kolon hep bayt sayısı tutuyordu ama kimse aritmetik yapmadığı için string kalmıştı. `SUM(VARCHAR)`, hem MySQL hem SQLite'ta sayısal olmayan bir değeri hata vermeden 0 sayar — yani tek bozuk satır kotayı sessizce eksik hesaplayıp bedava kapasite dağıtırdı.
+
+**7.3 — Yetim dosyalar: ölçüm önce, çözüm sonra.**
+
+**Ölçüldü:** `sprint_files.sprint_id` `cascadeOnDelete` olduğu için `$sprint->delete()` alt satırları **veritabanı** siliyor ve `SprintFile`'ın `deleting`/`deleted` dinleyicileri **sıfır kez** tetikleniyor (satır sayısı 1 → 0, olay sayısı 0). Faz 2'de `belongsToMany` attach/sync için çıkan dersin aynısı: DB seviyesindeki yazma model olayı üretmez. Sonuç: bir `SprintFile` observer'ı bu yolu **göremez**.
+
+Çözüm iki katmanlı, ikisi de observer:
+
+1. `SprintFileObserver` (modelin kendi `#[ObservedBy]` niteliğiyle kayıtlı, provider'a dokunmadan): tek dosya silmelerini karşılıyor. Denetim kaydı `deleting`'de (satır hâlâ okunabilirken), fiziksel silme `deleted`'da (veritabanı silmeyi kabul ettikten SONRA). Ters sıra, başarısız bir DELETE'te satırı var olmayan baytlara işaret eder hâle getirirdi — geri dönüşü olmayan veri kaybı. Bu sırayla en kötü durum diskte bir yetim, ki o kurtarılabilir.
+2. `SprintVaultObserver` (Sprint üzerinde, `AppServiceProvider`'da kayıtlı): cascade yolunu karşılıyor. `deleting`'de alt satırlar tek indeksli sorguyla okunup denetim izi yazılıyor; `deleted`'da `dropbox/{id}` klasörünün tamamı siliniyor. Klasör silme güvenli çünkü yol tek değişken segmenti integer birincil anahtar olan `VaultStorage::sprintDirectory()` ile üretiliyor — o klasörde başka sprintin verisi olamaz; üstelik daha önce yetim kalmış dosyaları da geri kazanıyor.
+
+Her iki observer da açık transaction varsa fiziksel silmeyi `DB::afterCommit`'e erteliyor: rollback, baytlar çoktan gitmişken satırı geri getirirdi.
+
+**Yetim tarayıcı (`SweepOrphanVaultFilesJob`) VARSAYILAN OLARAK SİLMİYOR.** İş, birbirinden ayrışabilen iki sistem arasında bir mutabakat aracı ve yanlış bir eşleşme burada bayat bir rapor değil, birinin dosyasının kalıcı kaybı demek (diskten daha eski bir snapshot'tan dönmüş veritabanı, öngörülmeyen bir yol biçimi, bu sorgudaki bir hata). Bu yüzden `$delete` varsayılanı `false`, silme yapıcıya açık bayrak geçmeyi gerektiriyor ve zamanlanmış koşum (günlük 03:15) kuru çalışma. Ayrıca **1 saatlik bekleme penceresi** var: yükleme baytları sprint_files satırından ÖNCE yazdığı için, o pencerede koşan bir tarama sağlam bir yüklemeyi yetim sanardı; genç dosyalar atlanıyor ve rapora ayrı sayaç olarak yazılıyor. Yol eşleştirmesi dosya başına sorgu değil, parça başına tek `whereIn`.
+
+**7.4 — Sertleştirme.**
+
+`SprintFile::$guarded = []` → `$fillable`. Bugün sömürülebilir değildi (controller istek verisini doğrudan geçirmiyor) ama izin listesi bedava ve gelecekteki bir `create($request->all())`'ın başkasının sprint'ine veya adına satır yazmasını yapısal olarak imkânsız kılıyor.
+
+`dropbox.download` üzerine `throttle:30,1`. Yetki "kim indirebilir"i çözüyordu, "ne kadar"ı değil: görevli bir kullanıcı 10 MB'lık dosyaları döngüde çekebiliyordu. Sınır chat ucundaki mevcut desenle aynı; insan kullanımının çok üstünde ama kullanıcı başına en kötü durumu ~300 MB/dakika ile ve denetim tablosunun büyüme hızını dakikada 30 satırla sınırlıyor. Canlı doğrulandı: 45 eşzamanlı indirmede 28 × 200, 17 × 429.
+
+**7.5 — C-5 (`file_type`) bir bulgu DEĞİLMİŞ.**
+
+Denetim, `file_type`'ın "içerik yerine uzantıdan" türetildiğini söylüyordu. Ölçüldü ve doğru değil: `UploadedFile::extension()` → `FileHelpers::extension()` → `guessExtension()` → `MimeTypes::getExtensions($this->getMimeType())`, yani **içerikten sniff edilen** MIME'den türüyor. İstemcinin verdiği uzantı `clientExtension()` olurdu ve o kullanılmıyor. Değişiklik yapılmadı; AUDIT girdisi düzeltilmeli.
+
 ---
 
 ## Bilinen engeller
@@ -133,6 +184,12 @@ Faz 7'de ADR olarak yazılacak: **"Neden ML değil (henüz)"**.
 | 6 | **Sürüm uyumlulukları test edilmedi** — React 19 ile `@headlessui/react` ve `recharts` peer aralıkları uygun görünüyor ama çalışma zamanında doğrulanmadı. | Faz 1.5'te doğrulanacak |
 | 7 | **`user_skill.created_at` daima NULL** — şemada `timestamps()` var ama `User::skills()` ilişkisi `withTimestamps()` içermiyor ve raw update yolları timestamp'a dokunmuyor (E-8). Faz 3B'nin sızıntı dışlama mekanizması buna bağlı. | Faz 2'de düzeltilecek; **geçmiş kayıtlar için damga geriye dönük üretilemez** |
 | 8 | **Ground truth hacmi bilinmiyor** — `card_user` + `is_completed`'den kaç tamamlanmış atama çıkacağı ölçülemedi. Bu sayı Faz 3B'nin anlamlılığını ve Karar 6'daki ML eşiğini belirler. | Faz -1 sonrası ölçülecek |
+| 9 | **Denetim izi best-effort** — `VaultAuditLogger` hatayı yutup `report()` ediyor (Karar 7.1). Uygulama içi bir işlemin izsiz kalması mümkün; tabloya doğrudan `DELETE`/`UPDATE` atan biri de engellenmiyor. "Kim neye dokundu"yu yanıtlamak için yeterli, uyumluluk delili olarak değil. | Kabul edilen tasarım; append-only depo gerekirse ayrı karar |
+| 10 | **Kota eşzamanlı yüklemede aşılabilir** — kontrol kilitsiz (Karar 7.2). Aşım tavanı: dosya başına sınır × eşzamanlı yükleme. | Kabul edilen tasarım |
+| 11 | **Yetim tarayıcı diskteki yolları belleğe alıyor** — `allFiles('dropbox')` tek seferde listeleniyor. 10 MB'lık dosya tavanında bunun sorun olacağı bir vault terabaytlarla ölçülürdü. | Kabul edilen ödünleşim |
+| 12 | **Kullanıcı silinince vault dosyaları yetim kalıyor** — `sprint_files.user_id` de `cascadeOnDelete`; `$user->delete()` satırları veritabanı seviyesinde siliyor ve (Karar 7.3'teki ölçümle aynı sebeple) hiçbir model olayı üretmiyor. Sprint yolunun aksine bunun için ebeveyn tarafında bir observer YOK — yalnızca yetim tarayıcı görüyor, o da varsayılan kuru çalışmada. | Açık — `User` modeli bu fazın sahipliği dışında |
+| 13 | **`/dropbox` sayfasında vault DIŞI bir N+1** — sayfa yanıtındaki sorgu sayısı sprint sayısıyla artıyor; kaynak kota değil, `User::$appends` (`developer_title`, `talent_score`). Serialize edilen her yükleyici için rozet sorguları atılıyor. Vault agregasyonunun kendisi sabit sorgu sayısında (testle bağlandı). | Açık — `User` modeli geneli ilgilendiriyor |
+| 14 | **AUDIT C-5 yanlış bir bulgu** — `file_type` içerikten sniff edilen MIME'den türüyor (Karar 7.5). | `docs/AUDIT.md` düzeltilmeli |
 
 ---
 

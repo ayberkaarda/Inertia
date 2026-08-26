@@ -27,8 +27,10 @@
 | CRITICAL | 5 |
 | HIGH | 13 |
 | MEDIUM | 32 |
-| LOW | 10 |
-| **Toplam** | **60** |
+| LOW | 9 |
+| **Toplam** | **59** |
+
+> Not: LOW sayısı Faz 5'te 10 → 9'a düştü — C-5 doğrulama sırasında hatalı çıktığı için geri çekildi (bkz. ilgili madde).
 
 Bunlara ek olarak, bölüm 2'deki **ortam engeli** tek başına bloke edicidir: uygulama şu anda bu makinede hiç çalışmamaktadır.
 
@@ -272,15 +274,19 @@ Proje genelinde `sum(file_size)` benzeri hiçbir agregasyon yok. Tek sınır dos
 
 ---
 
-**C-5 — `file_type` içerik yerine uzantıdan türetiliyor** · `LOW`
+**C-5 — `file_type` içerik yerine uzantıdan türetiliyor** · `LOW` · **GERİ ÇEKİLDİ / HATALI BULGU**
 
 `app/Http/Controllers/DropboxController.php:61`
 
-Yükleme doğrulamasının kendisi doğru — `mimes:...` kuralı (`:40`) Laravel'de içerik tabanlı MIME sniffing yapar ve 10MB limit var. Ancak DB'ye yazılan `file_type` alanı `$file->extension()` (tahmini uzantı) kullanıyor.
+**Orijinal iddia (korunuyor, hatalı olduğu için üstü çizilmedi — kayıt amaçlı):** Yükleme doğrulamasının kendisi doğru — `mimes:...` kuralı (`:40`) Laravel'de içerik tabanlı MIME sniffing yapar ve 10MB limit var. Ancak DB'ye yazılan `file_type` alanı `$file->extension()` (tahmini/istemcinin verdiği uzantı) kullanıyor; yani bu alanın istemcinin bildirdiği uzantıya güvendiği iddia edilmişti.
 
-**Not:** Path traversal riski **yok** — yol `sprint->id` (integer) + Laravel'in ürettiği hash isimden oluşuyor, kullanıcı girdisi path'e girmiyor. Orijinal dosya adı sanitize edilmeden DB'ye yazılıyor (`:59`) ama React escape ettiği için XSS'e dönüşmüyor.
+**Çürütme (Faz 5'te doğrulandı, bkz. `docs/PROGRESS.md` Karar 7.5):** Bu iddia **yanlıştır**. `UploadedFile::extension()` çağrısı `Illuminate\Http\FileHelpers::extension()`'a gider (`FileHelpers.php:31-34`); bu metot doğrudan `guessExtension()`'ı çağırır, ve `guessExtension()` uzantıyı `MimeTypes::getExtensions($this->getMimeType())` ile **içerikten sniff edilen MIME tipinden** türetir — dosya adından veya istemcinin gönderdiği bilgiden değil. İstemcinin bildirdiği ada dayanan metot `clientExtension()`'dır ve bu proje genelinde **hiçbir yerde kullanılmıyor** (grep ile teyit). Dolayısıyla `file_type` alanı, doğrulamayla aynı içerik-tabanlı temele dayanıyor; iddia edilen ek güvenlik açığı yoktur.
 
-**Düzeltme:** → **Faz 5**
+**Sonuç:** Kod değişikliği yapılmadı — yapılacak bir şey yoktu. Bu madde severity dağılımından (bölüm 1) düşürülmüştür.
+
+**Not (hâlâ geçerli):** Path traversal riski **yok** — yol `sprint->id` (integer) + Laravel'in ürettiği hash isimden oluşuyor, kullanıcı girdisi path'e girmiyor. Orijinal dosya adı sanitize edilmeden DB'ye yazılıyor (`:59`) ama React escape ettiği için XSS'e dönüşmüyor.
+
+**Düzeltme:** Yok — bulgu geri çekildi.
 
 ---
 
@@ -769,7 +775,7 @@ Ek olarak prompt'un faz sırası, güvenlik sertleştirmesini (Faz 4-5) tooling 
 | **3C** | Dürüst skorlama çekirdeği | D-6 |
 | **3D** | Veri katmanı ve ölçekleme | D-4 |
 | **4** | Realtime & chat | G-3 |
-| **5** | Vault | C-2, C-3, C-4, C-5 |
+| **5** | Vault | C-2, C-3, C-4 (C-5: geri çekildi, hatalı bulgu — bkz. ilgili madde) |
 | **7** | Dokümantasyon, ADR, bileşen bölme | I-1, I-2, I-4, I-5, I-6 |
 
 ---
