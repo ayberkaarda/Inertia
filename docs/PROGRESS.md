@@ -31,7 +31,7 @@ Devam eden çalışma: hobi/portfolyo seviyesindeki kod tabanını production-gr
 | **4** | Realtime & chat: read-receipt çift tetikleme, kanal sıkılaştırma | ✅ tamamlandı |
 | **5** | Vault: kota, audit log, yetim dosya temizliği, `SprintFile::$fillable`, indirme throttle'ı (`file_type` bir bulgu değildi, geri çekildi — bkz. `docs/AUDIT.md` C-5) | ✅ tamamlandı |
 | **6** | Gözlemlenebilirlik: yapılandırılmış JSON loglama + uçtan uca `request_id`, derin health-check ucu, `.env.example` kod-karşı denetimi, prod imaj doğrulaması, hata izleme kararı | ✅ tamamlandı |
-| **7** | Dokümantasyon: README, `docs/ARCHITECTURE.md`, ADR'ler, TS migrasyonunun tamamlanması, bileşen bölme | ⬜ bekliyor |
+| **7** | Dokümantasyon: README (iki dilli) ✅, `docs/adr/` ✅, `docs/ARCHITECTURE.md` ✅ — **açık kalanlar:** API dokümantasyonu, i18n, TypeScript migrasyonunun tamamlanması, bileşen bölme | 🟨 kısmen |
 
 > Faz 6 (Docker + gözlemlenebilirlik) bölündü: Docker kısmı ortam engeli olduğu için Faz -1'e çekildi; loglama / health-check / `.env.example` denetimi Faz 6 başlığıyla ayrıca tamamlandı (bkz. Karar 8).
 
