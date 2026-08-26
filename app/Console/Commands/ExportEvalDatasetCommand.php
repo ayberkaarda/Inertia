@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Badge;
 use App\Models\Card;
 use App\Models\Skill;
+use App\Models\Sprint;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
@@ -49,6 +50,20 @@ use Illuminate\Support\Facades\DB;
  * gerekir ve o zaman çıktının her satırı "CONTAMINATED" damgası taşır.
  *
  * ------------------------------------------------------------------------
+ * İKİNCİ ZEHİRLENME YOLU: SEED VERİSİ
+ * ------------------------------------------------------------------------
+ * Sızıntı bayrakları verinin TARİHLENEBİLİRLİĞİNİ denetler, GERÇEKLİĞİNİ
+ * değil. `DemoSeeder`'ın ürettiği kartlar tamamlanmış, atanmış ve (Faz 3B'den
+ * beri) damgalıdır; dolayısıyla buradaki her denetimden `clean` olarak geçer
+ * ve uydurma kayıtlar tam yetkili ground truth diye ölçüme girer. Ölçüldü:
+ * demo seed sonrası 6 kaydın 6'sı `clean`.
+ *
+ * Bu yüzden demo kartlar `DEMO_SPRINT_NAME` sprint'i üzerinden İŞARETLENİR ve
+ * burada dışlanır. Dışlama SESSİZ DEĞİLDİR: sayısı `counts.demo_excluded`
+ * alanında, gerekçesi `note` içinde, ayrıca konsolda bir uyarıda görünür —
+ * sessiz süzme, sessiz zehirlenme kadar kötüdür.
+ *
+ * ------------------------------------------------------------------------
  * TEKRARLANABİLİRLİK
  * ------------------------------------------------------------------------
  * Aynı veritabanı → byte-eş dosya. Bunun için: çıktıda hiçbir duvar saati
@@ -63,6 +78,25 @@ class ExportEvalDatasetCommand extends Command
     public const SCHEMA_VERSION = 1;
 
     public const DEFAULT_OUTPUT = 'ai-engine/eval/data/ground_truth.json';
+
+    /**
+     * `DemoSeeder`'in urettigi kartlarin bagli oldugu sprint.
+     *
+     * ISARET NEDEN BURADA: veri setinin sozlesmesini ihracatci tasiyor;
+     * seeder ona UYAR, tersi degil. Isaretin kendisi `cards.sprint_id`
+     * uzerinden veride tasiniyor — sema degisikligi, dolayisiyla migration
+     * GEREKMIYOR.
+     */
+    public const DEMO_SPRINT_NAME = '[DEMO] Seed Ornek Veri';
+
+    /**
+     * Bu kosumda veri setinden CIKARILAN demo (kart, kullanici) cifti sayisi.
+     *
+     * `records()` doldurur, `counts()`/`note()` raporlar. Sessiz suzme,
+     * sessiz zehirlenme kadar kotudur: sayinin cikti dosyasinda ve konsolda
+     * gorunmesi sarttir.
+     */
+    private int $demoExcluded = 0;
 
     /** Atama tarihi bilinmiyor: `card_user` pivotu damgalanmıyor. */
     public const REASON_NO_ASSIGNMENT_DATE = 'assignment_date_missing';
@@ -126,7 +160,19 @@ class ExportEvalDatasetCommand extends Command
         $this->components->twoColumnDetail('kayit', (string) $counts['records']);
         $this->components->twoColumnDetail('sizintisiz (clean)', (string) $counts['clean']);
         $this->components->twoColumnDetail('sizinti bilinmiyor', (string) $counts['leakage_unknown']);
+        $this->components->twoColumnDetail('demo (dislanan)', (string) $counts['demo_excluded']);
         $this->components->twoColumnDetail('aday havuzu (kullanici)', (string) $counts['candidate_pool']);
+
+        if ($counts['demo_excluded'] > 0) {
+            $this->components->warn(
+                'DEMO VERISI BULUNDU: '.$counts['demo_excluded'].' kayit veri setine '
+                .'ALINMADI. Bu kartlar DemoSeeder tarafindan uretildi ("'
+                .self::DEMO_SPRINT_NAME.'" sprinti); tamamlanmis, atanmis ve '
+                .'damgali olduklari icin sizinti bayraklarina KUSURSUZ gorunurler, '
+                .'ama hic yasanmamislardir. Bu veritabaninda demo seed calistirilmis '
+                .'demektir; olculen sayilar da o oranda eksik bir gercekligi anlatir.'
+            );
+        }
 
         if ($counts['records'] === 0) {
             $this->components->warn(
@@ -155,6 +201,9 @@ class ExportEvalDatasetCommand extends Command
      */
     private function records(): array
     {
+        $this->demoExcluded = 0;
+        $demoSprintIds = $this->demoSprintIds();
+
         /** @var EloquentCollection<int, Card> $cards */
         $cards = Card::query()
             ->where('is_completed', true)
@@ -176,7 +225,19 @@ class ExportEvalDatasetCommand extends Command
         $records = [];
 
         foreach ($cards as $card) {
+            $isDemo = $card->sprint_id !== null
+                && in_array((int) $card->sprint_id, $demoSprintIds, true);
+
             foreach ($assignments[(int) $card->id] ?? [] as $userId => $assignedAt) {
+                if ($isDemo) {
+                    // Seeder uydurmasi: tamamlanmis, atanmis, damgali — yani
+                    // sizinti bayraklarina gore KUSURSUZ. Ayirt edilebilen tek
+                    // sey kaynagi; bu yuzden burada, bayraklardan once eleniyor.
+                    $this->demoExcluded++;
+
+                    continue;
+                }
+
                 /** @var User|null $assignee */
                 $assignee = $users->get($userId);
 
@@ -191,6 +252,29 @@ class ExportEvalDatasetCommand extends Command
         }
 
         return $records;
+    }
+
+    /**
+     * `DemoSeeder`'in demo sprint'inin id'leri (normalde en fazla bir tane).
+     *
+     * NEDEN SPRINT: demo kayitlarini isaretlemek icin `cards` uzerine bir
+     * kolon eklemek migration isterdi. `cards.sprint_id` zaten var, yani
+     * isaret SEMA degil VERI seviyesinde tasinabiliyor. Isim eslesmesi tam
+     * (`where`, `like` degil): gercek bir sprint yanlislikla elenmesin.
+     *
+     * @return list<int>
+     */
+    private function demoSprintIds(): array
+    {
+        /** @var list<int> $ids */
+        $ids = Sprint::query()
+            ->where('name', self::DEMO_SPRINT_NAME)
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        return $ids;
     }
 
     /**
@@ -398,6 +482,7 @@ class ExportEvalDatasetCommand extends Command
             'records' => count($records),
             'clean' => $clean,
             'leakage_unknown' => count($records) - $clean,
+            'demo_excluded' => $this->demoExcluded,
             'candidate_pool' => User::query()->count(),
         ];
     }
@@ -407,15 +492,25 @@ class ExportEvalDatasetCommand extends Command
      */
     private function note(array $records): string
     {
+        // Uyari yalnizca konsolda kalirsa dosyayi sonra acan kisi goremez; ayni
+        // sey `--stdout` kipinde de gecerli (orada konsol ciktisi JSON'un
+        // KENDISI, araya uyari basmak onu ayristirilamaz hale getirirdi). Bu
+        // yuzden dislama bilgisi veri setinin kendi notuna da yaziliyor.
+        $demo = $this->demoExcluded > 0
+            ? ' DIKKAT: '.$this->demoExcluded.' demo kaydi ("'.self::DEMO_SPRINT_NAME
+                .'" sprintine bagli, DemoSeeder uretimi) veri setine ALINMADI; '
+                .'uydurma olduklari halde sizinti bayraklarina clean gorunurlerdi.'
+            : '';
+
         if ($records === []) {
             return 'Bu veritabaninda tamamlanmis ve atanmis kart yok; veri seti bos. '
-                .'Bos bir set hicbir metrigi desteklemez.';
+                .'Bos bir set hicbir metrigi desteklemez.'.$demo;
         }
 
         return 'Gercek veritabanindan uretildi. leakage="unknown" isaretli kayitlarda '
             .'yetenek profili atamanin SONUCU olabilir (JoinTaskAction otomatik yetenek '
             .'veriyor) ve damgalar NULL oldugu icin ayirt edilemiyor; run_eval.py bu '
-            .'kayitlari varsayilan olarak skorlamaz.';
+            .'kayitlari varsayilan olarak skorlamaz.'.$demo;
     }
 
     private function resolveOutputPath(): string

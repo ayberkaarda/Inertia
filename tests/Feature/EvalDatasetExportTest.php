@@ -37,7 +37,7 @@ class EvalDatasetExportTest extends TestCase
      * o da giriyor. "Atamadan sonra kaydolan aday olamaz" kuralına takılıp
      * havuzdan düşseydi, testlerin sayımı gizemli biçimde değişirdi.
      */
-    private function makeCard(string $title = 'Eval Card', ?string $description = null): int
+    private function makeCard(string $title = 'Eval Card', ?string $description = null, ?int $sprintId = null): int
     {
         $owner = User::factory()->create([
             'role' => 'admin',
@@ -70,12 +70,23 @@ class EvalDatasetExportTest extends TestCase
 
         return DB::table('cards')->insertGetId([
             'list_id' => $listId,
+            'sprint_id' => $sprintId,
             'title' => $title,
             'description' => $description,
             'position' => 0,
             'complexity_level' => 3,
             'version' => 1,
             'is_completed' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function makeSprint(string $name): int
+    {
+        return DB::table('sprints')->insertGetId([
+            'name' => $name,
+            'status' => 'completed',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -247,6 +258,64 @@ class EvalDatasetExportTest extends TestCase
 
         $this->assertContains($assignee->id, $ids);
         $this->assertNotContains($latecomer->id, $ids);
+    }
+
+    // ------------------------------------------------------------------
+    // 1b. Seed verisi: sızıntı bayraklarının GÖREMEDİĞİ kirlenme
+    // ------------------------------------------------------------------
+
+    public function test_demo_seeded_cards_are_excluded_and_counted(): void
+    {
+        // `DemoSeeder` kartları tamamlanmış, atanmış ve damgalı üretir; bu
+        // sınıftaki bütün sızıntı denetimlerinden `clean` olarak geçerler.
+        // Ayırt edilebilen tek şey kaynakları: demo sprint'i.
+        $user = User::factory()->create(['created_at' => '2026-01-01 00:00:00']);
+
+        $demoSprint = $this->makeSprint(ExportEvalDatasetCommand::DEMO_SPRINT_NAME);
+        $demoCard = $this->makeCard('Archived Task System Log #1', null, $demoSprint);
+        $this->assign($demoCard, $user, '2026-06-01 09:00:00');
+
+        $realCard = $this->makeCard('Gercek gorev');
+        $this->assign($realCard, $user, '2026-06-01 09:00:00');
+
+        $payload = $this->export();
+
+        $this->assertSame([$realCard], array_column($payload['records'], 'card_id'));
+        $this->assertSame(1, $payload['counts']['demo_excluded']);
+        $this->assertSame(1, $payload['counts']['records']);
+    }
+
+    public function test_the_exclusion_is_reported_in_the_dataset_itself(): void
+    {
+        // Sessizce süzmek, sessizce zehirlenmek kadar kötü: dosyayı altı ay
+        // sonra açan kişi eksik sayıların nedenini dosyanın kendisinde
+        // görebilmeli (`--stdout` kipinde konsol uyarısı da yok).
+        $user = User::factory()->create(['created_at' => '2026-01-01 00:00:00']);
+        $demoSprint = $this->makeSprint(ExportEvalDatasetCommand::DEMO_SPRINT_NAME);
+        $demoCard = $this->makeCard('Archived Task System Log #1', null, $demoSprint);
+        $this->assign($demoCard, $user, '2026-06-01 09:00:00');
+
+        $payload = $this->export();
+
+        $this->assertSame([], $payload['records']);
+        $this->assertSame(1, $payload['counts']['demo_excluded']);
+        $this->assertStringContainsString('demo', strtolower((string) $payload['note']));
+    }
+
+    public function test_an_ordinary_sprint_is_not_mistaken_for_the_demo_sprint(): void
+    {
+        // Dışlama tam isim eşleşmesiyle yapılıyor; "sprint'i olan kart"
+        // ya da benzer isimli bir sprint elenirse gerçek ölçüm veri kaybeder.
+        $user = User::factory()->create(['created_at' => '2026-01-01 00:00:00']);
+
+        $sprint = $this->makeSprint(ExportEvalDatasetCommand::DEMO_SPRINT_NAME.' (2026 Guz)');
+        $cardId = $this->makeCard('Sprint gorevi', null, $sprint);
+        $this->assign($cardId, $user, '2026-06-01 09:00:00');
+
+        $payload = $this->export();
+
+        $this->assertSame([$cardId], array_column($payload['records'], 'card_id'));
+        $this->assertSame(0, $payload['counts']['demo_excluded']);
     }
 
     // ------------------------------------------------------------------
