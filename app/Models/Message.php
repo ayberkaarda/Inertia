@@ -21,6 +21,30 @@ class Message extends Model
     protected $fillable = ['conversation_id', 'sender_id', 'body', 'read_at'];
 
     /**
+     * `body` durağan halde şifreli, `read_at` datetime.
+     *
+     * ------------------------------------------------------------------
+     * `body` => 'encrypted'
+     * ------------------------------------------------------------------
+     * Kolon artık `Crypt::encryptString()` çıktısını tutuyor: veritabanı
+     * dökümü, yedek artefaktı, `mysqldump` çıktısı ya da bir SELECT ile
+     * kolonu okuyan herkes mesaj metnini değil, MAC'li bir zarf görür.
+     * Anahtar `APP_KEY`; dolayısıyla bu koruma yalnızca VERİTABANINA erişimi
+     * olup UYGULAMA ANAHTARINA erişimi olmayan tarafa karşıdır (çalınmış bir
+     * dump, yanlış paylaşılmış bir yedek, DBA gözü). Uygulamayı çalıştıran
+     * makineyi ele geçiren biri için bir şey değiştirmez.
+     *
+     * BU UÇTAN UCA ŞİFRELEME DEĞİL. Sunucu her mesajı düz metin olarak
+     * görüyor: onu şifreleyen, çözen ve yayına düz metin koyan da o. Arayüzdeki
+     * "TLS Secured" rozeti bu yüzden aynen kalıyor — rozeti "Encrypted"
+     * yapmak, Faz 0.5'te düzeltilmiş bir yalanı geri getirmek olurdu.
+     *
+     * KISIT — sunucu tarafı sorgu: şifreli kolonda `WHERE body LIKE ...`,
+     * `ORDER BY body` ya da bir FULLTEXT index artık çalışmaz (ciphertext
+     * rastgeledir). Bugün böyle bir sorgu yok — tüm erişim Eloquent üzerinden;
+     * ileride mesaj araması istenirse bu cast'in kaldırılması değil, ayrı bir
+     * arama tasarımı gerekir.
+     *
      * `read_at` bilinçli olarak datetime'a cast ediliyor.
      *
      * Cast olmadan bu kolon istemciye veritabanının ham "Y-m-d H:i:s" metni
@@ -35,6 +59,7 @@ class Message extends Model
     protected function casts(): array
     {
         return [
+            'body' => 'encrypted',
             'read_at' => 'datetime',
         ];
     }

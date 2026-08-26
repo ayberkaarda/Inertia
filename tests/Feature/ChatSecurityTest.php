@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Message;
 use App\Models\User;
 use Database\Factories\ConversationFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ChatSecurityTest extends TestCase
@@ -75,8 +77,18 @@ class ChatSecurityTest extends TestCase
         $this->assertDatabaseHas('messages', [
             'conversation_id' => $conversation->id,
             'sender_id' => $userOne->id,
-            'body' => 'Hello there!',
         ]);
+
+        // `body` artık durağan halde şifreli (Message::casts()), bu yüzden
+        // kolonda düz metin ARANAMAZ. İddia zayıflamıyor, ikiye ayrılıyor:
+        // model doğru metni veriyor VE ham kolon o metni taşımıyor.
+        $message = Message::where('conversation_id', $conversation->id)->sole();
+
+        $this->assertSame('Hello there!', $message->body);
+        $this->assertStringNotContainsString(
+            'Hello there!',
+            (string) DB::table('messages')->where('id', $message->id)->value('body')
+        );
     }
 
     public function test_message_longer_than_5000_characters_is_rejected(): void
