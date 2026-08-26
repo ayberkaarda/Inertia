@@ -50,6 +50,14 @@ x-laravel-env: &laravel-env
 
     AI_ENGINE_URL: http://ai-engine:5000
 
+    # HMAC-SHA256 paylasilan sirri. Bu deger, ai-engine servisine verilen
+    # AI_ENGINE_SECRET ile BIREBIR AYNI olmak zorundadir: Laravel istegi bu
+    # sir ile imzalar (X-Timestamp + X-Signature), FastAPI ayni sir ile
+    # dogrular. Farkli olurlarsa her cagri 401 doner; bos olursa Laravel
+    # imza basliklarini hic gondermez ve yine 401 alinir.
+    # Tek kaynak: proje kokundeki .env (compose onu kendisi okur).
+    AI_ENGINE_SECRET: ${AI_ENGINE_SECRET:?AI_ENGINE_SECRET must be set}
+
 x-laravel-build: &laravel-build
     context: .
     dockerfile: Dockerfile
@@ -247,6 +255,13 @@ services:
         image: neural-link/ai-engine:dev
         container_name: neural-link-ai-engine
         restart: unless-stopped
+        environment:
+            # Imza dogrulamasinin karsi ucu. x-laravel-env icindeki
+            # AI_ENGINE_SECRET ile AYNI degeri alir (ikisi de .env'den gelir).
+            # Bos/eksik olursa servis yine ayaga kalkar ama /healthz
+            # "signing_secret_configured": false raporlar ve her imzali
+            # istegi 401'ler. `:?` bunu compose asamasinda yakalar.
+            AI_ENGINE_SECRET: ${AI_ENGINE_SECRET:?AI_ENGINE_SECRET must be set}
         ports:
             - '5000:5000'
         volumes:

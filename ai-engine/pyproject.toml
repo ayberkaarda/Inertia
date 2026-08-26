@@ -10,55 +10,22 @@ target-version = "py313"
 # B   flake8-bugbear (likely bugs / design issues)
 select = ["E", "F", "I", "UP", "B"]
 
-[tool.ruff.lint.per-file-ignores]
-# main.py predates this tooling pass and is out of scope for this phase
-# (editing it - including auto-fixes - is explicitly forbidden; algorithm
-# changes belong to a later phase). Measured findings from `ruff check .`:
-#   I001  - import block is unsorted/unformatted.
-#   UP035 - `typing.List` is deprecated in favor of builtin `list`.
-#   UP006 - `List[str]` annotations should be `list[str]`.
-#   E501  - long literal lines (Turkish stop-word set, Kaggle sample data
-#           dict, a Turkish comment) exceed the 100-char limit.
-# All are fixable (E501 would need manual wrapping) but touching main.py is
-# not this phase's job. Tracked as Faz 3A tooling debt.
-"main.py" = ["I001", "UP035", "UP006", "E501"]
-
-[tool.ruff.format]
-# `ruff format --check .` also fails on main.py (unsorted quote style,
-# multi-line dict/set literals it would collapse or expand, trailing
-# whitespace). Unlike lint diagnostics, the formatter has no per-rule
-# ignore - the whole-file exclude below only affects formatting; main.py is
-# still fully linted above via `[tool.ruff.lint.per-file-ignores]`.
-exclude = ["main.py"]
+# NOTE: the previous per-file-ignores block for main.py is gone on purpose.
+# It existed because main.py was a legacy single file that predated this
+# tooling and could not be touched. main.py is now a ~80-line app factory
+# written under these rules, and the code it used to hold lives in app/*,
+# so every file in the tree is linted with no exemptions.
 
 [tool.mypy]
 python_version = "3.13"
 strict = true
 
 [[tool.mypy.overrides]]
-# main.py is out of scope for this tooling phase - editing it is explicitly
-# forbidden (algorithm changes belong to a later phase). Measured against
-# plain `strict = true` (with the pandas/sklearn stub gap below already
-# handled), main.py has exactly ONE strict violation:
-#   main.py:56: error: Function is missing a return type annotation
-#   [no-untyped-def]  (the `recommend_user` endpoint has no `-> ...`)
-# The four flags below are the standard "untyped code" strict subset that
-# covers this and any similar gaps if main.py grows before Faz 3 touches
-# it. New modules added later (app/routers, app/services, ...) are NOT
-# covered by this override and must satisfy strict mode from the start.
-module = "main"
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
-check_untyped_defs = false
-disallow_untyped_calls = false
-
-[[tool.mypy.overrides]]
 # pandas and scikit-learn ship without inline types or complete stubs
 # (pandas-stubs exists but is a separate, heavy, still-imperfect package;
-# scikit-learn has none). This is a library-ecosystem gap, not something
-# specific to main.py, so it is scoped to the modules themselves rather
-# than folded into the main.py override above - any future strict module
-# that imports pandas/sklearn will hit the same gap and needs this too.
+# scikit-learn has none). Library-ecosystem gap, not a gap in this codebase:
+# scoped to the third-party modules themselves so our own modules stay under
+# full strict mode even where they import these.
 module = ["pandas", "sklearn.*"]
 ignore_missing_imports = true
 

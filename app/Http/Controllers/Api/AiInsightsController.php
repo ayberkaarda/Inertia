@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\AiRecommendationResource;
 use App\Models\Card;
 use App\Models\User;
+use App\Services\AiEngine\AiEngineBadResponseException;
+use App\Services\AiEngine\AiEngineClient;
+use App\Services\AiEngine\AiEngineException;
+use App\Services\AiEngine\RecommendationPayloadBuilder;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -26,6 +28,11 @@ class AiInsightsController extends Controller
         'Deprecation' => 'true',
         'Link' => '</api/v1/ai/recommendations>; rel="successor-version"',
     ];
+
+    public function __construct(
+        private readonly AiEngineClient $aiEngine,
+        private readonly RecommendationPayloadBuilder $payloadBuilder,
+    ) {}
 
     /**
      * AI Insights Ana Sayfa Verileri
@@ -175,12 +182,10 @@ class AiInsightsController extends Controller
      */
     public function getRecommendations(Request $request): JsonResponse
     {
-        $request->validate([
-            'task_description' => 'required|string|min:5',
-        ]);
+        $this->validateRecommendationRequest($request);
 
         try {
-            $payload = $this->recommend((string) $request->input('task_description'));
+            $payload = $this->recommend($request);
         } catch (HttpException $e) {
             return response()->json(['error' => $e->getMessage()], $e->getStatusCode())
                 ->withHeaders(self::DEPRECATION_HEADERS);
@@ -198,13 +203,26 @@ class AiInsightsController extends Controller
      */
     public function store(Request $request): AiRecommendationResource
     {
+        $this->validateRecommendationRequest($request);
+
+        return new AiRecommendationResource($this->recommend($request));
+    }
+
+    /**
+     * Öneri isteğinin doğrulaması.
+     *
+     * task_description sözleşmesi DEĞİŞMEDİ. card_id ve max_candidates
+     * isteğe bağlı EKLERDİR: card_id verildiğinde görevin gerçek zorluk
+     * seviyesi ve card_skill üzerindeki asgari seviye talepleri de motora
+     * gider; verilmediğinde gövdenin şekli aynı kalır, alanlar null olur.
+     */
+    private function validateRecommendationRequest(Request $request): void
+    {
         $request->validate([
             'task_description' => 'required|string|min:5',
+            'card_id' => 'sometimes|nullable|integer|exists:cards,id',
+            'max_candidates' => 'sometimes|nullable|integer|min:1|max:50',
         ]);
-
-        return new AiRecommendationResource(
-            $this->recommend((string) $request->input('task_description'))
-        );
     }
 
     /**
@@ -214,49 +232,62 @@ class AiInsightsController extends Controller
      * config('services.ai_engine.*') üzerinden okunur ve alt sistemden gelen
      * istisna mesajı istemciye sızdırılmaz (yalnızca log'a yazılır).
      *
+     * Faz 3A: ham Http çağrısı AiEngineClient'a taşındı (retry + üstel geri
+     * çekilme + devre kesici) ve gövde zengin veri sözleşmesine geçti.
+     * Motor kapalıyken uygulama ÇÖKMEZ: aşağıdaki iki HttpException, uçların
+     * "öneri kullanılamıyor" yanıtına dönüşür (sürümsüz uçta {"error": ...},
+     * sürümlenmiş uçta RFC 7807 problem+json).
+     *
      * @return array<string, mixed>
      *
      * @throws HttpException
      */
-    private function recommend(string $taskDescription): array
+    private function recommend(Request $request): array
     {
-        // 1. YAPAY ZEKAYA GİDERKEN: Hem Yetenekleri Hem Rozetleri birleştirip yolla!
-        $users = User::with(['skills', 'badges'])->get()->map(function ($user) {
-            $userSkills = $user->skills->pluck('name')->toArray();
-            $userBadges = $user->badges->pluck('name')->toArray();
+        $taskDescription = (string) $request->input('task_description');
 
-            return [
-                'id' => $user->id,
-                'name' => $user->name,
-                // AI'nin ikisini de taraması için birleştiriyoruz
-                'skills' => array_merge($userSkills, $userBadges) ?: ['Generalist'],
-            ];
-        });
+        // TEK sorguda tüm kullanıcılar + pivot verisi. skills/badges eager
+        // yüklenir (3 sorgu: users + user_skill/skills + badge_user/badges);
+        // sorgu sayısı kullanıcı sayısıyla BÜYÜMEZ.
+        $users = User::with(['skills', 'badges'])->get();
+
+        $cardId = $request->input('card_id');
+        $card = is_numeric($cardId)
+            ? Card::with('requiredSkills')->find((int) $cardId)
+            : null;
+
+        $maxCandidates = $request->input('max_candidates');
+
+        $payload = $this->payloadBuilder->build(
+            $taskDescription,
+            $users,
+            $card,
+            is_numeric($maxCandidates) ? (int) $maxCandidates : null,
+        );
 
         try {
-            $response = Http::timeout(config('services.ai_engine.timeout'))
-                ->post(config('services.ai_engine.url').'/api/recommend-user', [
-                    'task_description' => $taskDescription,
-                    'users' => $users->toArray(),
-                ]);
-        } catch (\Exception $e) {
-            Log::error('AI engine request failed: '.$e->getMessage());
-
+            $aiData = $this->aiEngine->recommend($payload);
+        } catch (AiEngineBadResponseException $e) {
+            // Motora ULAŞILDI ama kullanılabilir bir yanıt vermedi.
+            throw new HttpException(502, 'FastAPI server is not responding.');
+        } catch (AiEngineException $e) {
+            // Motora hiç ulaşılamadı ya da devre kesici açık.
             throw new HttpException(500, 'AI Server Down.');
         }
 
-        if (! $response->successful()) {
-            throw new HttpException(502, 'FastAPI server is not responding.');
-        }
+        /** @var array<int, mixed> $recommendations */
+        $recommendations = array_values((array) ($aiData['recommendations'] ?? []));
 
-        $aiData = $response->json();
+        // 2. YAPAY ZEKADAN DÖNERKEN: UI için Skills ve Badges'i tekrar ayır.
+        // Kullanıcılar yukarıda zaten yüklendi; ikinci bir sorgu atmıyoruz.
+        $usersDb = $users->keyBy('id');
 
-        // 2. YAPAY ZEKADAN DÖNERKEN: UI için Skills ve Badges'i tekrar ayır
-        $userIds = collect($aiData['recommendations'])->pluck('user_id');
-        $usersDb = User::with(['skills', 'badges'])->whereIn('id', $userIds)->get()->keyBy('id');
+        foreach ($recommendations as &$rec) {
+            if (! is_array($rec)) {
+                continue;
+            }
 
-        foreach ($aiData['recommendations'] as &$rec) {
-            $user = $usersDb->get($rec['user_id']);
+            $user = $usersDb->get($rec['user_id'] ?? null);
 
             if ($user) {
                 $actualSkills = $user->skills->pluck('name')->toArray();
@@ -273,6 +304,9 @@ class AiInsightsController extends Controller
                 }
             }
         }
+        unset($rec);
+
+        $aiData['recommendations'] = $recommendations;
 
         return $aiData;
     }
