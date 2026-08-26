@@ -2,6 +2,7 @@
 
 use App\Jobs\ApplySkillDecayJob;
 use App\Jobs\ExpireSprintsJob;
+use App\Jobs\SweepOrphanVaultFilesJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -40,5 +41,19 @@ Schedule::job(new ExpireSprintsJob)
 // tablosunu tarıyor, o yüzden dakikalık koşum gereksiz yük olurdu.
 Schedule::job(new ApplySkillDecayJob)
     ->hourly()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Günlük, KURU ÇALIŞMA (dry-run). Sweeper diskte olup sprint_files'ta karşılığı
+// olmayan dosyaları arıyor; varsayılan yapıcı $delete = false demek, yani
+// zamanlanmış koşum hiçbir şey silmez, yalnızca log'a bir rapor satırı yazar.
+// Silme bilinçli bir insan kararı olmalı çünkü yanlış bir eşleşme veri kaybıdır;
+// gerekçenin tamamı SweepOrphanVaultFilesJob docblock'unda. Elle silmek için:
+//   php artisan tinker --execute="dispatch_sync(new App\Jobs\SweepOrphanVaultFilesJob(delete: true));"
+//
+// Sıklık günlük: yetim dosya bir doğruluk sorunu değil, disk sızıntısı. Bir
+// günlük gecikmenin maliyeti en fazla bir günlük yetim birikimi.
+Schedule::job(new SweepOrphanVaultFilesJob)
+    ->dailyAt('03:15')
     ->withoutOverlapping()
     ->onOneServer();

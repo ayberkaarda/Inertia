@@ -11,6 +11,7 @@ use App\Models\Sprint;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Observers\DashboardCacheObserver;
+use App\Observers\SprintVaultObserver;
 use App\Policies\CardPolicy;
 use App\Services\AiEngine\RosterCache;
 use App\Services\Dashboard\DashboardCache;
@@ -58,6 +59,15 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         $this->registerDashboardCacheInvalidation();
+
+        // Sprint silinince vault dosyalarının diskte yetim kalmasını engeller
+        // (docs/AUDIT.md C-4). SprintFile tarafındaki eşdeğeri modelin kendi
+        // #[ObservedBy] niteliğinde duruyor; burada bir kayıt satırı gerekiyor
+        // çünkü sprint_files.sprint_id cascadeOnDelete ve VERİTABANI seviyesinde
+        // silinen satır Eloquent olayı ÜRETMİYOR — ölçüldü, SprintFile'ın
+        // deleting/deleted dinleyicileri sıfır kez tetiklendi. Yani yetim
+        // dosyaları yalnızca ebeveyn (Sprint) olayı görebiliyor.
+        Sprint::observe(SprintVaultObserver::class);
 
         // Öneri motoruna giden aday listesinin önbelleği. Neyin roster'ı
         // bayatlattığını bilen tek yer RosterCache olduğu için tetikleyici

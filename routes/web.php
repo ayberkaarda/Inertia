@@ -93,7 +93,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dropbox', [\App\Http\Controllers\DropboxController::class, 'index'])->name('dropbox.index');
     Route::post('/dropbox/{sprint}', [\App\Http\Controllers\DropboxController::class, 'store'])->name('dropbox.store');
     // Dosyalar private diskte (storage/app/private) tutulur; indirme SADECE bu korumalı endpoint'ten.
-    Route::get('/dropbox/file/{file}/download', [\App\Http\Controllers\DropboxController::class, 'download'])->name('dropbox.download');
+    //
+    // throttle:30,1 — yetki kontrolü "kim indirebilir"i çözüyor ama "ne kadar
+    // indirebilir"i çözmüyordu: sprintte görevli bir kullanıcı 10MB'lık dosyaları
+    // döngüde çekerek hem bant genişliğini hem de her indirmede bir satır yazan
+    // denetim tablosunu şişirebilirdi. Sınır chat/message ucundaki desenle aynı
+    // (dakikada 30): insan kullanımının çok üstünde — bir vault sayfasındaki tüm
+    // dosyaları arka arkaya açmak bile bunun altında kalır — ama kullanıcı başına
+    // en kötü durumu ~300 MB/dakika ile sınırlıyor.
+    Route::get('/dropbox/file/{file}/download', [\App\Http\Controllers\DropboxController::class, 'download'])
+        ->middleware('throttle:30,1')
+        ->name('dropbox.download');
     Route::delete('/dropbox/file/{file}', [\App\Http\Controllers\DropboxController::class, 'destroy'])->name('dropbox.destroy');
 
 });
