@@ -7,12 +7,18 @@ import { E2E_USER } from './support/test-user.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Generous on purpose: from a cold `node_modules/.vite` cache, Vite can take
-// 20-40s+ to pre-bundle a heavy dependency (recharts, on the dashboard) the
-// first time a page that imports it is requested. This warm-up eats that
-// cost once, up front, so the actual tests can keep normal, tight timeouts
-// instead of everyone needing a 40s allowance "just in case".
-const WARM_TIMEOUT = 90000;
+// Generous on purpose: from a cold `node_modules/.vite` cache (a freshly
+// built container, or CI with no persisted cache), the *first* request for
+// each changed chunk forces Vite to transform and pre-bundle it on demand -
+// and that has been measured taking anywhere from 53s to 234s per chunk in
+// this app (recharts on the dashboard is the worst offender). 90s used to
+// be enough margin but is no longer reliable against that upper end, so
+// this is set an order of magnitude above the typical warm case (a few
+// seconds) to comfortably clear the worst cold-compile case too. This
+// warm-up eats that cost once, up front, so the actual tests can keep
+// normal, tight timeouts instead of everyone needing a multi-minute
+// allowance "just in case".
+const WARM_TIMEOUT = 300000;
 
 /**
  * Reads the Vite dev server's own advertised URL from `public/hot` (written
