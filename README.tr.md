@@ -1,6 +1,6 @@
 [English](README.md) | **Türkçe**
 
-# Neural Link
+# INERTIA
 
 Küçük ekipler için sprint ve görev panosu: yetenek takibi, kural tabanlı bir görev/kişi eşleştirme servisi ve gerçek zamanlı 1:1 sohbet — tüm yığın Docker Compose üzerinde.
 
