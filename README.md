@@ -1,6 +1,6 @@
 **English** | [Türkçe](README.tr.md)
 
-# Neural Link
+# INERTIA
 
 A sprint and task board for small teams, with skill tracking, a rule-based task/person matching service and real-time 1:1 chat — the whole stack running on Docker Compose.
 
@@ -16,16 +16,7 @@ A sprint and task board for small teams, with skill tracking, a rule-based task/
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
-=======
-### 🌓 Ana Sayfa ve Giriş Sayfası
-| Dashboard | Login Page |
-|:-------------------------:|:------------------------:|
-| <img src="./dashboard.png" width="100%" alt="dashboard Home"> | <img src="./loginform.jpeg" width="100%" alt="Loginpage"> |
 
-## ✨ Öne Çıkan Özellikler
-
-
----
 
 ## What it is
 
