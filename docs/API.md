@@ -191,6 +191,22 @@ tüm uygulama), ve `web` grubu varsayılanları + `HandleInertiaRequests` +
 `ObserverMiddleware` + `AddLinkHeadersForPreloadedAssets`
 (`bootstrap/app.php:51-61`).
 
+**`redirect` tipindeki uçların çoğu `back()->with('message'|'error'|'success',
+...)` ile bir oturum flash mesajı bırakır** (örn.
+`app/Http/Controllers/Admin/UserManagementController.php:99`,
+`app/Http/Controllers/DropboxController.php:88`). Bu değer **istemciye
+ulaşmaz**: `HandleInertiaRequests::share()`
+(`app/Http/Middleware/HandleInertiaRequests.php:30-74`) yalnızca `auth`
+paylaşır ve üst sınıfın `share()`'i (`Inertia\Middleware::share()`) yalnızca
+`errors` ekler — ikisi de klasik Laravel `session('message'|'error'|
+'success')` değerini okuyup bir Inertia prop'una çevirmez, hiçbir controller
+da bunu elle yapmaz (grep ile doğrulandı). Bu yüzden bu flash mesajları
+yalnızca ham Laravel oturumunda durur, sayfa prop'u olarak asla görünmez —
+tek istisna admin parola sıfırlama akışı: o, kendi özel oturum anahtarını
+(`UserManagementController::PASSWORD_RESET_FLASH`) `index()` içinde elle
+okuyup `passwordReset` adlı ayrı bir prop olarak geçiriyor
+(`app/Http/Controllers/Admin/UserManagementController.php:70`).
+
 ### 4.1 Genel
 
 | Method | URI | Ad | Controller@Action | Middleware | Tip |
@@ -367,31 +383,35 @@ sayfa rotalarının `X-Inertia` isteğindeki JSON gövdesi burada değildir.
 
 - **Middleware:** `web`, `auth`, `verified`.
 - **İstek gövdesi:** yok.
-- **Yanıt:** `App\Http\Resources\DashboardStatsResource` (varsayılan
-  `JsonResource` — `data` zarfı **yoktur**, çünkü Resource doğrudan bir dizi
-  döndürüyor ve controller onu doğrudan `return` ediyor;
-  `Illuminate\Http\Resources\Json\JsonResource`'un otomatik `data` sarmalaması
-  yalnızca `Illuminate\Http\Resources\Json\ResourceCollection`/`toResponse`
-  akışında devreye girer — burada `toArray()` çıktısı doğrudan gövde olur).
-  Alanlar (`app/Http/Resources/DashboardStatsResource.php:31-47`):
+- **Yanıt:** `App\Http\Resources\DashboardStatsResource`. Gövde **`data`
+  anahtarının altında sarmalanır** — `JsonResource::$wrap` varsayılanı
+  `'data'`dır ve tek bir `JsonResource` döndürüldüğünde de uygulanır (yalnızca
+  koleksiyonlara özgü değildir). Bu, testle sabitlenmiştir:
+  `tests/Feature/ApiContractTest.php:61` —
+  `$this->assertSame(['data'], array_keys($response->json()));` — gövdenin
+  kökünde yalnızca `data` anahtarı olduğunu doğruluyor. Alanlar
+  (`app/Http/Resources/DashboardStatsResource.php:31-47`) bu anahtarın
+  altında yaşar:
 
 ```json
 {
-  "skill_match_rate": 0,
-  "avg_complexity": 0,
-  "bottleneck_alerts": 0,
-  "global_synergy": 0,
-  "skill_balance": "0/10",
-  "efficiency_data": [],
-  "tasks": [],
-  "smart_suggestion": null,
-  "active_sprints_list": [],
-  "active_sprints": 0,
-  "dbTalent": [],
-  "notifications": [],
-  "search_tasks": [],
-  "search_users": [],
-  "search_sprints": []
+  "data": {
+    "skill_match_rate": 0,
+    "avg_complexity": 0,
+    "bottleneck_alerts": 0,
+    "global_synergy": 0,
+    "skill_balance": "0/10",
+    "efficiency_data": [],
+    "tasks": [],
+    "smart_suggestion": null,
+    "active_sprints_list": [],
+    "active_sprints": 0,
+    "dbTalent": [],
+    "notifications": [],
+    "search_tasks": [],
+    "search_users": [],
+    "search_sprints": []
+  }
 }
 ```
 
@@ -424,32 +444,38 @@ sayfa rotalarının `X-Inertia` isteğindeki JSON gövdesi burada değildir.
 ```
 
 - **Yanıt:** `App\Http\Resources\AiRecommendationResource`
-  (`app/Http/Resources/AiRecommendationResource.php:19-37`):
+  (`app/Http/Resources/AiRecommendationResource.php:19-37`). §5.1'deki ile
+  aynı sebeple gövde `data` altında sarmalanır — ikinci pin:
+  `tests/Feature/ApiContractTest.php:75` —
+  `$this->assertSame(['data'], array_keys($response->json()));`, ayrıca
+  `:74`'teki `assertJsonStructure(['data' => ['recommendations']])`:
 
 ```json
 {
-  "recommendations": [
-    {
-      "user_id": 7,
-      "name": "Örnek Kullanıcı",
-      "match_score": 82.5,
-      "matched_skills": ["react"],
-      "explanation": {
-        "matched_skills": [
-          { "name": "react", "user_level": 4, "required_level": 3, "fresh": true }
-        ],
-        "missing_skills": [],
-        "components": {
-          "coverage": 1.0,
-          "proficiency_fit": 0.9,
-          "freshness": 1.0,
-          "text_sim": 0.4
-        }
-      },
-      "badges": ["🛡️ Rookie", "🌱 Fast Learner"]
-    }
-  ],
-  "recommendation_id": "00000000-0000-4000-8000-000000000000"
+  "data": {
+    "recommendations": [
+      {
+        "user_id": 7,
+        "name": "Örnek Kullanıcı",
+        "match_score": 82.5,
+        "matched_skills": ["react"],
+        "explanation": {
+          "matched_skills": [
+            { "name": "react", "user_level": 4, "required_level": 3, "fresh": true }
+          ],
+          "missing_skills": [],
+          "components": {
+            "coverage": 1.0,
+            "proficiency_fit": 0.9,
+            "freshness": 1.0,
+            "text_sim": 0.4
+          }
+        },
+        "badges": ["🛡️ Rookie", "🌱 Fast Learner"]
+      }
+    ],
+    "recommendation_id": "00000000-0000-4000-8000-000000000000"
+  }
 }
 ```
 
@@ -872,11 +898,28 @@ edilmemiş).
 Bu görev yalnızca dokümantasyon yazımı kapsamındaydı; aşağıdakiler koddan
 okunurken fark edildi ama **değiştirilmedi**:
 
-1. **`UserController::index()` hiçbir rotaya bağlı değil**
-   (`app/Http/Controllers/UserController.php:13-37`). `routes/web.php`
-   yalnızca `UserController@show`'u (`/user-profile/{id}`) bağlıyor; `index()`
-   ölü kod (grep ile teyit: `UserController` yalnızca bir yerde,
-   `routes/web.php:12` ve `:60`'ta geçiyor, `index` hiç çağrılmıyor).
+1. **`UserController::index()` hiçbir rotaya bağlı değil, ve yalnızca
+   ölü değil, bir tuzak** (`app/Http/Controllers/UserController.php:13-37`).
+   `routes/web.php` yalnızca `UserController@show`'u (`/user-profile/{id}`)
+   bağlıyor; `index()` ölü kod (grep ile teyit: `UserController` yalnızca bir
+   yerde, `routes/web.php:12` ve `:60`'ta geçiyor, `index` hiç çağrılmıyor).
+   Tehlikeli olan yanı: bu metot da `/ai-insights`'ın gerçek sahibi
+   `Api\AiInsightsController::index()`
+   (`app/Http/Controllers/Api/AiInsightsController.php:75-222`) ile **aynı
+   sayfa bileşenini** (`Inertia::render('AiInsights', ...)`) render ediyor
+   ama **farklı bir prop şekliyle**: yalnızca `dbTalent` prop'unu dolduruyor
+   (`app/Http/Controllers/UserController.php:34-36`) ve o `dbTalent` girdileri `avatar` alanını
+   hiç taşımıyor, `skills` alanı da kullanıcının `skills` ilişkisi yerine
+   `badges` isimlerinden geliyor (`app/Http/Controllers/UserController.php:23-31`) — routed
+   controller'daki `dbTalent`'te ise `avatar` var ve `skills` gerçek
+   `user->skills` isimlerinden gelir
+   (`app/Http/Controllers/Api/AiInsightsController.php:130-139`). Üstelik bu
+   metot `dbProjects`, `assignableCards`, `canAssign` prop'larının hiçbirini
+   göndermiyor. `AiInsights.jsx` bunlar için varsayılan değerler tanımladığı
+   için bir rota bu metoda bağlanırsa sayfa **çökmez** ama proje öngörüleri
+   ve atama özelliği sessizce boş/kapalı render edilir — yani bu ölü kod
+   yeniden bağlanırsa yalnızca fazlalık değil, yanlış veriyle sessizce
+   bozulan bir sayfa üretir.
 2. **`App\Http\Controllers\Api\BadgeController` hiçbir rotaya bağlı değil**
    (`app/Http/Controllers/Api/BadgeController.php`). Rozet oluşturma fiilen
    `Admin\UserManagementController::storeBadge` üzerinden yapılıyor

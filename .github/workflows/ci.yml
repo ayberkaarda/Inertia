@@ -55,11 +55,11 @@ jobs:
               run: php artisan test
 
     # ---------------------------------------------------------------------------
-    # JS / React + Vite (Node 24) — lint, format, test ve build tek job'ta.
-    # node_modules bir kez kurulup dört adımda da kullanılıyor.
+    # JS / React + Vite (Node 24) — typecheck, lint, format, test ve build tek
+    # job'ta. node_modules bir kez kurulup beş adımda da kullanılıyor.
     # ---------------------------------------------------------------------------
     js:
-        name: JS (lint + format + tests + build)
+        name: JS (typecheck + lint + format + tests + build)
         runs-on: ubuntu-latest
 
         steps:
@@ -80,6 +80,9 @@ jobs:
             # kaldırılacak ve bu adımda değişiklik gerekmeyecek.
             - name: Install npm dependencies
               run: npm ci
+
+            - name: npm run typecheck (tsc --noEmit)
+              run: npm run typecheck
 
             - name: npm run lint (eslint)
               run: npm run lint

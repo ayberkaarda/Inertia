@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
 export default [
     {
@@ -51,8 +52,27 @@ export default [
             'react-hooks/exhaustive-deps': 'warn',
         },
     },
+    // TypeScript core slice (Faz 7). Only `resources/js/**/*.{ts,tsx}` is
+    // matched, so the .js/.jsx block above — and its deliberately downgraded
+    // rules — is left untouched.
+    //
+    // `recommended` and NOT `recommendedTypeChecked`: type-aware rules would
+    // need a full program per lint run, and `npm run typecheck` (tsc) already
+    // owns type correctness. ESLint here only covers what tsc does not.
+    ...tseslint.config({
+        files: ['resources/js/**/*.{ts,tsx}'],
+        extends: [...tseslint.configs.recommended],
+        languageOptions: {
+            globals: {
+                ...globals.browser,
+                ...globals.node,
+                route: 'readonly',
+                Ziggy: 'readonly',
+            },
+        },
+    }),
     {
-        files: ['resources/js/**/*.test.{js,jsx}', 'resources/js/test/**/*.{js,jsx}'],
+        files: ['resources/js/**/*.test.{js,jsx,ts,tsx}', 'resources/js/test/**/*.{js,jsx,ts,tsx}'],
         languageOptions: {
             globals: {
                 ...globals.browser,

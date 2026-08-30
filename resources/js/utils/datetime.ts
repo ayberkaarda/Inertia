@@ -7,20 +7,37 @@
  * düşülür. Böylece formatlama mantığı her sayfada kopyalanmak zorunda kalmaz.
  */
 
+/**
+ * Locale plus any `Intl.DateTimeFormat` option. `timeZone` is intentionally
+ * NOT overridable here: it is resolved from the user's preference by
+ * `resolveTimeZone()` and set last, so a caller cannot accidentally render a
+ * timestamp in the wrong zone.
+ */
+export type FormatOptions = Omit<Intl.DateTimeFormatOptions, 'timeZone'> & {
+    locale?: string | string[];
+};
+
+/** Anything `toDate()` knows how to read: ISO string, epoch ms or a `Date`. */
+export type DateInput = string | number | Date | null | undefined;
+
 const FALLBACK_TIME_ZONE = 'UTC';
 
-const TIME_OPTIONS = { hour: '2-digit', minute: '2-digit' };
+const TIME_OPTIONS: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
 
-const DATE_OPTIONS = { year: 'numeric', month: 'numeric', day: 'numeric' };
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+};
 
 /**
  * Verilen değerin ortam tarafından tanınan bir IANA saat dilimi olup
  * olmadığını söyler.
  *
- * @param {unknown} timeZone
- * @returns {boolean}
+ * The return type is a type predicate, so a successful check also narrows the
+ * argument to `string` for the caller.
  */
-export function isValidTimeZone(timeZone) {
+export function isValidTimeZone(timeZone: unknown): timeZone is string {
     if (typeof timeZone !== 'string' || timeZone.trim() === '') {
         return false;
     }
@@ -36,10 +53,8 @@ export function isValidTimeZone(timeZone) {
 
 /**
  * Tarayıcının çözümlediği saat dilimi. Ortam bunu veremezse UTC'ye düşer.
- *
- * @returns {string}
  */
-export function browserTimeZone() {
+export function browserTimeZone(): string {
     try {
         return Intl.DateTimeFormat().resolvedOptions().timeZone || FALLBACK_TIME_ZONE;
     } catch {
@@ -51,20 +66,20 @@ export function browserTimeZone() {
  * Kullanılacak saat dilimini seçer: kullanıcının tercihi geçerliyse o,
  * değilse tarayıcınınki.
  *
- * @param {unknown} timeZone Kullanıcının profilindeki `timezone` alanı.
- * @returns {string}
+ * @param timeZone Kullanıcının profilindeki `timezone` alanı.
  */
-export function resolveTimeZone(timeZone) {
+export function resolveTimeZone(timeZone: unknown): string {
     return isValidTimeZone(timeZone) ? timeZone : browserTimeZone();
 }
 
 /**
  * Gelen değeri geçerli bir Date'e çevirir; çevrilemiyorsa null döner.
  *
- * @param {unknown} value
- * @returns {Date|null}
+ * Takes `unknown` rather than `DateInput` on purpose: the values it guards are
+ * props straight off the wire, and rejecting them at the type level would only
+ * move the runtime check to the caller.
  */
-export function toDate(value) {
+export function toDate(value: unknown): Date | null {
     if (value instanceof Date) {
         return Number.isNaN(value.getTime()) ? null : value;
     }
@@ -83,13 +98,14 @@ export function toDate(value) {
 }
 
 /**
- * @param {unknown} value
- * @param {unknown} timeZone
- * @param {{ locale?: string|string[] }} options
- * @param {Intl.DateTimeFormatOptions} defaults
- * @returns {string} Geçersiz girdide boş string.
+ * @returns Geçersiz girdide boş string.
  */
-function formatWith(value, timeZone, options, defaults) {
+function formatWith(
+    value: unknown,
+    timeZone: unknown,
+    options: FormatOptions | undefined,
+    defaults: Intl.DateTimeFormatOptions,
+): string {
     const date = toDate(value);
 
     if (!date) {
@@ -112,40 +128,27 @@ function formatWith(value, timeZone, options, defaults) {
 /**
  * Saat (varsayılan: saat:dakika).
  *
- * @param {unknown} value ISO 8601 damgası, Date veya epoch ms.
- * @param {unknown} timeZone
- * @param {{ locale?: string|string[] }} [options]
- * @returns {string}
+ * @param value ISO 8601 damgası, Date veya epoch ms.
  */
-export function formatTime(value, timeZone, options) {
+export function formatTime(value: unknown, timeZone: unknown, options?: FormatOptions): string {
     return formatWith(value, timeZone, options, TIME_OPTIONS);
 }
 
 /**
  * Tarih (varsayılan: kısa sayısal tarih).
- *
- * @param {unknown} value
- * @param {unknown} timeZone
- * @param {{ locale?: string|string[] }} [options]
- * @returns {string}
  */
-export function formatDate(value, timeZone, options) {
+export function formatDate(value: unknown, timeZone: unknown, options?: FormatOptions): string {
     return formatWith(value, timeZone, options, DATE_OPTIONS);
 }
 
 /**
  * Tarih + saat.
- *
- * @param {unknown} value
- * @param {unknown} timeZone
- * @param {{ locale?: string|string[] }} [options]
- * @returns {string}
  */
-export function formatDateTime(value, timeZone, options) {
+export function formatDateTime(value: unknown, timeZone: unknown, options?: FormatOptions): string {
     return formatWith(value, timeZone, options, { ...DATE_OPTIONS, ...TIME_OPTIONS });
 }
 
-const RELATIVE_DIVISIONS = [
+const RELATIVE_DIVISIONS: ReadonlyArray<{ amount: number; unit: Intl.RelativeTimeFormatUnit }> = [
     { amount: 60, unit: 'second' },
     { amount: 60, unit: 'minute' },
     { amount: 24, unit: 'hour' },
@@ -155,15 +158,19 @@ const RELATIVE_DIVISIONS = [
     { amount: Number.POSITIVE_INFINITY, unit: 'year' },
 ];
 
+/** Options for `formatRelativeTime`. `now` accepts anything `toDate()` reads. */
+export type RelativeTimeOptions = {
+    locale?: string | string[];
+    now?: DateInput;
+};
+
 /**
  * "5 minutes ago" tarzı göreli zaman. Göreli zaman saat diliminden bağımsızdır,
  * bu yüzden timeZone almaz.
  *
- * @param {unknown} value
- * @param {{ locale?: string|string[], now?: number|Date }} [options]
- * @returns {string} Geçersiz girdide boş string.
+ * @returns Geçersiz girdide boş string.
  */
-export function formatRelativeTime(value, options) {
+export function formatRelativeTime(value: unknown, options?: RelativeTimeOptions): string {
     const date = toDate(value);
 
     if (!date) {
