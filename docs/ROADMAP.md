@@ -2,30 +2,49 @@
 
 > **Bu dosya yalnızca HENÜZ BAŞLANMAMIŞ planlı işleri tutar.**
 > Yürütme durumu burada değil, `docs/PROGRESS.md`'dedir: tamamlanan fazlar
-> (-1, 0, 0.5, 1, 1.5, 2, 3A–3D, 4, 5) ve Faz 6'nın bölünme kararı orada
-> kayıtlıdır. Bir faz başladığında durumu PROGRESS'e taşınır; burada yalnızca
-> kapsam tanımı kalır.
+> (-1, 0, 0.5, 1, 1.5, 2, 3A–3D, 4, 5, 6, 6.5, 9, 10) ve Faz 6'nın bölünme
+> kararı orada kayıtlıdır. Faz 8 tam tamamlanmadı — beş maddesinden dördü
+> tam, biri kısmi (bkz. `docs/PROGRESS.md` Karar 11). Bir faz başladığında
+> durumu PROGRESS'e taşınır; burada yalnızca kapsam tanımı kalır.
 >
 > Faz 7 (dokümantasyon, ADR, TS migrasyonu) zaten `docs/PROGRESS.md`'de
-> "bekliyor" olarak izleniyor, bu yüzden burada tekrar tanımlanmadı.
+> "kısmen" olarak izleniyor, bu yüzden burada tekrar tanımlanmadı. Bugün bu
+> belgede fiilen kalan tek planlanmış iş: **Faz 7'nin açık kalanları** (API
+> dokümantasyonu, i18n, TypeScript migrasyonunun tamamlanması, bileşen
+> bölme — kapsamı `docs/PROGRESS.md`'de izleniyor) ve **Faz 8'in iki açık
+> maddesi** — (a) `WorkspaceController`, `Workspaces/Index.jsx` ve
+> `/workspaces` rotası board döneminden kalma isimle duruyor, yeniden
+> adlandırılmadı; (b) `is_completed` hâlâ `AiInsightsController.php`,
+> `TalentMatrixController.php`, `DashboardStatsService.php` içinde iş
+> mantığı katmanında doğrudan sorgulanıyor, yalnızca geriye dönük uyumluluk
+> katmanına indirgenmedi (bkz. aşağıdaki Faz 8 durum kutusu ve
+> `docs/PROGRESS.md` Karar 11).
 >
 > Aşağıdaki her iddia bu depodaki koda `dosya:satır` ile bağlıdır. Bir keşif
 > taramasından gelip **kodda doğrulanamayan** maddeler "Doğrulama notları"
 > bölümünde düzeltilmiş hâliyle listelendi.
 >
-> **DİKKAT — bu belge yazılırken kapsamının bir kısmı paralel bir çalışmada
-> uygulandı.** Faz 6.5'in 1. maddesi ve Faz 10'un beş maddesinden dördü
-> çalışma ağacına indi. Bunlar aşağıda `✅ UYGULANDI` işaretiyle **duruyor**
-> (silinmediler, çünkü gerekçeleri ve `dosya:satır` kanıtları hâlâ geçerli),
-> ama artık planlanmış iş değiller: yürütme kaydı `docs/PROGRESS.md`'ye
-> aittir ve oraya o dosyanın sahibi tarafından yazılmalıdır. Kalan işler
-> `⬜` ile işaretli.
+> **DİKKAT — bu belgenin kapsamının büyük bölümü paralel çalışmalarla
+> uygulandı.** Faz 6.5'in tamamı (üç madde de), Faz 8'in beş maddesinden
+> dördü tam / biri kısmi, Faz 9'un beş maddesi tam ve Faz 10'un beş maddesi
+> tam çalışma ağacına indi. Bunlar aşağıda `✅ UYGULANDI` işaretiyle
+> **duruyor** (silinmediler, çünkü gerekçeleri ve `dosya:satır` kanıtları
+> hâlâ geçerli), ama artık planlanmış iş değiller: yürütme kaydı
+> `docs/PROGRESS.md`'ye aittir ve oraya o dosyanın sahibi tarafından
+> yazılmalıdır. Kalan işler `⬜` ile işaretli. Faz 10'un `start_date` yazma
+> yolu ve sprint sahiplik yetki kararı bu belge yazılırken hâlâ paralel bir
+> çalışmada yürütülüyordu; ikisi de o zamandan beri kapandı — sahiplik
+> kararı reddedilerek (ADR-0012, bkz. Faz 10 madde 4b ve "Değerlendirildi,
+> yapılmayacak" #9), `start_date` yazma yolu uygulanarak (bkz. Faz 10 madde
+> 4a ve `docs/PROGRESS.md` Karar 15).
 >
-> Son güncelleme: 2026-08-26 (durum anlık görüntüsü; paralel çalışma sürüyordu)
+> Son güncelleme: 2026-08-30 (Faz 6.5, 8, 9, 10 doğrulandı ve işaretlendi;
+> sprint sahiplik yetki kararı ADR-0012 ile kapandı, `start_date` yazma
+> yolu koda indi — Faz 10 artık tamamen kapandı)
 
 ---
 
-## Faz 6.5 — Operasyonel güvenlik ağı (S)
+## Faz 6.5 — Operasyonel güvenlik ağı (S) · tamamen UYGULANDI
 
 ### Amaç
 
@@ -62,7 +81,14 @@ güvenliğiyle ilgili — bu yüzden ürün fazlarının (8, 9, 10) önüne konu
    idi. Ayrıca `db:seed`'in üretimde bir kez çalıştırılması **tüm kartların ve
    tüm atamaların silinmesi** demekti.
 
-2. **Admin "parola sıfırla" aksiyonu.** · `⬜`
+2. **Admin "parola sıfırla" aksiyonu.** · `✅ UYGULANDI`
+   **Durum:** `UserManagementController::resetPassword()`
+   (`app/Http/Controllers/Admin/UserManagementController.php:265-317`),
+   `manage-users` gate'i + `throttle:10,1` ile `routes/web.php:106-108`'de
+   kayıtlı; 20 karakterlik rastgele geçici parola bir kez flash session'la
+   gösteriliyor, `remember_token` rotasyonu ve oturum hash kontrolüyle tüm
+   canlı oturumlar kapanıyor. Bekçi test: `tests/Feature/AdminPasswordResetTest.php`
+   (gerçek `/login` round-trip dahil 12 test).
    `.env.example:126` `MAIL_MAILER=log`. Parola sıfırlama rotaları var ve
    çalışır durumda (`routes/auth.php:19-29`), sıfırlama e-postasının gövdesi de
    özelleştirilmiş (`app/Providers/AppServiceProvider.php:116-129`), ama posta
@@ -78,7 +104,15 @@ güvenliğiyle ilgili — bu yüzden ürün fazlarının (8, 9, 10) önüne konu
      ölçekte tek kullanıcılı bir sorunu çözmek için fazla büyük bir bağımlılık.
      Gerçek SMTP "Koşullu" bölümünde duruyor.
 
-3. **Veritabanı yedeği.** · `⬜`
+3. **Veritabanı yedeği.** · `✅ UYGULANDI`
+   **Durum:** `routes/console.php:90-93` günlük 02:30'da `BackupDatabaseJob`
+   çalıştırıyor (`app/Jobs/BackupDatabaseJob.php`, mysqldump + vault tar,
+   `-- Dump completed` doğrulaması + atomik rename); saklama penceresi
+   `config/backup.php:62` (`BACKUP_RETENTION_DAYS`, varsayılan 7 gün);
+   `age` ile fail-closed şifreleme. Testler: `tests/Feature/BackupTest.php`,
+   `tests/Feature/BackupEncryptionTest.php`. Restore adımı `e2e/README.md:78`'de
+   yazılı ve `e2e/README.md:464-501`'de gerçekten çalıştırılmış bir provayla
+   belgelenmiş.
    `docs/AUDIT.md:59-63`: `database/database.sqlite` eski/farklı şemaya ait,
    `database/database.sqlite.bak` **bozuk** ("database disk image is malformed")
    ve kurtarılamaz; `docs/PROGRESS.md` "Bilinen engeller" tablosunda 2 numaralı
@@ -95,10 +129,11 @@ güvenliğiyle ilgili — bu yüzden ürün fazlarının (8, 9, 10) önüne konu
   üretir; `cards` ve `card_user` tablolarında **0 satır** kalır.~~ ✅
 - ~~Eval export komutu, demo seeder çalıştırılmış bir veritabanında demo
   kayıtlarını dışarıda bırakır.~~ ✅ (`DEMO_SPRINT_NAME`)
-- Admin panelinden bir kullanıcının parolası sıfırlanabilir ve o kullanıcı yeni
-  parolayla giriş yapabilir (feature test).
-- Yedek işi bir dump dosyası üretir, saklama penceresi eski dosyaları siler ve
-  README'deki restore adımı boş bir veritabanında çalıştırılıp doğrulanır.
+- ~~Admin panelinden bir kullanıcının parolası sıfırlanabilir ve o kullanıcı yeni
+  parolayla giriş yapabilir (feature test).~~ ✅ (`AdminPasswordResetTest.php`)
+- ~~Yedek işi bir dump dosyası üretir, saklama penceresi eski dosyaları siler ve
+  README'deki restore adımı boş bir veritabanında çalıştırılıp doğrulanır.~~ ✅
+  (`BackupTest.php`, `BackupEncryptionTest.php`, `e2e/README.md:464-501`)
 
 ### Büyüklük: S · Bağımlılıklar: yok (hemen başlanabilir)
 
@@ -114,7 +149,13 @@ güvenliğiyle ilgili — bu yüzden ürün fazlarının (8, 9, 10) önüne konu
 
 ---
 
-## Faz 8 — Kanban dürüstleştirme (M)
+## Faz 8 — Kanban dürüstleştirme (M) · büyük ölçüde UYGULANDI
+
+> **Durum:** beş iş kaleminden dördü (1, 2, 3, 5) tam, biri (4 — ölü board
+> katmanının düşürülmesi) tabloların/modellerin kaldırılması bakımından tam
+> ama "Workspaces" sayfasının yeniden adlandırılması yapılmamış. Aşağıda
+> hepsi duruyor — gerekçeler ve `dosya:satır` kanıtları hâlâ geçerli — ama
+> yürütme kaydı `docs/PROGRESS.md`'ye aittir (bkz. Karar 11).
 
 ### Amaç
 
@@ -145,6 +186,18 @@ rotalarda **hiç** geçmiyor.
 ### İş kalemleri
 
 1. **`cards.status` enum (`todo` / `in_progress` / `done`) + `cards.completed_at`.**
+   · `✅ UYGULANDI`
+   **Durum:** `STATUS_TODO`/`STATUS_IN_PROGRESS`/`STATUS_DONE` sabitleri ve
+   `ALLOWED_TRANSITIONS` (`app/Models/Card.php:33-63`, `done` terminal —
+   boş dizi), `status` `$fillable`'da (`:68`), `is_completed`/`completed_at`
+   senkronu `booted()`'ın `saving` kancasında (`:105-130`). Migration
+   `2026_08_26_130000_add_status_and_completed_at_to_cards_table.php:39-54`
+   mevcut satırları `is_completed=1 → status='done'` olarak geriye dolduruyor.
+   **Kısmi kalan:** `is_completed` hâlâ iş mantığı katmanında doğrudan
+   sorgulanıyor — `AiInsightsController.php:93,144,242`,
+   `TalentMatrixController.php:49`, `DashboardStatsService.php:79,86,117,190`
+   — yalnızca geriye dönük uyumluluk katmanına indirgenmedi (migration'ın
+   kendi yorum satırı bunu geçiş dönemi için bilinçli tutuyor).
    Geçiş sırasında `is_completed` senkron tutulur (yazan tek yer durum
    geçişidir), sonra ondan türetilir ve nihayetinde düşürülür.
    **`is_completed`'a bağımlı dosyalar (tespit edildi, 24 dosya):**
@@ -165,7 +218,16 @@ rotalarda **hiç** geçmiyor.
    güncellenmelidir.
 
 2. **KRİTİK ÖN KOŞUL — `done → in_progress` geçişi, yan etkiler telafi
-   edilebilir olmadan AÇILAMAZ.**
+   edilebilir olmadan AÇILAMAZ.** · `✅ UYGULANDI` (geçiş kapalı tutularak)
+   **Durum:** yan etkiler telafi edilebilir hâle getirilmedi; onun yerine
+   `done` geçişi kalıcı olarak terminal yapıldı —
+   `ALLOWED_TRANSITIONS['done'] = []` (`Card.php:62`),
+   `ChangeTaskStatusAction` `canTransitionTo` başarısız olunca 403 fırlatıyor,
+   `CompleteTaskAction.php:47` zaten tamamlanmış kartta erken dönerek çifte
+   ödülü ayrıca engelliyor. Test: `tests/Feature/CardStatusTransitionTest.php`
+   (`done→in_progress` ve `done→todo` yasağı `:218-250`). Bu, önkoşulun
+   "yan etkileri telafi edilebilir yap" kısmını değil, "geri geçişi açma"
+   kısmını sonsuza kadar erteleyerek çözen meşru bir tasarım kararı.
    Bugün "tamamlama" tek yönlüdür ve bu tesadüf değil, korumadır:
    `CompleteTaskAction.php:39-41` zaten tamamlanmış kartta erken döner, hiçbir
    ödül ikinci kez dağıtılmaz. Rota adı `toggle-completion`
@@ -185,12 +247,33 @@ rotalarda **hiç** geçmiyor.
    edilebilir hâle getir, sonra geri geçişi aç.** Aksi hâlde durum makinesi bir
    XP pompasına dönüşür.
 
-3. **Sprint kartı UI'ında üç kolon.** Görevler `todo` / `in_progress` / `done`
+3. **Sprint kartı UI'ında üç kolon.** · `✅ UYGULANDI`
+   **Durum:** `TASK_COLUMNS` (`resources/js/Pages/Sprints/Index.jsx:7-10`),
+   üç kolonlu render (`:1088-1120`), geçiş tıklamalı butonlarla ("START" /
+   "BACK TO DO", `:715-733`); `done` kolonunda geçiş kontrolü yok (terminal).
+   Sürükle-bırak yok.
+   Görevler `todo` / `in_progress` / `done`
    kolonlarında gösterilir; geçiş **tıklamayla** yapılır. Sürükle-bırak
    YOK — bkz. "Değerlendirildi, yapılmayacak". Bugünkü UI tek bir onay kutusu
    (`resources/js/Pages/Sprints/Index.jsx`, `is_completed` koşullu sınıflar).
 
-4. **Ölü board katmanı düşürülür.** `workspaces`, `boards`, `lists` (model adı
+4. **Ölü board katmanı düşürülür.** · `✅ UYGULANDI` (tablolar/modeller) /
+   `⬜ KALAN İŞ VAR` (sayfa adı)
+   **Durum:** `2026_08_26_140000_drop_dead_board_layer.php:36-44`
+   `cards.list_id` FK'sini, ardından `board_user`, `lists`, `boards`,
+   `workspaces` tablolarını düşürüyor. `app/Models/{Workspace,Board,BoardList}.php`
+   **yok**. `CreateSprintTaskAction.php`'de `DEFAULT_BOARD_LIST_ID` /
+   `resolveBoardListId()` **yok** — kaldırılmış. `AppServiceProvider.php`'de
+   `Workspace::observe(...)` **yok**; `DashboardStatsService.php:32`'deki
+   yorum `search_workspaces` alanının kaldırıldığını doğruluyor.
+   **⬜ Kalan iş:** `WorkspaceController.php` (`app/Http/Controllers/Api/`),
+   `resources/js/Pages/Workspaces/Index.jsx` sayfası ve `routes/web.php:57`'deki
+   `/workspaces` rotası **hâlâ bu adla duruyor** — içerik zaten yalnızca
+   sprint/kart agregasyonu döndürüyor ama isim yeniden adlandırılmadı/Dashboard'a
+   katılmadı. `SidebarHeaderLayout.jsx:77,198`'deki nav etiketi de "Workspaces".
+   Sonuç: `grep -r "BoardList\|Workspace" app/ resources/ routes/` **boş
+   dönmüyor** (yalnızca isim eşleşmesi; board/list veri modeli tamamen gitti).
+   `workspaces`, `boards`, `lists` (model adı
    `BoardList`, tablo adı `lists`), `board_user` tabloları ve
    `app/Models/{Workspace,Board,BoardList}.php` kaldırılır. Bununla birlikte:
    - `cards.list_id` FK'si (`..._175528_create_cards_table.php:17`) kalkar.
@@ -206,7 +289,10 @@ rotalarda **hiç** geçmiyor.
      içeriği zaten sprint istatistiği — `Api\WorkspaceController` sprint ve kart
      agregasyonları döndürüyor, tek bir board satırı okumuyor.
 
-5. **Kazanç.** `completed_at` gelmeden lead time ve cycle time hesaplanamaz:
+5. **Kazanç.** · `✅ UYGULANDI` — `completed_at` artık şemada var ve
+   `CardStatusTransitionTest.php:122-144`'te `completed_at - created_at`
+   sorgulanabilirliği test ediliyor. Özgün gerekçe kaydı olarak duruyor:
+   `completed_at` gelmeden lead time ve cycle time hesaplanamaz:
    bugün tamamlanma anının tek izi `cards.updated_at` ve o kolon her düzenlemede
    eziliyor. Bu, mevcut kodda ölçülebilir bir hata olarak duruyor —
    `AiInsightsController.php:80,97,102` son 30/60 günlük "gelişim" hesabını
@@ -215,19 +301,28 @@ rotalarda **hiç** geçmiyor.
 
 ### Tamamlanma kriteri
 
-- `cards.status` ve `cards.completed_at` migration'ı çalışır; mevcut satırlar
-  `is_completed`'dan doğru şekilde geriye doldurulur (`true → done`).
-- `is_completed` referansı yalnızca geriye dönük uyumluluk katmanında kalır;
-  yukarıdaki tablodaki 22 dosyanın tamamı taranmış olur.
-- Sprint ekranında bir görev tıklamayla `todo → in_progress → done` yürür ve
-  `done → in_progress` **kapalıdır** (madde 2 karşılanana kadar 403 / disabled).
-- `workspaces`, `boards`, `lists`, `board_user` tabloları migration ile
-  düşürülür; `grep -r "BoardList\|Workspace" app/ resources/ routes/` **boş**
-  döner.
-- Bir kart için `completed_at - created_at` sorgulanabilir ve bunu doğrulayan
-  bir test vardır.
+- ~~`cards.status` ve `cards.completed_at` migration'ı çalışır; mevcut satırlar
+  `is_completed`'dan doğru şekilde geriye doldurulur (`true → done`).~~ ✅
+- **⬜ Kısmen:** `is_completed` referansı yalnızca geriye dönük uyumluluk
+  katmanında kalır; yukarıdaki tablodaki dosyaların tamamı taranmış olur. —
+  `AiInsightsController.php:93,144,242`, `TalentMatrixController.php:49`,
+  `DashboardStatsService.php:79,86,117,190` hâlâ `is_completed`'ı doğrudan
+  okuyor.
+- ~~Sprint ekranında bir görev tıklamayla `todo → in_progress → done` yürür ve
+  `done → in_progress` **kapalıdır** (madde 2 karşılanana kadar 403 /
+  disabled).~~ ✅ (`CardStatusTransitionTest.php:218-250`)
+- **⬜ Kısmen:** `workspaces`, `boards`, `lists`, `board_user` tabloları
+  migration ile düşürülür (✅, `2026_08_26_140000_drop_dead_board_layer.php`);
+  `grep -r "BoardList\|Workspace" app/ resources/ routes/` **boş dönmüyor** —
+  `WorkspaceController.php`, `Workspaces/Index.jsx` ve `/workspaces` rotası
+  isim olarak duruyor (veri modeli tamamen kalktı, bkz. madde 4).
+- ~~Bir kart için `completed_at - created_at` sorgulanabilir ve bunu
+  doğrulayan bir test vardır.~~ ✅ (`CardStatusTransitionTest.php:122-144`)
 - `php artisan test` yeşil kalır; `DatabaseIntegrityTest`'in index beklentileri
-  yeni şemaya göre güncellenmiştir.
+  yeni şemaya göre güncellenmiştir. — index adı (`..._is_completed_index`)
+  **bilinçli olarak** değiştirilmedi; migration'ın kendi yorum satırı
+  `is_completed`'ın geçiş boyunca SQL seviyesinde fiziksel doğruluk kaynağı
+  kaldığını açıklıyor (`DatabaseIntegrityTest.php:76`).
 
 ### Büyüklük: M · Bağımlılıklar: Faz 6.5 (seeder ayrımı — durum geçişi eklenirken sahte kartların migration'da `done` olarak damgalanmaması için)
 
@@ -245,7 +340,14 @@ rotalarda **hiç** geçmiyor.
 
 ---
 
-## Faz 9 — Öneri döngüsü ve veri toplama (M)
+## Faz 9 — Öneri döngüsü ve veri toplama (M) · tamamen UYGULANDI
+
+> **Durum:** beş iş kaleminin tamamı ve tamamlanma kriterinin ilk dördü
+> koda indi. Beşinci kriter ("eval export sıfırdan büyük `clean` kayıt
+> üretir") bir çalışma zamanı olgusu — kod tarafı hazır ama gerçek DB'de kaç
+> satır çıktığı yalnızca komut çalıştırılarak doğrulanabilir. Aşağıda hepsi
+> duruyor — gerekçeler ve `dosya:satır` kanıtları hâlâ geçerli — ama yürütme
+> kaydı `docs/PROGRESS.md`'ye aittir (bkz. Karar 12).
 
 ### Amaç
 
@@ -257,7 +359,12 @@ değerlendirme altyapısı bugün **sıfır gerçek kayıtla** boşta duruyor
 
 ### İş kalemleri
 
-1. **AiInsights ekranına gerçek kart seçici.**
+1. **AiInsights ekranına gerçek kart seçici.** · `✅ UYGULANDI`
+   **Durum:** `resources/js/Pages/AiInsights.jsx:181-229` gerçek bir kart
+   seçici render ediyor; `card_id` seçildiğinde gövdeye ekleniyor
+   (`AiInsights.jsx:88-91`), motora yapılandırılmış `required_skills` +
+   `complexity_level` gidiyor (`RecommendationPayloadBuilder.php:72-96`).
+   Sözleşme testi: `tests/Feature/RecommendationLoopTest.php:63-86`.
    Backend `card_id`'yi zaten kabul ediyor
    (`app/Http/Controllers/Api/AiInsightsController.php:315-319` doğrulama,
    `:343-346` kartın yüklenmesi) ve kart geldiğinde motora yapılandırılmış
@@ -267,19 +374,38 @@ değerlendirme altyapısı bugün **sıfır gerçek kayıtla** boşta duruyor
    kullanılmıyor. Bu, `docs/PROGRESS.md` "Açık sorular" tablosundaki 6. sorunun
    (serbest metin mi `card_id` mi) uygulama tarafındaki cevabıdır.
 
-2. **Öneri kartında "ata" butonu.**
+2. **Öneri kartında "ata" butonu.** · `✅ UYGULANDI`
+   **Durum:** `AiInsights.jsx:425-452` "ata" butonu `tasks.assign` ucunu
+   çağırıyor (`:120-137`); `SprintController.php:182-198` artık
+   `AssignUserToTaskAction`'a devrediyor, o da `card_user`'a
+   `syncWithoutDetaching` ile damgalı satır yazıyor (`AssignUserToTaskAction.php:46-62`).
+   `assign-tasks` gate'i korunuyor.
    Uç hazır: `routes/web.php:54` → `SprintController::assignUserToTask`
    (`:151-160`), `assign-tasks` gate'i `AppServiceProvider.php:84`'te tanımlı ve
    controller'da çağrılıyor. Eksik olan tek şey öneri sonucundan bu uca giden
    düğme.
 
-3. **`recommendation_events` tablosu.**
+3. **`recommendation_events` tablosu.** · `✅ UYGULANDI`
+   **Durum:** Migration `2026_08_26_160000_create_recommendation_events_table.php:109-157`
+   kart, aday listesi + skorlar (JSON), seçilen kullanıcı, seçim sırası
+   (`selected_rank`) ve zaman damgasını tutuyor. `RecommendationEventLogger::impression()`
+   gösterim anında (`AiInsightsController.php:518-523`), `::selection()`
+   atama anında (`AssignUserToTaskAction.php:59`) satır yazıyor;
+   `RecommendationEvent::acceptanceRate()` tek sorguda hesaplıyor
+   (`RecommendationEvent.php:162-180`, testle sayılmış:
+   `RecommendationLoopTest.php:452-459`).
    Kaydedilecekler: hangi kart, hangi istek gövdesi (veya özeti), kimlere hangi
    skorlar gösterildi, kim seçildi, seçim öneri sırasının kaçıncısıydı, ne zaman.
    Bu tablo "öneri kabul oranı" sorusunu **ilk kez sorulabilir** kılar; bugün
    böyle bir soruyu cevaplayacak hiçbir kayıt yok.
 
-4. **Kart başına yetenek / seviye küratörlüğü UI'ı.**
+4. **Kart başına yetenek / seviye küratörlüğü UI'ı.** · `✅ UYGULANDI`
+   **Durum:** Yeni yazma yolu `app/Actions/Tasks/UpdateTaskSkillsAction.php` +
+   `app/Http/Requests/Sprints/UpdateTaskSkillsRequest.php`,
+   `SprintController::updateTaskSkills()` (`:215-218`, `edit-task` gate'i
+   altında), UI `resources/js/Pages/Sprints/Index.jsx:49-57,270,604-610`. Test:
+   `tests/Feature/TaskSkillCurationTest.php` (seviye yükseltme, engine
+   payload'a yansıması, yetkilendirme, sınır doğrulama dahil).
    `card_skill.min_required_level` gerçek kartlarda **her zaman 1**: onu yazan
    tek yol `CreateSprintTaskAction.php:72`, değer
    `DEFAULT_MIN_REQUIRED_SKILL_LEVEL = 1` (`:43`) ve uygulamada bunu değiştiren
@@ -297,16 +423,19 @@ değerlendirme altyapısı bugün **sıfır gerçek kayıtla** boşta duruyor
 
 ### Tamamlanma kriteri
 
-- AiInsights ekranından bir kart seçilip öneri alındığında istek gövdesinde
-  `card_id` gider (frontend testi + sözleşme kontrolü).
-- Öneri kartındaki "ata" düğmesi `tasks.assign` ucunu çağırır ve `card_user`'a
-  damgalı bir satır yazar.
-- Her öneri gösterimi ve her seçim `recommendation_events`'e bir satır düşürür;
-  "kabul oranı" tek bir sorguyla hesaplanabilir.
-- En az bir kartta `min_required_level > 1` UI üzerinden ayarlanabilir ve bu
-  değer motora giden gövdede görünür.
-- Eval export çıktısı **sıfırdan büyük** sayıda `clean` kayıt içerir (demo veri
-  hariç, bkz. Faz 6.5).
+- ~~AiInsights ekranından bir kart seçilip öneri alındığında istek gövdesinde
+  `card_id` gider (frontend testi + sözleşme kontrolü).~~ ✅ (`RecommendationLoopTest.php:63-86`)
+- ~~Öneri kartındaki "ata" düğmesi `tasks.assign` ucunu çağırır ve `card_user`'a
+  damgalı bir satır yazar.~~ ✅ (`RecommendationLoopTest.php:397-413`)
+- ~~Her öneri gösterimi ve her seçim `recommendation_events`'e bir satır düşürür;
+  "kabul oranı" tek bir sorguyla hesaplanabilir.~~ ✅ (`RecommendationLoopTest.php:452-459`)
+- ~~En az bir kartta `min_required_level > 1` UI üzerinden ayarlanabilir ve bu
+  değer motora giden gövdede görünür.~~ ✅ (`TaskSkillCurationTest.php:121-148`)
+- **⬜ Çalışma zamanında doğrulanmalı:** Eval export çıktısı **sıfırdan
+  büyük** sayıda `clean` kayıt içerir (demo veri hariç, bkz. Faz 6.5). Kod
+  tarafı hazır (`ExportEvalDatasetCommand.php` demo sprint'i dışlıyor,
+  `clean === 0` durumunda uyarıyor) ama gerçek satır sayısı yalnızca komutu
+  çalıştırarak doğrulanabilir — statik okumayla teyit edilemez.
 
 ### Büyüklük: M · Bağımlılıklar: Faz 6.5 (madde 1 — aksi hâlde toplanan gerçek kayıtlar sahte kayıtlarla aynı havuzda birikir)
 
@@ -322,12 +451,13 @@ değerlendirme altyapısı bugün **sıfır gerçek kayıtla** boşta duruyor
 
 ---
 
-## Faz 10 — Sahte metrik dürüstleştirme ve şema tamamlama (S/M) · büyük ölçüde UYGULANDI
+## Faz 10 — Sahte metrik dürüstleştirme ve şema tamamlama (S/M) · tamamen UYGULANDI
 
-> **Durum:** bu belge yazılırken paralel bir çalışma bu fazın beş maddesinden
-> dördünü uyguladı. Aşağıda hepsi duruyor — gerekçeler ve kanıtlar hâlâ
-> geçerli — ama yalnızca `⬜` işaretli olan hâlâ planlanmış iştir. Yürütme
-> kaydı `docs/PROGRESS.md`'ye aittir.
+> **Durum:** beş iş kaleminin tamamı koda indi; madde 4'ün iki alt parçası da
+> kapandı — (a) `start_date` yazma yolu uygulandı, (b) sahiplik tabanlı yetki
+> kararı reddedilerek (ADR-0012) "yapılmayarak" kapatıldı. Aşağıda hepsi
+> duruyor — gerekçeler ve `dosya:satır` kanıtları hâlâ geçerli — ama yürütme
+> kaydı `docs/PROGRESS.md`'ye aittir (bkz. Karar 15).
 
 ### Amaç
 
@@ -380,7 +510,7 @@ iddiasının dürüst değerlendirmesi") o işin kaydıdır.
    geçerli değil — bkz. "Doğrulama notları".
 
 4. **`sprints.user_id` (creator) + `sprints.start_date`; `end_date`'e `date` cast'i.**
-   · `✅ ŞEMA + MODEL` / `⬜ KALAN İŞ VAR`
+   · `✅ UYGULANDI`
    **Yapıldı:** migration indi
    (`2026_08_26_120000_add_creator_and_start_date_to_sprints_table.php`;
    `user_id` nullable + `nullOnDelete`, `start_date` nullable, backfill
@@ -390,15 +520,35 @@ iddiasının dürüst değerlendirmesi") o işin kaydıdır.
    Yazma yolu da indi: `SprintController::store()` (`:69-74`) artık
    `$request->user()?->id`'yi geçiriyor ve `CreateSprintAction`
    `sprints.user_id`'yi yazıyor — yeni açılan her sprint dolu sahiple doğuyor.
-   **⬜ Kalan iki şey:**
-   (a) **`start_date` hâlâ hiçbir yerde yazılmıyor.** `StoreSprintRequest::rules()`
-   (`:31-35`) yalnızca `name`, `end_date`, `required_skill` alıyor; kolon var,
-   dolduran yok. "Sprint'in %60'ı geçti" türü her ifade hâlâ imkânsız.
-   (b) **Yetki kuralı hâlâ sahipliği kullanmıyor.** Migration docblock'u bunu
-   **bilerek** ertelemiş, çünkü ürün kararı: "sprint'i açan kişi kendi
-   sprint'ini düzenleyebilir mi?". Karar verilene kadar
-   `Gate::define('create-sprint', ...)` (`AppServiceProvider.php:79`) salt admin
-   kalır ve kolonun açtığı imkân kullanılmamış olur.
+   **Kalan iki madde de kapandı:**
+   (a) ✅ **UYGULANDI — `start_date` artık yazılıyor.** `StoreSprintRequest::rules()`
+   (`app/Http/Requests/Sprints/StoreSprintRequest.php:34`) `'start_date' =>
+   'nullable|date|before_or_equal:end_date'` alıyor (tek yönlü kural bilinçli:
+   `end_date`'e `after_or_equal:start_date` eklemek alan gönderilmediğinde
+   geçerli istekleri 422 yapardı) ve bir `startDate(): ?string` erişimcisi
+   sunuyor (`:49-54`). `CreateSprintAction::__invoke()`
+   (`app/Actions/Sprints/CreateSprintAction.php:34,40`) beşinci argüman olarak
+   `?string $startDate` alıyor ve `'start_date' => $startDate ??
+   now()->toDateString()` yazıyor — istemci belirtmezse sprint'in başlangıcı
+   açıldığı gün olur; geçmiş satırlar backfill edilmedi (`user_id` ile aynı
+   desen). `SprintController::store()` (`:100`) `$request->startDate()`'i
+   geçiriyor, UI'da opsiyonel bir "Başlangıç Tarihi" alanı var
+   (`resources/js/Pages/Sprints/Index.jsx:395-402`). Test:
+   `tests/Feature/SprintEndpointsTest.php` üç senaryo — alan boşken bugüne eşit,
+   açık değer aynen kaydediliyor, `start_date > end_date` → 422 (hata
+   `start_date` alanında). Bkz. Karar 15.
+   (b) ~~Yetki kuralı hâlâ sahipliği kullanmıyor.~~ ✅ **KARAR VERİLDİ —
+   kullanmayacak** (ADR-0012, reddedildi). Migration docblock'unun bilerek
+   ertelediği ürün kararı verildi: sprint yönetimi admin işlevi kalır,
+   `sprints.user_id` salt köken/audit kaydıdır ve hiçbir yetki kontrolünde
+   okunmaz (`AppServiceProvider.php:93` gate yorumu, `app/Models/Sprint.php`
+   `creator()` docblock'u; testle mühürlü —
+   `tests/Feature/SprintAuthorizationTest.php` "ADR-0012" bölümü: admin
+   olmayan kullanıcı kendi `user_id`'sini taşıyan sprint'i bile yönetemez,
+   NULL creator'lı legacy sprint dolu satırla birebir aynı davranır).
+   Gerekçe ve seçenek analizi
+   `docs/adr/0012-red-sahiplik-tabanli-sprint-yetkisi.md`; konu
+   "Değerlendirildi, yapılmayacak" #9'a taşındı.
    Özgün bulgu: `sprints` tablosunda sahip kolonu yoktu
    (`2026_04_19_123530_create_sprints_table.php:14-21`: yalnızca `name`,
    `status`, `end_date`, `required_skill`). Sprint'in sahibi ifade edilemediği
@@ -431,10 +581,17 @@ iddiasının dürüst değerlendirmesi") o işin kaydıdır.
 - ~~`sprints` tablosunda `user_id` ve `start_date` var; `Sprint::$casts` iki
   tarih ucunu da `date` yapıyor.~~ ✅
 - ~~Yeni açılan bir sprint'te `user_id` dolu.~~ ✅
-- **⬜ Yeni açılan bir sprint'te `start_date` dolu.** Bugün hâlâ NULL — kolon
-  var, yazan yol yok.
-- **⬜ Sprint yetkisi sahiplik üzerinden ifade edilebilir hâle gelir** (ürün
-  kararı; migration docblock'unda bilinçli olarak ertelendi).
+- ~~Yeni açılan bir sprint'te `start_date` dolu.~~ ✅ Canlı doğrulama: dev
+  veritabanındaki yeni sprint `start_date = 2026-08-16` ile doğdu (NULL
+  değil).
+- ~~Sprint yetkisi sahiplik üzerinden ifade edilebilir hâle gelir (ürün
+  kararı; migration docblock'unda bilinçli olarak ertelendi).~~ ✅ **Karar
+  verildi: edilmez.** Sahiplik tabanlı sprint yetkisi reddedildi (ADR-0012);
+  `create-sprint` salt admin kalır, `sprints.user_id` salt köken kaydı olur
+  ve NULL creator'lı legacy satırlar dolu satırlarla birebir aynı davranır
+  (`tests/Feature/SprintAuthorizationTest.php`, "ADR-0012" bölümü). Kriter
+  "yapılarak" değil "karar verilerek" kapandı — bkz. "Değerlendirildi,
+  yapılmayacak" #9.
 - ~~`grep -rn "due_date" app/` → boş.~~ ✅
 
 ### Büyüklük: S/M · Bağımlılıklar: yok (10.4'ün faydası Faz 8 ile birlikte artar; zorunlu değil)
@@ -453,12 +610,18 @@ iddiasının dürüst değerlendirmesi") o işin kaydıdır.
 
 ## Fazlar arası sıralama önerisi
 
-**6.5 (kalan) → 8 → 9 → 10 (kalan)**
+> **Güncelleme (2026-08-30):** bu bölümdeki sıralama, aşağıdaki gerekçeler
+> hâlâ geçerli olduğu için **tarihsel kayıt olarak** duruyor, ama fiilen
+> geride kaldı: 6.5 tamamen, 9 tamamen, 10 tamamen ve 8 büyük ölçüde
+> tamamlandı (bkz. yukarıdaki durum kutuları). Gerçekte kalan iş yalnızca
+> **Faz 8'in iki küçük açığıdır** (Workspaces sayfasının yeniden
+> adlandırılması, `is_completed`'ın compat katmanına indirgenmesi) — Faz 10
+> tamamen kapandı (`start_date` yazma yolu uygulandı; sprint sahiplik yetki
+> kararı ADR-0012 ile "yapılmayarak" kapandı, bkz. "Değerlendirildi,
+> yapılmayacak" #9). Bunların hiçbiri bir sıralama gerektirmiyor; bağımsız ve
+> küçükler.
 
-Not: Faz 6.5'in 1. maddesi ve Faz 10'un dört maddesi paralel çalışmada zaten
-indiği için sıradaki gerçek iş **6.5'in admin-reset ve yedek maddeleridir**;
-Faz 10'dan geriye tek bir küçük iş kalıyor (sprint sahipliğinin yazılması ve
-yetki kararı) ve o iş artık herhangi bir fazın içinde alınabilir.
+**6.5 (kalan) → 8 → 9 → 10 (kalan)** *(özgün öneri, aşağıda korunuyor)*
 
 Gerekçe:
 
@@ -496,13 +659,14 @@ ve reddedildiği** için burada.
 | # | Konu | Neden hayır |
 |---|---|---|
 | 1 | **Çok-kiracılılık / workspace scoping** | `RosterCache`'in tüm anahtar şeması "aday havuzu isteği atana göre değişmez" olgusuna dayanıyor ve bu bir varsayım değil, `tests/Feature/AiEngineClientTest.php:642-675`'te testle mühürlü bir olgu. `AiInsightsController::recommend()` havuzu `User::with(['skills','badges'])->get()` ile kuruyor — ne `where`, ne kapsam. Kiracılık o anahtar şemasını (aksi hâlde IDOR'a döner; sınıfın kendi docblock'unda yazılı), tüm Policy katmanını ve dashboard agregasyonlarını yeniden açar. Tek kurumlu, tek takımlı bir araç için karşılığı yok. |
-| 2 | **`board_user.role`'ü canlandırmak** | `board_user` üç rollü bir yetki modeli tanımlıyor (`..._175730_create_board_user_table.php:18`) ama hiçbir kod okumuyor. Canlandırmak, `users.role` (`admin` / `user` / `observer`) ile yan yana duran **ikinci bir yetki modeli** demek — Faz 0.5'te kapatılan belirsizliğin yeni sürümü. Faz 8'de tablo düşürülüyor. |
+| 2 | **`board_user.role`'ü canlandırmak** | `board_user` üç rollü bir yetki modeli tanımlıyordu (`..._175730_create_board_user_table.php:18`) ama hiçbir kod okumuyordu. Canlandırmak, `users.role` (`admin` / `user` / `observer`) ile yan yana duran **ikinci bir yetki modeli** demekti — Faz 0.5'te kapatılan belirsizliğin yeni sürümü. Faz 8'de tablo düşürüldü (`2026_08_26_140000_drop_dead_board_layer.php`); soru artık geçersiz. |
 | 3 | **KVKK/GDPR export/silme takımı** | Bu ölçekte uyumluluk tiyatrosu. Gerçek ve tek somut eksik: kullanıcı silindiğinde `sprint_files.user_id` `cascadeOnDelete` (`2026_05_18_120102_create_sprint_files_table.php:14`) satırları **veritabanı** seviyesinde siliyor, model olayı üretmiyor, dolayısıyla `SprintFileObserver`'ın unlink'i çalışmıyor ve baytlar diskte yetim kalıyor. Bu, `SprintVaultObserver`'ın sprint silme için yaptığının kullanıcı karşılığı — bir observer'lık iş, bir uyumluluk programı değil. |
 | 4 | **ML modeli / embedding tabanlı eşleştirme** | `docs/PROGRESS.md` Karar 6'da zaten reddedildi. `docs/MATCHING.md:1001-1024`: tamamlanmış atama sayısı **0**. Etiketsiz bir problemde model eğitmek tanımsızdır. Faz 9 veri üretene kadar bu kapı kapalı. |
 | 5 | **Prometheus / Grafana / OpenTelemetry** | Tek konteyner kümesi, tek kullanıcı, ölçülecek trafik yok. Gözlemlenebilirliğin faydalı yarısı (yapılandırılmış log + `/healthz`) zaten var (`tests/Feature/LoggingTest.php`, `tests/Feature/HealthCheckTest.php`). |
 | 6 | **Uçtan uca şifreli chat** | `docs/E2E-DESIGN.md` bilinçli olarak **uygulanmadı**: tasarım yazıldı, maliyeti ve anahtar yönetimi sorumluluğu görüldü, uygulanmaması karar olarak kaydedildi. |
-| 7 | **dnd-kit ile başlamak** | Sürükle-bırak bir durum makinesinin **arayüz şekeridir**, kendisi değil. Bugün `todo` / `in_progress` diye bir durum yok (`cards.is_completed` iki değerli). Önce durum makinesi (Faz 8), sürükle-bırak en son — ve ancak tıklamayla geçiş yetersiz kaldığında. `lists.position` kolonunun yorumu ("Sürükle-bırak sırası") bu sıralamanın tersini deneyen bir kod tabanının nasıl göründüğünü zaten gösteriyor: sıra kolonu var, sürükleyecek arayüz hiç olmadı. |
-| 8 | **v1'de CFD / akış analitiği ve WIP limitleri** | Geçiş günlüğü yok, gerçek kullanım yok. Bu ikisi olmadan üretilecek her eğri, `complexity * 4.8` kurgusunun (`DashboardStatsService.php:161`) kanban kılıklı tekrarı olur. Faz 8 `completed_at`'i getirdikten ve Faz 9 gerçek akışı ürettikten sonra yeniden değerlendirilir. |
+| 7 | **dnd-kit ile başlamak** | Sürükle-bırak bir durum makinesinin **arayüz şekeridir**, kendisi değil. Karar hâlâ geçerli: Faz 8 durum makinesini tıklamalı geçişle getirdi (`resources/js/Pages/Sprints/Index.jsx:715-733`), sürükle-bırak eklenmedi — ve eklenmeyecek, çünkü tıklamalı geçiş yetersiz kalmadı. `lists.position` kolonunun yorumu ("Sürükle-bırak sırası") bu sıralamanın tersini deneyen bir kod tabanının nasıl göründüğünü zaten gösteriyor: sıra kolonu var, sürükleyecek arayüz hiç olmadı; o kolon Faz 8'de board katmanıyla birlikte düşürüldü. |
+| 8 | **v1'de CFD / akış analitiği ve WIP limitleri** | Geçiş günlüğü yok, gerçek kullanım yok. Bu ikisi olmadan üretilecek her eğri, `complexity * 4.8` kurgusunun (`DashboardStatsService.php:161`) kanban kılıklı tekrarı olur. **Yeniden değerlendirme koşulu artık karşılandı** — Faz 8 `completed_at`'i getirdi, Faz 9 gerçek atama akışını üretti — ama bu yalnızca koşulun karşılandığını gösterir, kararın kendisini değiştirmez; CFD/WIP hâlâ v1 kapsamı dışında ve ayrı bir değerlendirme gerektirir. |
+| 9 | **Sahiplik tabanlı sprint yetkisi (`sprints.user_id`)** | Faz 10 madde 4b'nin ürün kararı (ADR-0012). Sahipliğin anlam kazanması için sprint açmanın admin dışına çıkması gerekirdi; bu üç yerleşik kuralla çelişiyordu: (1) `assign-tasks` admin — sahip, kendi sprint'ine kimseyi atayamazdı; (2) `updateStatus` toplu kapanışı (`ChangeSprintStatusAction.php:33-39`) başkalarının kartlarını kapatır (kart seviyesinde `CardPolicy::completeTask`'ın alakasız kullanıcıya reddettiği eylemin toptan hâli) ve `is_completed=1` üzerinden eval ground-truth havuzunu kirletirdi — Faz 6.5 madde 1'in kapattığı borcun başka kapıdan dönüşü; (3) `destroy` vault kaskadı, `SprintFilePolicy`'nin "yalnızca yükleyen siler" kuralını (`SprintFilePolicy.php:73-83`) sprint kapısından delerdi. `cards.user_id` deseniyle fark desen değil **irtifa**: kartın patlama yarıçapı tek kart, sprintinki tüm kartlar + vault + metrik/eval akışı. Kolon salt köken/audit kaydı olarak kalıyor; takım modeli değişirse (sprint planlama gerçekten dağıtılırsa) ADR-0012 yeniden açılır — zemin hazır. |
 
 ---
 

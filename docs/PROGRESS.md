@@ -2,7 +2,7 @@
 
 > Bu dosya her oturumun başında okunur (bkz. `CLAUDE.md`). Amacı: nerede kalındığını, hangi kararların verildiğini ve hangi engellerin açık olduğunu tek bakışta göstermek.
 >
-> Son güncelleme: 2026-08-26
+> Son güncelleme: 2026-08-30
 
 ---
 
@@ -31,9 +31,15 @@ Devam eden çalışma: hobi/portfolyo seviyesindeki kod tabanını production-gr
 | **4** | Realtime & chat: read-receipt çift tetikleme, kanal sıkılaştırma | ✅ tamamlandı |
 | **5** | Vault: kota, audit log, yetim dosya temizliği, `SprintFile::$fillable`, indirme throttle'ı (`file_type` bir bulgu değildi, geri çekildi — bkz. `docs/AUDIT.md` C-5) | ✅ tamamlandı |
 | **6** | Gözlemlenebilirlik: yapılandırılmış JSON loglama + uçtan uca `request_id`, derin health-check ucu, `.env.example` kod-karşı denetimi, prod imaj doğrulaması, hata izleme kararı | ✅ tamamlandı |
+| **6.5** | Operasyonel güvenlik ağı: seeder ayrımı, admin parola sıfırlama, veritabanı yedeği (mysqldump + saklama penceresi + şifreleme + restore provası) | ✅ tamamlandı |
+| **8** | Kanban dürüstleştirme: `cards.status` + `completed_at`, üç kolonlu tıklamalı UI, `done` geri dönüşü kapalı, ölü board katmanı düşürüldü | 🟨 kısmen — iki madde açık, bkz. Karar 11 |
+| **9** | Öneri döngüsü ve veri toplama: gerçek kart seçici, "ata" butonu, `recommendation_events`, yetenek/seviye küratörlüğü UI'ı | ✅ tamamlandı — bkz. Karar 12 (bir kriter yalnızca çalışma zamanında doğrulanabilir) |
+| **10** | Sahte metrik dürüstleştirme ve şema tamamlama: 5 maddenin 5'i tamamlandı; sahiplik yetki kararı ADR-0012 ile reddedilerek kapandı (Karar 14), `sprints.start_date` yazma yolu indi (Karar 15) | ✅ tamamlandı |
 | **7** | Dokümantasyon: README (iki dilli) ✅, `docs/adr/` ✅, `docs/ARCHITECTURE.md` ✅ — **açık kalanlar:** API dokümantasyonu, i18n, TypeScript migrasyonunun tamamlanması, bileşen bölme | 🟨 kısmen |
 
 > Faz 6 (Docker + gözlemlenebilirlik) bölündü: Docker kısmı ortam engeli olduğu için Faz -1'e çekildi; loglama / health-check / `.env.example` denetimi Faz 6 başlığıyla ayrıca tamamlandı (bkz. Karar 8).
+>
+> İki güvenlik sertleştirmesi hiçbir fazın kapsamında resmi olarak tanımlı değildi ama tamamlandı ve bir faz numarasına bağlanmadı: chat mesaj gövdelerinin at-rest şifrelenmesi ve WebSocket trafiğinin uygulamanın kendi origin'i üzerinden geçmesi (bkz. Karar 13).
 
 ---
 
@@ -251,6 +257,70 @@ Kalan **96** anahtar bilerek dışarıda ve bu da dosyaya yazıldı: kullanılma
 
 `docker build --target prod` başarılı. İmajda dev bağımlılığı **yok** (`pestphp`, `phpunit`, `larastan`, `pint`, `sail`, `breeze`, `mockery`, `collision`, `faker` — hepsi absent; `vendor/bin` yalnızca çalışma zamanı ikilileri barındırıyor), `PHPUnit\Framework\TestCase` autoload'dan **çözülemiyor**, uygulama sınıfları çözülüyor, otomatik yükleyici `--classmap-authoritative` (5787 giriş), `APP_ENV=production` / `APP_DEBUG=false`. Boyut: prod 328 MB, dev 359 MB. Compose'un `dev` hedefine dokunulmadı.
 
+### 9. Faz 6.5 madde 2 — Admin parola sıfırlama
+
+`UserManagementController::resetPassword()` (`app/Http/Controllers/Admin/UserManagementController.php:265-317`), `manage-users` gate'i altında, `routes/web.php:106-108`'de `throttle:10,1` ile kayıtlı. 20 karakterlik, karışmayan karakterleri (0/O, 1/l/I) dışlayan bir alfabeden `random_int()` ile üretilen geçici parola bir kez flash session'la gösteriliyor (`PASSWORD_RESET_FLASH`), hiçbir yere kalıcı yazılmıyor. `remember_token` rotasyonu + `auth.session` middleware'inin parola hash'i karşılaştırması sayesinde tüm canlı oturumlar da kapanıyor. Observer rolü hem gate hem de metod içinde ayrıca engelleniyor; kendi kendine sıfırlama engelli. Owner hesabı (`inertia@test.com`) **bilinçli olarak** bu korumanın dışında — gerekçe docblock'ta (`:207-235`): reset kurtarma yoludur, owner'ı ondan muaf tutmak owner'ı kalıcı olarak kilitli bırakırdı. Test: `tests/Feature/AdminPasswordResetTest.php` (12 test, gerçek `/login` round-trip dahil).
+
+### 10. Faz 6.5 madde 3 — Veritabanı yedeği
+
+Zamanlama `routes/console.php:90-93`: `Schedule::job(new BackupDatabaseJob)->dailyAt('02:30')->withoutOverlapping()->onOneServer()`. `app/Jobs/BackupDatabaseJob.php` `mysqldump` çıktısını gzip'e stream edip `-- Dump completed` kuyruğunu doğruladıktan sonra `.part` → atomik rename ile commit ediyor; sprint vault'u da tar'lıyor. Saklama penceresi `config/backup.php:62` (`BACKUP_RETENTION_DAYS`, varsayılan 7 gün), silme yalnızca kendi ürettiği dosya adı deseniyle eşleşenlere uygulanıyor. Şifreleme `age` ile asimetrik anahtara karşı, yapılandırılmamışsa **fail-closed** (`config/backup.php:155-192`). Depolama: `storage/app/private/backups` (git'e girmiyor). Testler: `tests/Feature/BackupTest.php`, `tests/Feature/BackupEncryptionTest.php`. Restore adımı `e2e/README.md:78`'den başlıyor ve `inertia_restore_probe` izole şemasına gerçekten çalıştırılmış bir provayı, öncesi/sonrası satır sayılarıyla belgeliyor (`e2e/README.md:464-501`).
+
+### 11. Faz 8 — Kanban dürüstleştirme
+
+`Card` modelinde `STATUS_TODO`/`STATUS_IN_PROGRESS`/`STATUS_DONE` sabitleri ve `ALLOWED_TRANSITIONS` (`app/Models/Card.php:33-63`) — `done` **terminal** (boş dizi), geri dönüş kapalı. `status` `$fillable`'da (`:68`), `is_completed`/`completed_at` senkronu `booted()`'ın `saving` kancasında (`:105-130`). Migration `2026_08_26_130000_add_status_and_completed_at_to_cards_table.php:39-54` `is_completed=1` satırlarını `status='done'`e geriye dolduruyor. Board katmanı `2026_08_26_140000_drop_dead_board_layer.php:36-44` ile düşürüldü; `Workspace`/`Board`/`BoardList` modelleri, `CreateSprintTaskAction`'daki `DEFAULT_BOARD_LIST_ID`/`resolveBoardListId()`, `AppServiceProvider`'daki `Workspace::observe(...)` hepsi kalktı. UI üç kolonlu ve tıklamalı (`resources/js/Pages/Sprints/Index.jsx:7-10,1088-1120`), sürükle-bırak yok. `done → in_progress` geçişi 403 ile kapalı — bu, XP/rozet yan etkilerini telafi edilebilir yapmak yerine geçişi kapalı tutarak çözüldü (`CompleteTaskAction.php:47` çift tetiklemeyi ayrıca engelliyor). Test: `tests/Feature/CardStatusTransitionTest.php` (417 satır; `done→in_progress` ve `done→todo` yasağı `:218-250`).
+
+**Açık kalan iki madde:** (a) `WorkspaceController`, `Workspaces/Index.jsx` sayfası ve `routes/web.php:57`'deki `/workspaces` rotası **yeniden adlandırılmadı/birleştirilmedi** — controller artık yalnızca sprint/kart agregasyonu döndürüyor ama isim board döneminden kalma. (b) `is_completed` yalnızca geriye dönük uyumluluk katmanında değil, iş mantığı katmanında da doğrudan sorgulanıyor: `AiInsightsController.php:93,144,242`, `TalentMatrixController.php:49`, `DashboardStatsService.php:79,86,117,190`. Migration'ın kendi yorum satırı bunu geçiş dönemi için bilinçli tutuyor, ama tamamlanma kriterindeki "yalnızca geriye dönük uyumluluk katmanında kalır" şartı henüz karşılanmadı.
+
+### 12. Faz 9 — Öneri döngüsü
+
+Dört iş kalemi de koda indi. Gerçek kart seçici: `resources/js/Pages/AiInsights.jsx:181-229` (seçim), `:88-91` (`card_id` gövdede), motora giden yapılandırılmış `required_skills`/`complexity_level` `RecommendationPayloadBuilder.php:72-96`'da. "Ata" butonu: `AiInsights.jsx:425-452` → `tasks.assign` → `SprintController.php:182-198` → `AssignUserToTaskAction.php:46-62` (`card_user`'a `syncWithoutDetaching`). `recommendation_events` tablosu (`2026_08_26_160000_create_recommendation_events_table.php:109-157`) kart, aday listesi + skorlar, seçilen kullanıcı, seçim sırası ve zaman damgasını tutuyor; `RecommendationEventLogger::impression()` gösterim anında (`AiInsightsController.php:518-523`), `::selection()` atama anında (`AssignUserToTaskAction.php:59`) yazıyor; `RecommendationEvent::acceptanceRate()` tek sorguda (`:162-180`). Yetenek/seviye küratörlüğü: `UpdateTaskSkillsAction` + `UpdateTaskSkillsRequest`, `SprintController::updateTaskSkills()` (`:215-218`, `edit-task` gate'i altında), UI `Sprints/Index.jsx:49-57,270,604-610`. Testler: `tests/Feature/RecommendationLoopTest.php`, `tests/Feature/TaskSkillCurationTest.php`.
+
+**Doğrulanamayan tek kriter:** "eval export çıktısı sıfırdan büyük `clean` kayıt içerir" bir çalışma zamanı olgusu — kod tarafı hazır (`ExportEvalDatasetCommand.php` demo hariç tutuyor, `clean===0` durumunda uyarıyor) ama gerçek DB'de kaç satır çıktığı yalnızca komut çalıştırılarak doğrulanabilir, statik okumayla değil.
+
+### 13. Chat şifreleme + WebSocket origin sertleştirmesi
+
+Hiçbir fazın kapsamında resmi olarak tanımlı değildi; ikisi de tamamlandı. Mesaj gövdeleri artık at-rest şifreli: `Message::casts()` `'body' => 'encrypted'` (`app/Models/Message.php:59-65`), geçmiş düz metin satırları için tek seferlik, idempotent bir geri dönüştürme komutu var (`app/Console/Commands/EncryptMessageBodiesCommand.php`, round-trip doğrulamalı, `--dry-run`/`--force` destekli). Test: `tests/Feature/MessageEncryptionTest.php` (9 test). WebSocket trafiği artık uygulamanın kendi origin'i üzerinden geçiyor: nginx `/app/` yolunu Reverb'e proxy'liyor (`docker/nginx/default.conf`, `Upgrade`/`Connection` başlıklarıyla), istemci `bootstrap.js:42-62`'de host/port/scheme'i `window.location`'dan türetiyor, `.env.example`'daki `VITE_REVERB_*` (`:204-206`) varsayılan olarak yorumlu bırakılmış. Test: `tests/Feature/BroadcastTransportTest.php`.
+
+### 14. Faz 10 — sprint yetkisi sahipliğe bağlanmadı (ADR-0012)
+
+`sprints.user_id` (creator) kolonu Faz 10'da eklendi ve yazma yolu dolduruldu
+(`CreateSprintAction` — yeni her sprint dolu sahiple doğuyor), ama migration
+docblock'u yetki kararını bilerek ertelemişti. Karar: **sahiplik tabanlı
+sprint yetkisi reddedildi.** `create-sprint` salt admin kalır (dört uç birden:
+`SprintController::store/update/destroy/updateStatus`, `:93,108,122,138`),
+`SprintPolicy` yazılmaz, kolon salt köken/audit kaydıdır ve hiçbir yetki
+kontrolünde okunmaz.
+
+**Neden:** sahipliğin anlam kazanması için sprint açmanın admin dışına çıkması
+gerekirdi (aksi hâlde her sahip zaten admin ve kural ölü kod); o da üç
+yerleşik kuralla çelişiyordu. (1) `assign-tasks` admin — sahip kendi
+sprint'ine kimseyi atayamazdı, yarım açılmış bir akış. (2) `updateStatus`
+toplu kapanışı (`ChangeSprintStatusAction.php:33-39`) başkalarının kartlarını
+kapatır — kart seviyesinde `CardPolicy::completeTask`'ın alakasız kullanıcıya
+tek tek reddettiği eylemin toptan hâli — ve `is_completed=1` üzerinden eval
+ground-truth havuzunu kirletirdi: Faz 6.5 madde 1'in kapattığı "sahte clean
+kayıt" borcunun başka kapıdan dönüşü. (3) `destroy` vault kaskadı
+(`sprint_files.sprint_id` cascade + `SprintVaultObserver`), `SprintFilePolicy`'nin
+"yalnızca yükleyen siler" kuralını sprint kapısından delerdi — sahip o
+sprint'te görevli olmak zorunda bile değil. `cards.user_id` (Karar 1) ile fark
+desen değil **irtifa**: kartın patlama yarıçapı tek kart, sprintinki tüm
+kartlar + vault + metrik/eval akışı.
+
+**NULL creator'lı legacy satırlar:** yetki kolona hiç bakmadığı için NULL ile
+dolu satır birebir aynı davranır — ne sessizce herkese açılan var, ne kilitli
+kalan (ROADMAP'in "kimseye ait olmayan ama herkese kapalı kayıt" riski
+kendiliğinden çözüldü). Testle mühürlü: `SprintAuthorizationTest.php`
+"ADR-0012" bölümü — admin olmayan kullanıcı kendi `user_id`'sini taşıyan
+sprint'i bile yönetemez.
+
+**Yan bulgu (kayda geçti):** `create-sprint` adı tarihsel — tek kural dört
+soruyu yanıtlıyor ("sprint yönetimi bir admin işlevidir"). Ad değiştirilmedi
+(dört çağrı noktası + iki test onu string olarak tanıyor); gerçek kural gate
+tanımının yorumunda ve ADR-0012'de yazılı.
+
+### 15. Faz 10 madde 4a — `sprints.start_date` yazma yolu
+
+`StoreSprintRequest::rules()` `'start_date' => 'nullable|date|before_or_equal:end_date'` aldı (`app/Http/Requests/Sprints/StoreSprintRequest.php:34`); `end_date`'e karşı yön (`after_or_equal:start_date`) eklenmedi çünkü `start_date` gönderilmediğinde geçerli isteği 422 yapardı. `CreateSprintAction` beşinci argüman olarak `?string $startDate` alıyor ve `'start_date' => $startDate ?? now()->toDateString()` yazıyor (`app/Actions/Sprints/CreateSprintAction.php:34,40`). **Varsayılan bugün:** istemci belirtmezse sprint'in başlangıcı doğal olarak açıldığı gündür; NULL bırakmak kolonu var olmadığı duruma geri döndürür ve süre hesabını yine imkânsız kılardı. **Backfill yok:** `user_id` (Karar 1) ile aynı desen — kolon eklenmeden önceki sprintlerde bu bilgi hiç kaydedilmedi. `SprintController::store()` beşinci argüman olarak geçiriyor (`:100`), UI'da opsiyonel "Başlangıç Tarihi" alanı var (`resources/js/Pages/Sprints/Index.jsx:395-402`). Test: `tests/Feature/SprintEndpointsTest.php` üç senaryo. Canlı doğrulama: dev veritabanındaki yeni sprint `start_date = 2026-08-16` ile doğdu.
 
 ---
 
