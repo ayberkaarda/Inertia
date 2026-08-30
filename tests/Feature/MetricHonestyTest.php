@@ -75,6 +75,26 @@ class MetricHonestyTest extends TestCase
     }
 
     /**
+     * Bir i18n paketini diziye çözer. Faz 7'den sonra ekranda görünen
+     * metinler JSX'te değil bu paketlerde durduğu için, kaynak üzerinden
+     * kurulan iddiaların ikinci yarısı buradan doğrulanmak zorunda.
+     *
+     * @return array<string, mixed>
+     */
+    private function localeBundle(string $locale, string $namespace): array
+    {
+        $relativePath = "resources/js/i18n/locales/{$locale}/{$namespace}.json";
+        $decoded = json_decode($this->sourceOf($relativePath), true);
+
+        $this->assertIsArray(
+            $decoded,
+            "{$relativePath} geçerli bir JSON nesnesine çözülmüyor; çeviri paketi okunamıyor."
+        );
+
+        return $decoded;
+    }
+
+    /**
      * Satır içi // yorumlarını atar. Kaynak üzerinde "bu çağrı kodda
      * kalmamalı" tipi bir iddia kurarken, o çağrının NEDEN kaldırıldığını
      * anlatan yorumun testi düşürmesini engeller.
@@ -134,9 +154,50 @@ class MetricHonestyTest extends TestCase
     {
         $source = $this->sourceOf('resources/js/Pages/Workspaces/Index.jsx');
 
-        $this->assertStringNotContainsString('AI Health', $source);
-        $this->assertStringContainsString('Complexity Balance', $source);
+        // Faz 7'den sonra etiket JSX'te değil çeviri paketlerinde duruyor.
+        // Bu yüzden "AI Health" yasağı HER İKİ yeri birden kapsamak zorunda:
+        // aksi halde ad, bu testin bakmadığı bir çeviri dosyasından sessizce
+        // geri sızabilirdi.
+        $this->assertStringNotContainsString(
+            'AI Health',
+            $source,
+            "Workspaces/Index.jsx: metrik yeniden 'AI Health' diye etiketlenmiş; hesap yalnızca complexity ortalamasının 7'den sapması, ortada AI yok."
+        );
+
+        foreach (['en', 'tr'] as $locale) {
+            $this->assertStringNotContainsString(
+                'AI Health',
+                $this->sourceOf("resources/js/i18n/locales/{$locale}/workspaces.json"),
+                "{$locale}/workspaces.json: 'AI Health' etiketi geri gelmiş; metrik yalnızca complexity ortalamasından türüyor."
+            );
+        }
+
+        // Ekran hâlâ gerçek alanı okuyor, görünen adı da paketten alıyor.
         $this->assertStringContainsString('sprint.balance', $source);
+        $this->assertStringContainsString(
+            'workspaces:sprints.columns.balance',
+            $source,
+            'Workspaces/Index.jsx: sütun başlığı artık sprints.columns.balance anahtarından gelmiyor; adın nereden geldiği paket üzerinden doğrulanamaz.'
+        );
+
+        // Adın kendisi: paket tarafında.
+        $this->assertSame(
+            'Complexity Balance',
+            data_get($this->localeBundle('en', 'workspaces'), 'sprints.columns.balance'),
+            "en/workspaces.json: sprints.columns.balance anahtarı 'Complexity Balance' olmalı."
+        );
+
+        $trBalance = data_get($this->localeBundle('tr', 'workspaces'), 'sprints.columns.balance');
+
+        $this->assertIsString(
+            $trBalance,
+            'tr/workspaces.json: sprints.columns.balance anahtarı yok ya da metin değil.'
+        );
+        $this->assertNotSame(
+            '',
+            trim($trBalance),
+            'tr/workspaces.json: sprints.columns.balance boş; Türkçe ekranda sütunun adı kalmaz.'
+        );
     }
 
     // ==================================================================

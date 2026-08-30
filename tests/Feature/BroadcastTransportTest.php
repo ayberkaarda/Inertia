@@ -38,6 +38,26 @@ class BroadcastTransportTest extends TestCase
     }
 
     /**
+     * Bir i18n paketini diziye çözer. Faz 7'den sonra ekranda görünen
+     * metinler JSX'te değil bu paketlerde durduğu için, kaynak üzerinden
+     * kurulan iddiaların ikinci yarısı buradan doğrulanmak zorunda.
+     *
+     * @return array<string, mixed>
+     */
+    private function localeBundle(string $locale, string $namespace): array
+    {
+        $relativePath = "resources/js/i18n/locales/{$locale}/{$namespace}.json";
+        $decoded = json_decode($this->source($relativePath), true);
+
+        $this->assertIsArray(
+            $decoded,
+            "{$relativePath} geçerli bir JSON nesnesine çözülmüyor; çeviri paketi okunamıyor."
+        );
+
+        return $decoded;
+    }
+
+    /**
      * Yorum satırlarını atar. "Bu ayarı GERİ EKLEME" diyen bir yorumun,
      * o ayarın varlığını arayan bir iddiayı geçirmesini engeller.
      */
@@ -192,14 +212,92 @@ class BroadcastTransportTest extends TestCase
         // pusher-js'in kendi hesabı, yapılandırılmış niyete tercih edilmeli.
         $this->assertStringContainsString('isUsingTLS', $room);
 
-        // Rozetin İKİ dalı da bulunmalı: tek dallı bir rozet, ölçmediği bir
-        // şeyi iddia eden sabit dizeye geri dönmüş demektir.
-        $this->assertStringContainsString("'TLS Secured'", $room);
-        $this->assertStringContainsString("'No TLS'", $room);
-        $this->assertMatchesRegularExpression(
-            "/transportIsTls\s*\?\s*'TLS Secured'\s*:\s*'No TLS'/",
+        // Faz 7'den sonra rozetin metni JSX'te değil çeviri paketlerinde
+        // duruyor; bu yüzden iddia ikiye bölündü. KAYNAK tarafında rozetin
+        // hâlâ ölçülen değere göre İKİ AYRI anahtara dallandığını, PAKET
+        // tarafında da o anahtarların karşılığının gerçekten iki farklı
+        // durum anlattığını doğruluyoruz. Tek dallı bir rozet -- ya da iki
+        // dalı aynı metne çözülen bir paket -- ölçmediği bir şeyi iddia eden
+        // sabit dizeye geri dönmüş demektir.
+        //
+        // Desen prettier'ın satır kırmasına dayanıklı: \s zaten yeni satırı
+        // da kapsıyor. Hangi anahtarın hangi dalda durduğunu sabitlemiyoruz,
+        // yalnızca FARKLI olmalarını şart koşuyoruz.
+        preg_match_all(
+            "/transportIsTls\s*\?\s*t\(\s*'chat:room\.transport\.([A-Za-z0-9_.]+)'\s*\)\s*:\s*t\(\s*'chat:room\.transport\.([A-Za-z0-9_.]+)'\s*\)/",
             $room,
-            'Rozet metni ölçülen taşımaya bağlı değil.'
+            $branches,
+            PREG_SET_ORDER
+        );
+
+        $this->assertNotEmpty(
+            $branches,
+            'Room.jsx: rozet metni ölçülen taşımaya bağlı değil; transportIsTls üzerinden iki chat:room.transport.* anahtarına dallanan bir ifade kalmamış.'
+        );
+
+        $usedPairs = [];
+
+        foreach ($branches as $branch) {
+            $this->assertNotSame(
+                $branch[1],
+                $branch[2],
+                "Room.jsx: transportIsTls'in iki dalı da 'chat:room.transport.{$branch[1]}' anahtarını veriyor; rozet ölçümden bağımsız tek bir metne düşmüş."
+            );
+
+            $pair = [$branch[1], $branch[2]];
+            sort($pair);
+            $usedPairs[] = $pair;
+        }
+
+        $this->assertContains(
+            ['insecure', 'secure'],
+            $usedPairs,
+            'Room.jsx: rozet metni artık chat:room.transport.secure / .insecure çiftine dallanmıyor.'
+        );
+
+        // Paket tarafı, İngilizce: iki durum, iki ayrı iddia.
+        $en = $this->localeBundle('en', 'chat');
+
+        $this->assertSame(
+            'TLS Secured',
+            data_get($en, 'room.transport.secure'),
+            "en/chat.json: room.transport.secure anahtarı 'TLS Secured' olmalı."
+        );
+        $this->assertSame(
+            'No TLS',
+            data_get($en, 'room.transport.insecure'),
+            "en/chat.json: room.transport.insecure anahtarı 'No TLS' olmalı."
+        );
+
+        // Aynı dürüstlük Türkçe için de geçerli. Eski test bunu göremiyordu:
+        // iki anahtar aynı metne çözülürse Türkçe kullanıcı, ölçüme bağlıymış
+        // gibi duran ama iki durumda da aynı şeyi söyleyen bir rozet görür.
+        $tr = $this->localeBundle('tr', 'chat');
+        $trSecure = data_get($tr, 'room.transport.secure');
+        $trInsecure = data_get($tr, 'room.transport.insecure');
+
+        $this->assertIsString(
+            $trSecure,
+            'tr/chat.json: room.transport.secure anahtarı yok ya da metin değil.'
+        );
+        $this->assertIsString(
+            $trInsecure,
+            'tr/chat.json: room.transport.insecure anahtarı yok ya da metin değil.'
+        );
+        $this->assertNotSame(
+            '',
+            trim($trSecure),
+            'tr/chat.json: room.transport.secure boş; TLS dalının Türkçe karşılığı yok.'
+        );
+        $this->assertNotSame(
+            '',
+            trim($trInsecure),
+            'tr/chat.json: room.transport.insecure boş; TLS olmayan dalın Türkçe karşılığı yok.'
+        );
+        $this->assertNotSame(
+            $trSecure,
+            $trInsecure,
+            'tr/chat.json: room.transport.secure ve room.transport.insecure aynı metin; Türkçe rozet iki durumu ayırt etmiyor.'
         );
 
         // Faz 0.5'te düşürülen fazla iddia geri gelmemeli.
