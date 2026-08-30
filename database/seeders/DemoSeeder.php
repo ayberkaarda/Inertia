@@ -91,10 +91,34 @@ class DemoSeeder extends Seeder
             // tamamlandı" görünür ve lead time (created_at -> completed_at)
             // hepsinde aylarca uzardı. Aynı zamanda determinizm şartı:
             // seeder'ın iki koşumu byte-eş veri üretmeli.
+            //
+            // `status` de BURADA, ayni update'e eklendi (kusur bulgusu, bkz.
+            // Tests\Feature\SeederSafetyTest::test_no_seeded_card_has_a_status_is_completed_mismatch).
+            // Yukarıdaki `Card::create([... 'is_completed' => true ...])` satırı
+            // `status` alanına hiç dokunmuyordu: kolon (`status`) `is_completed`
+            // ilk yazıldığı tarihten SONRA, Faz 8'de eklendi ve bu seeder o
+            // migration'la birlikte güncellenmedi. Sonuç: `status` DB
+            // varsayılanında ('todo') kalırken `is_completed = 1` — Card
+            // modelinin docblock'unda ilan edilen `status === 'done' <=>
+            // is_completed === true` değişmezinin bizzat bu satırda ihlali.
+            // `WithoutModelEvents` BU İHLALİN SEBEBİ DEĞİL: aşağıdaki çağrı
+            // zaten bir model kaydı değil, `Card::query()->whereKey(...)->update(...)`
+            // — yani ham bir Query Builder toplu güncellemesi. Eloquent toplu
+            // güncellemeler modeli hiç hydrate etmez, dolayısıyla `saving`
+            // olayını (Card::booted()) WithoutModelEvents olsun ya da olmasın
+            // ZATEN tetiklemezler (`created_at`/`completed_at` için de bu
+            // yüzden ayrı bir yazma gerekiyordu, yukarıdaki yorum). Trait
+            // yalnızca üstteki `Card::create()` çağrısını (ve puan/rozet gibi
+            // yan etkileri tetikleyebilecek diğer model olaylarını) susturuyor;
+            // determinizm ve ödül motorunun demo verisinden etkilenmemesi bu
+            // trait'e bağlı olduğu için KALDIRILMADI. En az müdahaleli düzeltme
+            // bu yüzden status'u da modelin kendi senkron mantığını (booted())
+            // tekrar üretmeye çalışmadan, doğrudan aynı ham update'e eklemek.
             Card::query()->whereKey($card->id)->update([
                 'created_at' => $moment,
                 'updated_at' => $moment,
                 'completed_at' => $moment,
+                'status' => Card::STATUS_DONE,
             ]);
 
             $card->users()->attach($user->id, [
