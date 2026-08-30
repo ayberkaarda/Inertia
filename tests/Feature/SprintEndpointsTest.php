@@ -105,6 +105,48 @@ class SprintEndpointsTest extends TestCase
         );
     }
 
+    public function test_a_new_sprint_defaults_its_start_date_to_today_when_omitted(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post('/sprints', [
+            'name' => 'Undated Sprint',
+            'end_date' => now()->addWeeks(2)->toDateString(),
+        ])->assertRedirect(route('sprints.index'));
+
+        $sprint = Sprint::where('name', 'Undated Sprint')->firstOrFail();
+        $this->assertNotNull($sprint->start_date, 'start_date NULL kalmamalı');
+        $this->assertSame(now()->toDateString(), $sprint->start_date->toDateString());
+    }
+
+    public function test_a_new_sprint_keeps_an_explicitly_given_start_date(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $startDate = now()->addDays(3)->toDateString();
+
+        $this->actingAs($admin)->post('/sprints', [
+            'name' => 'Dated Sprint',
+            'end_date' => now()->addWeeks(2)->toDateString(),
+            'start_date' => $startDate,
+        ])->assertRedirect(route('sprints.index'));
+
+        $sprint = Sprint::where('name', 'Dated Sprint')->firstOrFail();
+        $this->assertSame($startDate, $sprint->start_date->toDateString());
+    }
+
+    public function test_a_sprint_cannot_start_after_it_ends(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post('/sprints', [
+            'name' => 'Backwards Sprint',
+            'end_date' => now()->addWeek()->toDateString(),
+            'start_date' => now()->addWeeks(2)->toDateString(),
+        ])->assertSessionHasErrors('start_date');
+
+        $this->assertSame(0, Sprint::where('name', 'Backwards Sprint')->count());
+    }
+
     // ---------------------------------------------------------------
     // storeTask / updateTask
     // ---------------------------------------------------------------

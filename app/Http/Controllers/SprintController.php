@@ -43,6 +43,10 @@ use Inertia\Inertia;
  *    başka bir şey getirmezdi.
  *  - SprintUpdated broadcast'ini "yazan taraf" atar: Action'lı uçlarda
  *    Action'ın içinde, buradaki saf CRUD uçlarında ise satır içinde.
+ *  - Sprint yönetiminin dört ucu (store/update/destroy/updateStatus) TEK
+ *    gate'ten geçer: 'create-sprint' (adı tarihsel; kural "sprint yönetimi
+ *    admin işlevidir"). sprints.user_id (creator) bu kararda bilerek rol
+ *    OYNAMAZ — sahiplik tabanlı sprint yetkisi ADR-0012'de reddedildi.
  */
 class SprintController extends Controller
 {
@@ -93,6 +97,7 @@ class SprintController extends Controller
             $request->endDate(),
             $request->requiredSkill(),
             $request->user()?->id,
+            $request->startDate(),
         );
 
         return redirect()->route('sprints.index');

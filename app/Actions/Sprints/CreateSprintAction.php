@@ -20,15 +20,24 @@ use App\Services\Sprints\SprintStatus;
  * sprintlerde bu bilgi yok (backfill yapılmadı) — yeni açılan her sprint
  * ise dolu doğar. Yetki kuralları (Gate: create-sprint) bu turda BİLEREK
  * değişmedi; burada yalnızca veri kaydediliyor.
+ *
+ * $startDate: sprints.start_date. Alan gönderilmediğinde varsayılan bugünün
+ * tarihidir, çünkü istemci başlangıç belirtmediyse sprint'in başlangıcı
+ * doğal olarak AÇILDIĞI GÜN'dür; NULL bırakmak kolonu var olmadığı duruma
+ * geri döndürür ve "sprint süresinin %X'i geçti" gibi hiçbir süre hesabını
+ * mümkün kılmazdı. Geçmiş satırlar backfill EDİLMEZ — $creatorId (user_id)
+ * ile aynı desen: kolon eklenmeden önceki sprintlerde bu bilgi yok, yeni
+ * açılan her sprint ise dolu doğar.
  */
 class CreateSprintAction
 {
-    public function __invoke(string $name, string $endDate, ?string $requiredSkill = null, ?int $creatorId = null): Sprint
+    public function __invoke(string $name, string $endDate, ?string $requiredSkill = null, ?int $creatorId = null, ?string $startDate = null): Sprint
     {
         $sprint = Sprint::create([
             'name' => $name,
             'user_id' => $creatorId,
             'end_date' => $endDate,
+            'start_date' => $startDate ?? now()->toDateString(),
             'required_skill' => $requiredSkill ?? '',
             'status' => SprintStatus::PLANNED,
         ]);

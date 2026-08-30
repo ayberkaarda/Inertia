@@ -71,6 +71,7 @@ export default function SprintsIndex({
     const [newSprint, setNewSprint] = useState({
         name: '',
         end_date: '',
+        start_date: '',
         badges: [],
         skills: [],
     });
@@ -129,6 +130,7 @@ export default function SprintsIndex({
         const payload = {
             name: newSprint.name,
             end_date: newSprint.end_date,
+            start_date: newSprint.start_date,
             badges: newSprint.badges.join(', '),
             core_skills: newSprint.skills.join(', '),
             required_skill: [...newSprint.badges, ...newSprint.skills].join(', '),
@@ -138,7 +140,7 @@ export default function SprintsIndex({
             preserveScroll: true,
             onSuccess: () => {
                 setIsCreating(false);
-                setNewSprint({ name: '', end_date: '', badges: [], skills: [] });
+                setNewSprint({ name: '', end_date: '', start_date: '', badges: [], skills: [] });
             },
         });
     };
@@ -387,6 +389,22 @@ export default function SprintsIndex({
                                     }
                                     className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-hidden focus:border-emerald-500/50 transition-all scheme-dark"
                                 />
+                            </div>
+                            <div className="w-full md:w-48">
+                                <label className="text-[9px] sm:text-[10px] text-slate-500 uppercase font-black tracking-widest mb-1.5 block">
+                                    Başlangıç Tarihi
+                                </label>
+                                <input
+                                    type="date"
+                                    value={newSprint.start_date}
+                                    onChange={(e) =>
+                                        setNewSprint({ ...newSprint, start_date: e.target.value })
+                                    }
+                                    className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-hidden focus:border-emerald-500/50 transition-all scheme-dark"
+                                />
+                                <p className="text-[9px] text-slate-500 mt-1">
+                                    Boş bırakılırsa bugünün tarihi kullanılır.
+                                </p>
                             </div>
                         </div>
 

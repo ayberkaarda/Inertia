@@ -31,6 +31,7 @@ class StoreSprintRequest extends FormRequest
         return [
             'name' => 'required|string|max:255',
             'end_date' => 'required|date',
+            'start_date' => 'nullable|date|before_or_equal:end_date',
             'required_skill' => 'nullable|string|max:255',
         ];
     }
@@ -43,6 +44,13 @@ class StoreSprintRequest extends FormRequest
     public function endDate(): string
     {
         return (string) $this->validated('end_date');
+    }
+
+    public function startDate(): ?string
+    {
+        $value = $this->validated('start_date');
+
+        return $value === null ? null : (string) $value;
     }
 
     /**
