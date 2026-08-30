@@ -34,6 +34,7 @@ eskisinin durumu güncellenir — böylece kararın geçmişi de okunabilir kal�
 | [0009](0009-red-sentry.md) | Sentry hata izleme | reddedildi |
 | [0010](0010-red-cok-kiracililik.md) | Çok-kiracılılık / workspace scoping | reddedildi |
 | [0011](0011-red-embedding-tabanli-eslestirme.md) | Embedding tabanlı eşleştirme | reddedildi |
+| [0012](0012-red-sahiplik-tabanli-sprint-yetkisi.md) | Sahiplik tabanlı sprint yetkisi (`sprints.user_id` salt köken kaydı) | reddedildi |
 
 ## Kaynaklar
 

@@ -73,7 +73,22 @@ class AppServiceProvider extends ServiceProvider
         // listesi orada duruyor; burası yalnızca kayıt noktası.
         RosterCache::registerInvalidation($this->app->make(RosterCache::class));
 
-        // 1. Sprint Oluşturma İzni (Sadece Admin)
+        // 1. Sprint Yönetimi İzni (Sadece Admin) — ADR-0012.
+        //
+        // Adı tarihsel olarak 'create-sprint' ama TEK kural DÖRT eylemi yanıtlıyor:
+        // SprintController::store/update/destroy/updateStatus hepsi bu gate'i
+        // çağırıyor. Bu bir tesadüf değil, kuralın kendisi: "sprint yönetimi bir
+        // admin işlevidir" — kural değişirse dördü birden değişir.
+        //
+        // sprints.user_id (creator) burada BİLEREK OKUNMUYOR. Kolon yalnızca
+        // köken/audit kaydı; sahiplik tabanlı sprint yetkisi değerlendirildi ve
+        // REDDEDİLDİ (docs/adr/0012). Kısa gerekçe: sahipliğin anlam kazanması
+        // için sprint açmanın admin dışına çıkması gerekirdi, o da (a) sahibin
+        // atayamayacağı konteynerler ('assign-tasks' admin), (b) updateStatus
+        // üzerinden başkalarının kartlarını toplu kapatma (CardPolicy'nin kart
+        // seviyesinde reddettiği şeyin toptan hâli + eval ground-truth kirliliği),
+        // (c) destroy üzerinden vault kaskadıyla SprintFilePolicy'nin "yalnızca
+        // yükleyen siler" kuralının delinmesi demekti.
         // Not: Observer görebilir ama oluşturamaz, o yüzden burası admin kalabilir.
         Gate::define('create-sprint', function (User $user) {
             return $user->isAdmin();

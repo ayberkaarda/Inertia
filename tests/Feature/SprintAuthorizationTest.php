@@ -171,6 +171,68 @@ class SprintAuthorizationTest extends TestCase
     }
 
     // ---------------------------------------------------------------
+    // ADR-0012: sprints.user_id (creator) yetkide KULLANILMAZ.
+    // Sahiplik tabanlı sprint yetkisi değerlendirildi ve reddedildi;
+    // kolon salt köken/audit kaydı. Bu bölüm o kararı mühürler: bu
+    // testler kırılıyorsa ADR-0012 bilerek yeniden açılıyor olmalı.
+    // ---------------------------------------------------------------
+
+    public function test_sprint_creator_ownership_grants_no_authority(): void
+    {
+        $creator = User::factory()->create(['role' => 'user']);
+
+        // Sprint, admin olmayan kullanıcının KENDİ user_id'sini taşıyor
+        // (pratikte bu satır ancak sonradan yetkisi düşürülmüş bir admin'den
+        // doğabilir; kural tam da bu yüzden kolona hiç bakmıyor).
+        $sprint = $this->makeSprint(['user_id' => $creator->id]);
+        $this->assertSame($creator->id, $sprint->creator->id);
+
+        $this->actingAs($creator)->put("/sprints/{$sprint->id}", [
+            'name' => 'Renamed by owner',
+            'end_date' => now()->addWeeks(2)->toDateString(),
+        ])->assertForbidden();
+
+        $this->actingAs($creator)
+            ->put("/sprints/{$sprint->id}/status", ['status' => 'completed'])
+            ->assertForbidden();
+
+        $this->actingAs($creator)
+            ->delete("/sprints/{$sprint->id}")
+            ->assertForbidden();
+
+        $fresh = $sprint->fresh();
+        $this->assertSame('Sprint One', $fresh->name);
+        $this->assertSame('planned', $fresh->status);
+    }
+
+    public function test_null_creator_sprint_behaves_identically_to_owned_sprint(): void
+    {
+        // Legacy satır (backfill yok, user_id NULL) ne sessizce herkese
+        // açılır ne de kilitli kalır: admin olmayan için dolu-creator'lı
+        // sprint ile birebir aynı (403), admin için yönetilebilir.
+        $legacy = $this->makeSprint(['user_id' => null]);
+        $this->assertNull($legacy->user_id);
+
+        $user = User::factory()->create(['role' => 'user']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($user)->put("/sprints/{$legacy->id}", [
+            'name' => 'Hijacked legacy',
+            'end_date' => now()->addWeek()->toDateString(),
+        ])->assertForbidden();
+
+        $this->actingAs($admin)->put("/sprints/{$legacy->id}", [
+            'name' => 'Admin renamed legacy',
+            'end_date' => now()->addWeeks(2)->toDateString(),
+        ])->assertRedirect();
+
+        $this->assertSame('Admin renamed legacy', $legacy->fresh()->name);
+
+        $this->actingAs($admin)->delete("/sprints/{$legacy->id}")->assertRedirect();
+        $this->assertDatabaseMissing('sprints', ['id' => $legacy->id]);
+    }
+
+    // ---------------------------------------------------------------
     // storeTask: create-task gate + creator kaydı
     // ---------------------------------------------------------------
 
