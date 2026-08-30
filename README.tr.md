@@ -16,6 +16,16 @@ Küçük ekipler için sprint ve görev panosu: yetenek takibi, kural tabanlı b
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 
+## Ekran görüntüleri
+
+| | |
+|:---:|:---:|
+| <img src="./docs/screenshots/login.png" width="100%" alt="Giriş ekranı"><br>Giriş ekranı — arkasındaki her rotayı koruyan e-posta/parola kimlik doğrulaması. | <img src="./docs/screenshots/dashboard.png" width="100%" alt="Dashboard"><br>Dashboard — eşleşme oranı, aktif sprintler, verimlilik grafiği ve aktif sprintin görev kaydı. |
+| <img src="./docs/screenshots/sprint-board.png" width="100%" alt="Sprint panosu"><br>Sprint panosu — aktif sprintin To Do / In Progress / Done kolonları ve görev kartları. | <img src="./docs/screenshots/ai-insights.png" width="100%" alt="AI Insights"><br>AI Insights — kural tabanlı görev/kişi eşleştirici ve yetenek optimizasyon tablosu (bkz. [Dürüstlük notları](#dürüstlük-notları)). |
+| <img src="./docs/screenshots/talent-matrix.png" width="100%" alt="Talent Matrix"><br>Talent Matrix — kullanıcının yetenek profili, yetenek skoru ve yetenek zayıflama ("Expiring Soon") geçmişi. | <img src="./docs/screenshots/vault.png" width="100%" alt="Sprint Dropbox"><br>Sprint Dropbox (Vault) — kota ve dosya başına denetim kaydı taşıyan sprint bazlı dosya deposu. |
+| <img src="./docs/screenshots/chat-room.png" width="100%" alt="Sohbet odası"><br>Sohbet odası — 1:1 konuşma, okundu bilgisi ve taşıma güvenliği rozeti (bkz. [Dürüstlük notları](#dürüstlük-notları)). | <img src="./docs/screenshots/admin-users.png" width="100%" alt="Yönetici paneli"><br>Yönetici paneli — kullanıcı kaydı, yetenek ve rozet yönetimi. |
+| <img src="./docs/screenshots/profile.png" width="100%" alt="Profil ayarları"><br>Profil ayarları — avatar, ad/e-posta ve saat dilimi. | <img src="./docs/screenshots/workspaces.png" width="100%" alt="Workspaces"><br>Workspaces — sprintler genelinde kapasite, yetenek yoğunluğu ve kişi başına iş yükü. |
+
 ---
 
 ## Nedir

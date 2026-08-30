@@ -13,6 +13,13 @@ import { BASE_URL } from './e2e/support/base-url.js';
 // up.
 export default defineConfig({
     testDir: './e2e',
+    // `screenshots.spec.js` (Faz 7) doesn't assert anything - it logs in and
+    // saves what pages look like for the READMEs' gallery. It doesn't belong
+    // in the deterministic 5-test smoke suite or in CI, so it's excluded
+    // from the default run here and invoked explicitly instead (see the
+    // `screenshots` script in package.json, which points Playwright at
+    // `playwright.screenshots.config.js` to run just this one file).
+    testIgnore: '**/screenshots.spec.js',
     // Vite compiles each page module (and pre-bundles its npm dependencies,
     // e.g. recharts on the dashboard) on demand, the first time it's
     // requested - which can take tens of seconds from a cold cache. Rather

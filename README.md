@@ -17,6 +17,15 @@ A sprint and task board for small teams, with skill tracking, a rule-based task/
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 
+## Screenshots
+
+| | |
+|:---:|:---:|
+| <img src="./docs/screenshots/login.png" width="100%" alt="Login screen"><br>Sign-in screen — email/password auth guarding every route behind it. | <img src="./docs/screenshots/dashboard.png" width="100%" alt="Dashboard"><br>Dashboard — match rate, active sprints, the efficiency chart and the active sprint's task log. |
+| <img src="./docs/screenshots/sprint-board.png" width="100%" alt="Sprint board"><br>Sprint board — the active sprint's To Do / In Progress / Done columns and task cards. | <img src="./docs/screenshots/ai-insights.png" width="100%" alt="AI Insights"><br>AI Insights — the rule-based task/person matcher and the talent optimization table (see [Honesty notes](#honesty-notes)). |
+| <img src="./docs/screenshots/talent-matrix.png" width="100%" alt="Talent Matrix"><br>Talent Matrix — a user's skill profile, talent score and skill-decay ("Expiring Soon") history. | <img src="./docs/screenshots/vault.png" width="100%" alt="Sprint Dropbox"><br>Sprint Dropbox (Vault) — per-sprint file storage with a quota and per-file audit metadata. |
+| <img src="./docs/screenshots/chat-room.png" width="100%" alt="Chat room"><br>Chat room — a 1:1 conversation, read receipts and the transport-security badge (see [Honesty notes](#honesty-notes)). | <img src="./docs/screenshots/admin-users.png" width="100%" alt="Admin panel"><br>Admin panel — user registration, skill and badge management. |
+| <img src="./docs/screenshots/profile.png" width="100%" alt="Profile settings"><br>Profile settings — avatar, name/email and timezone. | <img src="./docs/screenshots/workspaces.png" width="100%" alt="Workspaces"><br>Workspaces — capacity, skill density and per-person workload across sprints. |
 
 ## What it is
 
