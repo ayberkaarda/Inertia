@@ -5,11 +5,15 @@ namespace Tests\Feature;
 use App\Console\Commands\ExportEvalDatasetCommand;
 use App\Models\Badge;
 use App\Models\Card;
+use App\Models\Conversation;
+use App\Models\Message;
 use App\Models\Skill;
 use App\Models\Sprint;
+use App\Models\SprintFile;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
+use Database\Seeders\ShowcaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
@@ -276,5 +280,296 @@ class SeederSafetyTest extends TestCase
         // ...ve silme kapsami demo sprint'iyle sinirli kaldi.
         $this->assertDatabaseHas('cards', ['id' => $real->id]);
         $this->assertDatabaseHas('card_user', ['card_id' => $real->id, 'user_id' => $user->id]);
+    }
+
+    // ------------------------------------------------------------------
+    // 4. ShowcaseSeeder: README vitrin verisi ayni sozlesmeye uyuyor
+    // ------------------------------------------------------------------
+
+    /**
+     * ShowcaseSeeder `Skill::where('name', ...)->first()` ile SkillSeeder'in
+     * urettigi kanonik isimlere, `Badge::where('name', ...)->first()` ile de
+     * BadgeSeeder'in isimlerine bagimli; ikisi de once calismis olmali.
+     */
+    private function runShowcaseSeeder(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        (new ShowcaseSeeder)->setContainer($this->app)->run();
+    }
+
+    public function test_the_showcase_seeder_refuses_to_run_in_production(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        App::detectEnvironment(fn () => 'production');
+
+        try {
+            $this->expectException(RuntimeException::class);
+            (new ShowcaseSeeder)->setContainer($this->app)->run();
+        } finally {
+            App::detectEnvironment(fn () => 'testing');
+        }
+    }
+
+    public function test_the_showcase_seeder_writes_nothing_when_it_refuses(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        App::detectEnvironment(fn () => 'production');
+
+        try {
+            (new ShowcaseSeeder)->setContainer($this->app)->run();
+            $this->fail('ShowcaseSeeder production ortaminda calisti.');
+        } catch (RuntimeException) {
+            // beklenen
+        } finally {
+            App::detectEnvironment(fn () => 'testing');
+        }
+
+        // Kontrol production kosumunun EN BASINDA olmali: DatabaseSeeder'in
+        // urettigi temel verinin (admin) disinda hicbir sey yazilmamis olmali.
+        $this->assertSame(0, Sprint::query()->count());
+        $this->assertSame(0, Card::query()->count());
+        $this->assertSame(0, DB::table('user_skill')->count());
+        $this->assertSame(0, DB::table('badge_user')->count());
+        $this->assertSame(0, SprintFile::query()->count());
+    }
+
+    public function test_the_showcase_seeder_is_idempotent(): void
+    {
+        $this->runShowcaseSeeder();
+
+        $after = [
+            'users' => User::query()->count(),
+            'user_skill' => DB::table('user_skill')->count(),
+            'badge_user' => DB::table('badge_user')->count(),
+            'sprints' => Sprint::query()->count(),
+            'cards' => Card::query()->count(),
+            'card_user' => DB::table('card_user')->count(),
+            'card_skill' => DB::table('card_skill')->count(),
+            'sprint_files' => SprintFile::query()->count(),
+            'conversations' => Conversation::query()->count(),
+            'messages' => Message::query()->count(),
+        ];
+
+        // Ikinci kosum: DatabaseSeeder tekrar cagirilmiyor (zaten idempotent
+        // oldugu ayrica test ediliyor), yalniz ShowcaseSeeder tekrar calisiyor.
+        (new ShowcaseSeeder)->setContainer($this->app)->run();
+
+        $this->assertSame($after, [
+            'users' => User::query()->count(),
+            'user_skill' => DB::table('user_skill')->count(),
+            'badge_user' => DB::table('badge_user')->count(),
+            'sprints' => Sprint::query()->count(),
+            'cards' => Card::query()->count(),
+            'card_user' => DB::table('card_user')->count(),
+            'card_skill' => DB::table('card_skill')->count(),
+            'sprint_files' => SprintFile::query()->count(),
+            'conversations' => Conversation::query()->count(),
+            'messages' => Message::query()->count(),
+        ], 'Ikinci kosum kayit cogaltti.');
+    }
+
+    /**
+     * `test_the_showcase_seeder_is_idempotent` yalnizca SAYILARIN sabit
+     * kaldigini kanitliyor — bu, sayi sabit kalirken ICERIGIN degistigi bir
+     * hatayi (ornegin: ayni sayida ama farkli gonderen/govde/zaman damgasiyla
+     * yeniden yazilmis mesajlar) yakalamaz.
+     *
+     * Konusma `id`'si BILEREK karsilastirmaya dahil: `ensureConversation()`
+     * `firstOrCreate` kullandigi icin bu id kosumlar arasinda SABIT kalmasi
+     * gereken tek anahtar — asil idempotentlik sozlesmesi budur.
+     *
+     * Mesaj `id`'si ise BILEREK KARSILASTIRMA DISI: `purgePreviousShowcaseMessages`
+     * onceki mesaj satirlarini SILIP yeniden yaziyor (DemoSeeder'in kartlar
+     * icin kurdugu "purge + recreate" deseniyle ayni — orada da kart id'leri
+     * her kosumda degisir, bkz. DemoSeeder::purgePreviousDemoCards), yani
+     * mesaj id'sinin kosumlar arasi degismesi BEKLENEN davranis, ihlal degil.
+     * Asil garanti SAYI ve ICERIK (gonderen, cozulmus govde, zaman damgasi)
+     * sabitligidir — burada dogrulanan da bu.
+     */
+    public function test_the_showcase_seeder_leaves_conversation_content_unchanged_on_rerun(): void
+    {
+        $this->runShowcaseSeeder();
+
+        $admin = User::query()->where('email', DatabaseSeeder::ADMIN_EMAIL)->firstOrFail();
+
+        $snapshot = function () use ($admin): array {
+            return Conversation::query()
+                ->where('user_one_id', $admin->id)->orWhere('user_two_id', $admin->id)
+                ->with('messages')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Conversation $c) => [
+                    'id' => $c->id,
+                    'messages' => $c->messages
+                        ->sortBy('created_at')
+                        ->map(fn (Message $m) => [
+                            $m->sender_id,
+                            $m->body,
+                            optional($m->created_at)->toIso8601String(),
+                            optional($m->read_at)->toIso8601String(),
+                        ])
+                        ->values()
+                        ->all(),
+                ])
+                ->all();
+        };
+
+        $before = $snapshot();
+        $this->assertNotSame([], $before, 'Test hicbir seyi kanitlamiyor: admin icin hic konusma yok.');
+
+        (new ShowcaseSeeder)->setContainer($this->app)->run();
+
+        $this->assertEquals($before, $snapshot(), 'Ikinci kosum ayni konusmaya farkli icerik yazdi.');
+    }
+
+    /**
+     * `/inbox` ekran goruntusunun kabul kriteri: admin'in en az 2, en fazla
+     * 3 konusmasi olmali (gorev tanimi "2-3 konusma") ve her konusmada
+     * 4-8 mesaj olmali. Sayilar tutarsa ekran goruntusu "0 active" gostermez.
+     */
+    public function test_admin_has_two_or_three_showcase_conversations_with_realistic_message_counts(): void
+    {
+        $this->runShowcaseSeeder();
+
+        $admin = User::query()->where('email', DatabaseSeeder::ADMIN_EMAIL)->firstOrFail();
+
+        $conversations = Conversation::query()
+            ->where('user_one_id', $admin->id)->orWhere('user_two_id', $admin->id)
+            ->withCount('messages')
+            ->get();
+
+        $this->assertGreaterThanOrEqual(2, $conversations->count());
+        $this->assertLessThanOrEqual(3, $conversations->count());
+
+        foreach ($conversations as $conversation) {
+            $this->assertGreaterThanOrEqual(4, $conversation->messages_count);
+            $this->assertLessThanOrEqual(8, $conversation->messages_count);
+        }
+    }
+
+    /**
+     * `messages.body` durağan halde şifreli olmalı (bkz. Message modelinin
+     * `encrypted` cast'i, MessageEncryptionTest). Bu, ShowcaseSeeder'in ham
+     * `DB::table('messages')->insert(...)` DEGIL model uzerinden
+     * (`$conversation->messages()->create(...)`) yazdiginin kaniti: ham yazma
+     * cast'i atlar ve ham kolonda DUZ METIN birakirdi.
+     */
+    public function test_showcase_messages_are_encrypted_at_rest(): void
+    {
+        $this->runShowcaseSeeder();
+
+        $admin = User::query()->where('email', DatabaseSeeder::ADMIN_EMAIL)->firstOrFail();
+        $conversationId = Conversation::query()
+            ->where('user_one_id', $admin->id)->orWhere('user_two_id', $admin->id)
+            ->value('id');
+
+        /** @var \App\Models\Message $message */
+        $message = Message::query()->where('conversation_id', $conversationId)->firstOrFail();
+
+        $rawBody = (string) DB::table('messages')->where('id', $message->id)->value('body');
+
+        $this->assertNotSame($message->body, $rawBody, 'Ham kolon duz metin — cast atlanmis olabilir.');
+        $this->assertNotSame('', trim($message->body), 'Cozulmus govde bos.');
+    }
+
+    /**
+     * MUTLAK DEGISMEZ: ShowcaseSeeder'in sprint'i DemoSeeder'in korumasindan
+     * (sprint adi esitligi) YARARLANAMAZ, yani gercekten kendi uretimiyle
+     * bu kurala uydugunu kanitlamasi gerekiyor.
+     */
+    public function test_showcase_completed_cards_have_no_assignees(): void
+    {
+        $this->runShowcaseSeeder();
+
+        $showcaseSprintId = Sprint::query()->where('name', ShowcaseSeeder::SPRINT_NAME)->value('id');
+
+        $this->assertNotNull($showcaseSprintId, 'Vitrin sprint\'i olusturulmadi.');
+        $this->assertGreaterThan(
+            0,
+            Card::query()->where('sprint_id', $showcaseSprintId)->where('is_completed', true)->count(),
+            'Test hicbir seyi kanitlamiyor: vitrin sprintinde tamamlanmis kart yok.'
+        );
+
+        $violations = Card::query()
+            ->where('sprint_id', $showcaseSprintId)
+            ->where('is_completed', true)
+            ->whereHas('users')
+            ->count();
+
+        $this->assertSame(0, $violations, 'Tamamlanmis bir vitrin kartinin atanan kullanicisi var.');
+    }
+
+    public function test_showcase_seeder_does_not_grow_the_ground_truth_dataset(): void
+    {
+        // Bos bir veritabaninda "artmadi" kanitlamaz, cunku zaten 0'dan
+        // 0'a gitmek onemsiz. Gercek dev ortamiyla aynı şekli kurmak icin
+        // hem demo verisi (dislanan) hem de GERCEK bir tamamlanmis+atanmis
+        // kart (dislanmayan, clean) once seed ediliyor.
+        $this->seed(DemoSeeder::class);
+
+        $user = User::factory()->create();
+        $real = $this->makeRealAssignedCard($user);
+
+        $before = $this->export();
+        $this->assertSame(1, $before['counts']['records']);
+        $this->assertSame([$real->id], array_column($before['records'], 'card_id'));
+
+        $this->runShowcaseSeeder();
+
+        $after = $this->export();
+
+        $this->assertSame(
+            $before['counts']['records'],
+            $after['counts']['records'],
+            'ShowcaseSeeder ai:export-eval-dataset kayit sayisini artirdi.'
+        );
+        $this->assertSame([$real->id], array_column($after['records'], 'card_id'));
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Genel degismez: status <-> is_completed HICBIR kartta ayrismaz
+    // ------------------------------------------------------------------
+
+    /**
+     * Card modelinin docblock'unda ilan edilen degismez:
+     * `status === 'done'` <=> `is_completed === true` (app/Models/Card.php:86-120).
+     *
+     * Bu, YALNIZCA DemoSeeder icin degil, seed edilen HERHANGI bir kart icin
+     * gecerli olmasi gereken genel bir kural — bu yuzden burada tek bir
+     * seeder'a degil, DatabaseSeeder + DemoSeeder + ShowcaseSeeder'in BIRLIKTE
+     * urettigi butun veriye bakiyor.
+     *
+     * BULGU: DemoSeeder `WithoutModelEvents` kullaniyor ve demo kartlarini
+     * `Card::create([... 'is_completed' => true ...])` ile olusturuyor, ama
+     * `status` alanina hic dokunmuyordu (kolon, `is_completed` yazildiktan
+     * SONRA, Faz 8'de eklendi). Sonuc: 6 demo kart `status = 'todo'` +
+     * `is_completed = 1` ile DB'ye giriyordu — degismezin ihlali. Bu test
+     * duzeltmeden ONCE KIRMIZIYDI (bkz. DemoSeeder::run() icindeki guncel
+     * yorum), duzeltmeden SONRA yesile donuyor.
+     */
+    public function test_no_seeded_card_has_a_status_is_completed_mismatch(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoSeeder::class);
+        (new ShowcaseSeeder)->setContainer($this->app)->run();
+
+        $this->assertGreaterThan(0, Card::query()->count(), 'Test hicbir seyi kanitlamiyor: hic kart yok.');
+
+        $mismatched = Card::query()
+            ->where(function ($query) {
+                $query->where('status', Card::STATUS_DONE)->where('is_completed', false);
+            })
+            ->orWhere(function ($query) {
+                $query->where('status', '!=', Card::STATUS_DONE)->where('is_completed', true);
+            })
+            ->count();
+
+        $this->assertSame(
+            0,
+            $mismatched,
+            'status <-> is_completed degismezi ihlal eden en az bir kart var (bkz. app/Models/Card.php:86-120).'
+        );
     }
 }
