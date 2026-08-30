@@ -88,6 +88,43 @@ Eski "Faz 3 — FastAPI Sertleştirme" iptal edilmedi; beş maddesi (modülerle�
 
 ---
 
+## Faz 7 — yürütme planı
+
+Faz durumu tablosundaki açık kalanlar (API dokümantasyonu, i18n, TypeScript migrasyonunun tamamlanması, bileşen bölme) için dört karar netleşti ve bir yürütme sırası belirlendi. Bu bölüm bir sonraki oturumun kaldığı yerden devam edebilmesi için yazıldı.
+
+### Verilen kararlar
+
+1. **TypeScript: çekirdek dilim, tam migrasyon değil.** TS aracı kurulur (`tsconfig.json`, ESLint TS desteği, Vite tarafı); paylaşılan yüzey tiplenir — Inertia sayfa prop'ları, model tipleri, hook'lar ve util'ler `.ts` olur. Sayfa bileşenleri `.jsx` kalır ama tipli prop alır. Kalan dosyalar için açık bir göç planı yazılır. **Bugünkü durum (teyit edildi):** `resources/js` altında **0** `.ts`/`.tsx`, **43** `.jsx`.
+2. **i18n: iki dilli altyapı (TR + EN).** `react-i18next` kurulur, tüm arayüz metinleri çeviri dosyalarına çıkarılır, dil seçici eklenir. Gerekçe: README'ler zaten iki dilli, arayüz ise bugün Türkçe/İngilizce karışık (aynı ekranda "Sprint Task Board" ile "Başlangıç Tarihi" yan yana).
+3. **API dokümantasyonu: `docs/API.md`.** Elle yazılmış, kodla doğrulanmış markdown — rota tablosu, yetki modeli, JSON uçlarının istek/yanıt şekilleri, ai-engine HMAC sözleşmesi, hata biçimleri, rate limit'ler. OpenAPI/Swagger yapılmayacak; gerekçe: uygulama ağırlıklı olarak Inertia, gerçek JSON uçları az sayıda, spec'in büyük kısmı HTML dönen rotaları tarif etmeye çalışırdı.
+4. **Bileşen bölme** dördüncü madde olarak duruyor.
+
+### Yürütme sırası
+
+- **Dalga 1 (paralel, dosya çakışması yok):**
+  - `docs/API.md` yazımı — tamamen bağımsız, yalnızca rotaları/controller'ları okur.
+  - **Bileşen bölme** — bugünkü büyük dosyalar (satır sayıları bu oturumda kodda teyit edildi):
+    - `resources/js/Pages/Sprints/Index.jsx` — **1188** satır
+    - `resources/js/Pages/Admin/UserManagement.jsx` — **707** satır
+    - `resources/js/Pages/AiInsights.jsx` — **677** satır
+    - `resources/js/Pages/Dashboard.jsx` — **616** satır
+    - `resources/js/Layouts/SidebarHeaderLayout.jsx` — **487** satır
+- **Dalga 2:** TypeScript çekirdek dilimi.
+- **Dalga 3:** i18n (TR + EN, dil seçici).
+
+**Sıralamanın gerekçesi:**
+
+- Bileşen bölme ile i18n **aynı dosyalara** dokunuyor. 1188 satırlık bir bileşeni parçalara ayırırken aynı anda metinlerini çeviri anahtarlarına çıkarmak çakışır; çıkarma işi küçük ve tek sorumluluklu dosyalarda hem daha kolay hem daha az hata üretir. Bu yüzden **önce bölme, sonra i18n**.
+- TypeScript çekirdek dilimi paylaşılan `utils`/`hooks` dosyalarını `.ts`'e çevirdiği için sayfa import'larını değiştiriyor; bu da bölmeden **sonra** gelmeli.
+- API dokümantasyonu hiçbir frontend dosyasına dokunmadığı için Dalga 1'de bölmeyle paralel koşabilir.
+
+### Ayrıca kaydedilecek açık maddeler
+
+- **Faz 8'in iki açık maddesi** Faz 7'nin parçası değil ama hâlâ açık, unutulmasın: bkz. Karar 11 — `WorkspaceController` / `Workspaces/Index.jsx` / `/workspaces` rotasının board döneminden kalma adlandırması, ve `is_completed`'in `AiInsightsController`, `TalentMatrixController`, `DashboardStatsService` içinde hâlâ doğrudan sorgulanması.
+- **Sahipsiz bir kusur, bu oturumda tespit edildi, düzeltilmedi:** bkz. Bilinen engeller #19.
+
+---
+
 ## Verilen kararlar
 
 ### 1. `cards.user_id` → Seçenek A (nullable creator kolonu)
@@ -346,6 +383,8 @@ tanımının yorumunda ve ADR-0012'de yazılı.
 | 16 | **`request_id` yalnızca uygulama katmanında** — nginx erişim logu ve Reverb kendi satırlarına bu kimliği koymuyor. Bir isteğin izi Laravel'de başlıyor; nginx tarafındaki 4xx/5xx'ler korele edilemiyor. | Açık — nginx log_format değişikliği gerektirir |
 | 17 | **Konsol komutları `-` ile logluyor** — artisan komutları bir iş dağıtmadıkları sürece korelasyon kapsamı açmıyor (ai-engine'in startup satırlarıyla aynı davranış). Kuyruk işleri kapsanıyor, komutlar kapsanmıyor. | Kabul edilen tasarım |
 | 18 | **Hata izleme servisi yok** — Sentry bilinçli olarak eklenmedi (Karar 8.3). Bugün istisnalar yalnızca yapılandırılmış logda; gruplama, sürüm bazlı regresyon takibi ve uyarı yönlendirme yok. | Kabul edilen karar; bir DSN sağlandığında yeniden açılmalı |
+| 19 | **`/workspaces` sayfasında biçimlendirme kusuru** — Authors Table'da bazı satırlar "h estimated" gösteriyor, sayı yok. Kaynağı `app/Http/Controllers/Api/WorkspaceController.php:121`: `'workload' => $workload.'h estimated'`; `$workload`, `SUM(cards.estimated_hours)` sonucudur ve kullanıcının kartları var ama hepsinin `estimated_hours`'ı NULL ise SQL `SUM` **NULL** döner (grup satırı var olduğu için `->get($id, 0)`'daki varsayılan 0 devreye girmiyor) — PHP'de `null.'h estimated'` → `'h estimated'`. `:126`'daki sıralama da aynı string'e `str_replace` uyguluyor, yani bu satırlar sıralamada `0` gibi davranıyor. Bu oturumda tespit edildi, düzeltilmedi. | Açık |
+| 20 | **`vercel.json` yerelde `prettier --check` tarafından hatalı bildirilir, CI hatası DEĞİLDİR.** Commit'teki blob LF satır sonlarıyla; Windows'ta `core.autocrlf=true` olduğu için çalışma kopyası CRLF görünüyor. CI (Linux) LF görür ve geçer. Bu dosyayı "düzeltmek" gereksiz bir gerçek değişiklik üretir. **Ayrıca:** CI kapıları yalnızca `pint` + `eslint`ten ibaret değil — `npm run format:check` (prettier) ve `composer analyse` (phpstan level 5) de var; bir önceki oturumda CI tam olarak bu ikisinden kırmızıya düşmüştü çünkü ajanlar yalnızca pint/eslint koşturmuştu. | Bilgi notu — davranışsal düzeltme gerekmiyor |
 
 ---
 
