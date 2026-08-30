@@ -669,7 +669,7 @@ class ShowcaseSeeder extends Seeder
                 ]);
 
                 // `body`'ye DOKUNULMUYOR: yalnizca duz timestamp kolonlari.
-                Message::query()->whereKey($message->id)->update([
+                Message::query()->whereKey($message->getKey())->update([
                     'created_at' => $moment,
                     'updated_at' => $moment,
                 ]);

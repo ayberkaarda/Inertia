@@ -76,7 +76,9 @@ export default async function globalSetup() {
     );
     await waitForViteReady(viteOrigin);
 
-    console.log('[screenshots-global-setup] Logging in as the seeded admin and warming every route...');
+    console.log(
+        '[screenshots-global-setup] Logging in as the seeded admin and warming every route...',
+    );
     const browser = await chromium.launch();
     const page = await browser.newPage();
     try {
@@ -120,7 +122,9 @@ export default async function globalSetup() {
                 // and move on; `screenshots.spec.js`'s own timeout is what
                 // decides whether that route ultimately succeeds.
                 failedToWarm.push(route);
-                console.warn(`[screenshots-global-setup] ${route} did not warm in time: ${err.message}`);
+                console.warn(
+                    `[screenshots-global-setup] ${route} did not warm in time: ${err.message}`,
+                );
             }
         }
         if (failedToWarm.length > 0) {
