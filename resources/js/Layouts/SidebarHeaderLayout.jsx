@@ -1,6 +1,7 @@
 import { router, Head, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 
 // 🌟 HIZ TAVSİYESİ 1: Resmin formatını .webp olarak değiştirdik!
 // (Lütfen png dosyanı internetten webp'ye çevirip klasöre atmayı unutma)
@@ -10,8 +11,13 @@ import SidebarNav from './Partials/SidebarNav';
 import HeaderBar from './Partials/HeaderBar';
 import { getSearchablePages, filterSearchResults } from './Partials/searchFilters';
 
-export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }) {
+export default function SidebarHeaderLayout({ children, pageTitle }) {
     const { auth } = usePage().props;
+    const { t } = useTranslation();
+
+    // Callers that render a page without a title of their own fall back to the
+    // translated generic one, so the browser tab is localised too.
+    const resolvedPageTitle = pageTitle ?? t('layout:page.defaultTitle');
 
     const [searchTerm, setSearchTerm] = useState('');
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -75,7 +81,7 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const pages = getSearchablePages();
+    const pages = getSearchablePages(t);
     const { filteredPages, filteredTasks, filteredUsers, filteredSprints, hasNoResults } =
         filterSearchResults(pages, searchData, searchTerm);
 
@@ -119,7 +125,7 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
             style={{ backgroundImage: `url(${backgroundImageSrc})` }}
         >
             {/* 🌟 HIZ TAVSİYESİ 3: Tarayıcıya bu resmi en yüksek öncelikle indirmesini söylüyoruz! */}
-            <Head title={pageTitle}>
+            <Head title={resolvedPageTitle}>
                 <link rel="preload" as="image" href={backgroundImageSrc} />
             </Head>
 
@@ -138,7 +144,7 @@ export default function SidebarHeaderLayout({ children, pageTitle = 'Platform' }
 
                 <div className="flex-1 flex flex-col gap-4 lg:gap-6 w-full max-w-full">
                     <HeaderBar
-                        pageTitle={pageTitle}
+                        pageTitle={resolvedPageTitle}
                         onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
                         auth={auth}
                         searchRef={searchRef}

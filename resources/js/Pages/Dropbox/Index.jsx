@@ -2,8 +2,10 @@ import SidebarHeader from '@/Layouts/SidebarHeaderLayout';
 import { Head, useForm, router } from '@inertiajs/react';
 import React, { useState, useRef } from 'react';
 import { formatDate, formatTime } from '@/utils/datetime';
+import { useTranslation } from 'react-i18next';
 
 export default function DropboxIndex({ auth, sprints, quota = {} }) {
+    const { t } = useTranslation();
     const [selectedSprint, setSelectedSprint] = useState(sprints.length > 0 ? sprints[0] : null);
     // Sunucu ham UTC damgası gönderir; gösterim kullanıcının saat diliminde,
     // tercih yoksa tarayıcınınkinde yapılır.
@@ -45,7 +47,7 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
     };
 
     const handleDelete = (fileId) => {
-        if (confirm('Are you sure you want to delete this file?')) {
+        if (confirm(t('vault:index.confirmDelete'))) {
             router.delete(route('dropbox.destroy', fileId), {
                 preserveScroll: true,
                 onSuccess: () => {
@@ -72,8 +74,8 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
     const maxFileLabel = quota.max_file_bytes ? formatBytes(quota.max_file_bytes, 0) : '10 MB';
 
     return (
-        <SidebarHeader auth={auth} pageTitle="Sprint Dropbox">
-            <Head title="Sprint Dropbox" />
+        <SidebarHeader auth={auth} pageTitle={t('vault:index.pageTitle')}>
+            <Head title={t('vault:index.pageTitle')} />
 
             {/* 🌟 Mobilde padding azaltıldı, gap dengelendi */}
             <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 max-w-7xl mx-auto pb-10 px-2 sm:px-0 mt-2 sm:mt-0">
@@ -82,13 +84,12 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                     <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl">
                         <h3 className="text-white font-black text-xs sm:text-sm tracking-widest uppercase mb-4 flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                            Accessible Dropboxes
+                            {t('vault:index.accessibleDropboxes')}
                         </h3>
 
                         {sprints.length === 0 ? (
                             <div className="text-[10px] sm:text-xs text-slate-500 italic p-4 bg-white/5 rounded-xl text-center">
-                                You are not assigned to any tasks. You need to join a task to access
-                                a Sprint's Dropbox.
+                                {t('vault:index.notAssigned')}
                             </div>
                         ) : (
                             <div className="flex flex-col gap-2 max-h-[30vh] lg:max-h-none overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-purple-500/30">
@@ -115,7 +116,9 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                             </span>
                                         </div>
                                         <span className="text-[8px] sm:text-[10px] font-black text-slate-500 bg-white/5 px-2 py-1 rounded-md shrink-0">
-                                            {sprint.files?.length || 0} FILES
+                                            {t('vault:index.fileCount', {
+                                                count: sprint.files?.length || 0,
+                                            })}
                                         </span>
                                     </button>
                                 ))}
@@ -132,32 +135,34 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                 <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-emerald-500/20 shadow-2xl relative overflow-hidden">
                                     <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
                                     <h3 className="text-white font-black text-xs sm:text-sm tracking-widest uppercase mb-4 relative z-10 flex items-center gap-2">
-                                        <span className="text-emerald-400">🔓</span> Upload to{' '}
-                                        {selectedSprint.name}
+                                        <span className="text-emerald-400">🔓</span>{' '}
+                                        {t('vault:index.uploadTo', { name: selectedSprint.name })}
                                     </h3>
 
                                     {/* KAPASİTE: sprint geneli + kullanıcının kendi payı */}
                                     <div className="relative z-10 mb-4">
                                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[8px] sm:text-[10px] text-slate-500 uppercase tracking-wider mb-2">
                                             <span>
-                                                Vault{' '}
+                                                {t('vault:index.vaultLeft.label')}{' '}
                                                 <span className="font-bold text-emerald-400">
                                                     {formatBytes(sprintRemaining)}
                                                 </span>{' '}
-                                                left
+                                                {t('vault:index.vaultLeft.suffix')}
                                             </span>
                                             <span className="hidden sm:inline">•</span>
                                             <span>
-                                                Your share{' '}
+                                                {t('vault:index.yourShareLeft.label')}{' '}
                                                 <span className="font-bold text-emerald-400">
                                                     {formatBytes(userRemaining)}
                                                 </span>{' '}
-                                                left
+                                                {t('vault:index.yourShareLeft.suffix')}
                                             </span>
                                             <span className="hidden sm:inline">•</span>
                                             <span>
-                                                {formatBytes(sprintUsed)} /{' '}
-                                                {formatBytes(sprintQuota, 0)} used
+                                                {t('vault:index.usedOfQuota', {
+                                                    used: formatBytes(sprintUsed),
+                                                    quota: formatBytes(sprintQuota, 0),
+                                                })}
                                             </span>
                                         </div>
                                         <div className="h-1 w-full rounded-full bg-white/5 overflow-hidden">
@@ -200,7 +205,9 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                                 <span className="truncate max-w-[200px] sm:max-w-full">
                                                     {data.file
                                                         ? data.file.name
-                                                        : `Click to select a file (Max ${maxFileLabel})`}
+                                                        : t('vault:index.selectFilePrompt', {
+                                                              max: maxFileLabel,
+                                                          })}
                                                 </span>
                                             </label>
                                             {errors.file && (
@@ -215,7 +222,9 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                             disabled={!data.file || processing}
                                             className="w-full sm:w-auto px-8 py-3 sm:py-4 bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[10px] sm:text-xs uppercase tracking-widest rounded-xl disabled:opacity-50 transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)] shrink-0 sm:h-[56px]"
                                         >
-                                            {processing ? 'UPLOADING...' : 'UPLOAD FILE'}
+                                            {processing
+                                                ? t('vault:index.uploading')
+                                                : t('vault:index.uploadFile')}
                                         </button>
                                     </form>
                                 </div>
@@ -237,10 +246,10 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                             ></path>
                                         </svg>
                                         <h3 className="text-red-400 font-black text-xs sm:text-sm tracking-widest uppercase mb-1">
-                                            Vault Locked
+                                            {t('vault:index.vaultLocked')}
                                         </h3>
                                         <p className="text-slate-400 text-[10px] sm:text-xs">
-                                            This sprint has expired. New uploads are disabled.
+                                            {t('vault:index.vaultLockedDescription')}
                                         </p>
                                     </div>
                                 </div>
@@ -262,7 +271,7 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                             d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
                                         ></path>
                                     </svg>
-                                    Vault Arsenal
+                                    {t('vault:index.vaultArsenal')}
                                 </h3>
 
                                 <div className="flex flex-col gap-2 sm:gap-3">
@@ -278,7 +287,10 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                                     <div className="flex items-center gap-3 sm:gap-4 min-w-0 w-full">
                                                         <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shrink-0">
                                                             <span className="text-[8px] sm:text-[10px] font-black text-purple-400 uppercase">
-                                                                {file.file_type || 'FILE'}
+                                                                {file.file_type ||
+                                                                    t(
+                                                                        'vault:index.fileTypeFallback',
+                                                                    )}
                                                             </span>
                                                         </div>
                                                         <div className="flex flex-col min-w-0 flex-1">
@@ -352,7 +364,7 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                     ) : (
                                         <div className="text-center py-8 sm:py-10 border-2 border-dashed border-white/5 rounded-2xl">
                                             <p className="text-slate-500 text-xs sm:text-sm font-bold px-4">
-                                                No files have been dropped here yet.
+                                                {t('vault:index.noFiles')}
                                             </p>
                                         </div>
                                     )}
@@ -375,11 +387,10 @@ export default function DropboxIndex({ auth, sprints, quota = {} }) {
                                 ></path>
                             </svg>
                             <h3 className="text-white font-black text-sm sm:text-lg tracking-widest uppercase mb-2">
-                                Vault Selector
+                                {t('vault:index.vaultSelector')}
                             </h3>
                             <p className="text-slate-500 text-[10px] sm:text-sm max-w-md px-4">
-                                Select an accessible Sprint from the menu to open the Dropbox and
-                                share resources with your team.
+                                {t('vault:index.vaultSelectorDescription')}
                             </p>
                         </div>
                     )}

@@ -1,6 +1,7 @@
 import SidebarHeader from '@/Layouts/SidebarHeaderLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import StatsGrid from '@/Components/Dashboard/StatsGrid';
 import EfficiencyChart from '@/Components/Dashboard/EfficiencyChart';
@@ -10,6 +11,7 @@ import SmartSuggestionPanel from '@/Components/Dashboard/SmartSuggestionPanel';
 import BottleneckAlertPanel from '@/Components/Dashboard/BottleneckAlertPanel';
 
 export default function Dashboard({ auth }) {
+    const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState('sprints');
     const [aiSuggestion, setAiSuggestion] = useState(null);
 
@@ -51,24 +53,25 @@ export default function Dashboard({ auth }) {
     useEffect(() => {
         if (stats.tasks?.length > 0) {
             const suitableTask = stats.tasks.find(
-                (t) => !t.is_completed && t.complexity_level >= 5 && t.complexity_level <= 8,
+                (task) =>
+                    !task.is_completed && task.complexity_level >= 5 && task.complexity_level <= 8,
             );
             if (suitableTask) {
                 setAiSuggestion({
                     id: suitableTask.id,
-                    message: `Neural Match: "${suitableTask.title}" task is optimal for your current skill set.`,
+                    message: t('dashboard:suggestion.neuralMatch', { title: suitableTask.title }),
                 });
             } else {
                 setAiSuggestion(null);
             }
         }
-    }, [stats.tasks]);
+    }, [stats.tasks, t]);
 
     const goToSprints = () => router.visit(route('sprints.index'));
 
     return (
-        <SidebarHeader auth={auth} pageTitle="Dashboard">
-            <Head title="Inertia Dashboard" />
+        <SidebarHeader auth={auth} pageTitle={t('dashboard:page.title')}>
+            <Head title={t('dashboard:page.headTitle')} />
 
             <div className="flex flex-col gap-4 sm:gap-6 pb-6 sm:pb-10 px-1 sm:px-0">
                 {/* 📌 STATS GRID (Top) */}

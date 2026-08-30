@@ -1,16 +1,31 @@
 // Global arama kutusunun statik sayfa listesi ve sonuç filtreleme mantığı.
 // Saf veri/JS yardımcıları — @inertiajs/react, axios veya window.Echo kullanmaz.
-export function getSearchablePages() {
+//
+// The page names are what the user both reads and types against, so they are
+// translated here rather than at render time: `filterSearchResults` matches on
+// `name`, and matching an English label while the list shows Turkish would be
+// a search box that ignores what is on screen. The i18next `t` function is
+// passed in instead of imported so this module stays free of React hooks and
+// of a hard dependency on the initialised singleton.
+export function getSearchablePages(t) {
     return [
-        { name: 'Dashboard', url: '/dashboard', icon: '🏠' },
-        { name: 'Active Sprints', url: route('sprints.index'), icon: '🏃' },
-        { name: 'Workspaces', url: route('workspaces.index'), icon: '🖥️' },
-        { name: 'Ai Insights', url: route('ai.index'), icon: '🤖' },
-        { name: 'Talent Matrix', url: route('talent-matrix.index'), icon: '🌐' },
+        { name: t('layout:pages.dashboard'), url: '/dashboard', icon: '🏠' },
+        { name: t('layout:pages.activeSprints'), url: route('sprints.index'), icon: '🏃' },
+        {
+            name: t('layout:pages.workspaces'),
+            url: route('workspaces.index'),
+            icon: '🖥️',
+        },
+        { name: t('layout:pages.aiInsights'), url: route('ai.index'), icon: '🤖' },
+        {
+            name: t('layout:pages.talentMatrix'),
+            url: route('talent-matrix.index'),
+            icon: '🌐',
+        },
         // 🌟 DROPBOX ARAMA MOTORUNA EKLENDİ
-        { name: 'Dropbox Vault', url: route('dropbox.index'), icon: '📦' },
-        { name: 'Profile Settings', url: route('profile.edit'), icon: '👤' },
-        { name: 'Inbox', url: '/inbox', icon: '💬' },
+        { name: t('layout:pages.dropboxVault'), url: route('dropbox.index'), icon: '📦' },
+        { name: t('layout:pages.profileSettings'), url: route('profile.edit'), icon: '👤' },
+        { name: t('layout:pages.inbox'), url: '/inbox', icon: '💬' },
     ];
 }
 

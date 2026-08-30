@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 export default function CreateSprintForm({
     newSprint,
     onChange,
@@ -5,6 +7,7 @@ export default function CreateSprintForm({
     availableBadges,
     availableSkills,
 }) {
+    const { t } = useTranslation();
     const toggleItem = (item, type) => {
         const list = newSprint[type].includes(item)
             ? newSprint[type].filter((i) => i !== item)
@@ -20,7 +23,7 @@ export default function CreateSprintForm({
             <div className="flex flex-col md:flex-row gap-4 sm:gap-6">
                 <div className="flex-1">
                     <label className="text-[9px] sm:text-[10px] text-slate-500 uppercase font-black tracking-widest mb-1.5 block">
-                        Sprint name
+                        {t('sprints:createForm.nameLabel')}
                     </label>
                     <input
                         type="text"
@@ -28,12 +31,12 @@ export default function CreateSprintForm({
                         value={newSprint.name}
                         onChange={(e) => onChange({ ...newSprint, name: e.target.value })}
                         className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-hidden focus:border-emerald-500/50 transition-all"
-                        placeholder="Project X..."
+                        placeholder={t('sprints:createForm.namePlaceholder')}
                     />
                 </div>
                 <div className="w-full md:w-48">
                     <label className="text-[9px] sm:text-[10px] text-slate-500 uppercase font-black tracking-widest mb-1.5 block">
-                        Deadline
+                        {t('sprints:createForm.deadlineLabel')}
                     </label>
                     <input
                         type="date"
@@ -45,7 +48,7 @@ export default function CreateSprintForm({
                 </div>
                 <div className="w-full md:w-48">
                     <label className="text-[9px] sm:text-[10px] text-slate-500 uppercase font-black tracking-widest mb-1.5 block">
-                        Başlangıç Tarihi
+                        {t('sprints:createForm.startDateLabel')}
                     </label>
                     <input
                         type="date"
@@ -54,7 +57,7 @@ export default function CreateSprintForm({
                         className="w-full bg-[#1a0b2e] border border-purple-500/30 rounded-xl px-4 py-2.5 text-sm text-white outline-hidden focus:border-emerald-500/50 transition-all scheme-dark"
                     />
                     <p className="text-[9px] text-slate-500 mt-1">
-                        Boş bırakılırsa bugünün tarihi kullanılır.
+                        {t('sprints:createForm.startDateHint')}
                     </p>
                 </div>
             </div>
@@ -62,7 +65,7 @@ export default function CreateSprintForm({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-8 bg-[#160d33] p-4 sm:p-5 rounded-xl border border-purple-500/10">
                 <div className="flex flex-col gap-3">
                     <label className="text-[9px] font-black text-purple-400 tracking-widest uppercase border-b border-purple-500/20 pb-2">
-                        Tech Stack (Badges)
+                        {t('sprints:createForm.techStackLabel')}
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-[160px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-purple-500/30">
                         {availableBadges.map((badge) => {
@@ -85,7 +88,7 @@ export default function CreateSprintForm({
                 </div>
                 <div className="flex flex-col gap-3">
                     <label className="text-[9px] font-black text-blue-400 tracking-widest uppercase border-b border-blue-500/20 pb-2">
-                        Core Skills
+                        {t('sprints:createForm.coreSkillsLabel')}
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[160px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-blue-500/30">
                         {availableSkills.map((skill) => {
@@ -119,7 +122,7 @@ export default function CreateSprintForm({
                     type="submit"
                     className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 px-8 py-3 rounded-xl font-black text-xs uppercase tracking-widest text-white shadow-lg transition-all"
                 >
-                    Launch Mission
+                    {t('sprints:createForm.submit')}
                 </button>
             </div>
         </form>

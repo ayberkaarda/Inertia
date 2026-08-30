@@ -1,0 +1,14 @@
+{
+    "actions": {
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "send": "Send",
+        "confirm": "Confirm"
+    },
+    "language": {
+        "label": "Language",
+        "en": "English",
+        "tr": "Türkçe"
+    }
+}

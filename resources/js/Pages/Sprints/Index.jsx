@@ -5,6 +5,7 @@ import SprintsPageHeader from './Partials/SprintsPageHeader';
 import { skillRowsOf, taskStatus } from './Partials/boardHelpers';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export default function SprintsIndex({
     auth,
@@ -13,6 +14,7 @@ export default function SprintsIndex({
     availableSkills = [],
     skillOptions = [],
 }) {
+    const { t } = useTranslation();
     const isAdmin = auth.user?.role === 'admin' || auth.user?.role === 'observer';
     const realIsAdmin = auth.user?.role === 'admin';
 
@@ -114,11 +116,7 @@ export default function SprintsIndex({
     };
 
     const deleteSprint = (id) => {
-        if (
-            window.confirm(
-                "Bu Sprint'i İÇİNDEKİ GÖREVLERLE BİRLİKTE silmek istediğinize emin misiniz?",
-            )
-        ) {
+        if (window.confirm(t('sprints:confirm.deleteSprint'))) {
             router.delete(`/sprints/${id}`, { preserveScroll: true });
         }
     };
@@ -132,12 +130,10 @@ export default function SprintsIndex({
         if (currentStatus === 'completed') nextStatus = 'expired';
         if (currentStatus === 'expired') nextStatus = 'active';
 
-        let confirmMsg = `Sprint durumunu '${nextStatus}' olarak değiştirmek istiyor musunuz?`;
-        if (nextStatus === 'completed')
-            confirmMsg = "Sprint'i tamamlamak içindeki tüm görevleri kilitler. Devam edilsin mi?";
+        let confirmMsg = t('sprints:confirm.changeStatus', { status: nextStatus });
+        if (nextStatus === 'completed') confirmMsg = t('sprints:confirm.completeSprint');
         if (currentStatus === 'expired' && nextStatus === 'active')
-            confirmMsg =
-                'Bu süresi dolmuş sprinti tekrar AKTİF (Active) hale getirmek istediğinize emin misiniz?';
+            confirmMsg = t('sprints:confirm.reviveSprint');
 
         if (window.confirm(confirmMsg)) {
             router.put(`/sprints/${id}/status`, { status: nextStatus }, { preserveScroll: true });
@@ -177,7 +173,7 @@ export default function SprintsIndex({
         if (sprintStatus === 'completed' || sprintStatus === 'expired') return;
         if (
             target === 'done' &&
-            !window.confirm(`Görev "${task.title}" tamamlandı olarak işaretlensin mi?`)
+            !window.confirm(t('sprints:confirm.completeTask', { title: task.title }))
         ) {
             return;
         }
@@ -229,7 +225,7 @@ export default function SprintsIndex({
     };
 
     const deleteTask = (id) => {
-        if (window.confirm('Bu görevi silmek istediğinize emin misiniz?')) {
+        if (window.confirm(t('sprints:confirm.deleteTask'))) {
             router.delete(`/tasks/${id}`, { preserveScroll: true });
         }
     };
@@ -270,8 +266,8 @@ export default function SprintsIndex({
     };
 
     return (
-        <SidebarHeader auth={auth} pageTitle="Sprints">
-            <Head title="Active Sprints" />
+        <SidebarHeader auth={auth} pageTitle={t('sprints:page.title')}>
+            <Head title={t('sprints:page.headTitle')} />
 
             <div className="bg-[#160d33]/80 backdrop-blur-xl border border-purple-500/30 rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-8 flex flex-col h-full min-h-[calc(100vh-100px)]">
                 <SprintsPageHeader

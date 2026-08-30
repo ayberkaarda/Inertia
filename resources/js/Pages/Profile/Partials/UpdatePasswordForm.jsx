@@ -5,8 +5,10 @@ import TextInput from '@/Components/TextInput';
 import { Transition } from '@headlessui/react';
 import { useForm } from '@inertiajs/react';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export default function UpdatePasswordForm({ className = '' }) {
+    const { t } = useTranslation();
     const passwordInput = useRef();
     const currentPasswordInput = useRef();
 
@@ -39,16 +41,21 @@ export default function UpdatePasswordForm({ className = '' }) {
     return (
         <section className={className}>
             <header>
-                <h2 className="text-xl font-black text-white tracking-wide">Update Password</h2>
+                <h2 className="text-xl font-black text-white tracking-wide">
+                    {t('profile:updatePassword.heading')}
+                </h2>
 
                 <p className="mt-1 text-sm text-slate-400 font-medium">
-                    Ensure your account is using a long, random password to stay secure.
+                    {t('profile:updatePassword.description')}
                 </p>
             </header>
 
             <form onSubmit={updatePassword} className="mt-6 space-y-6">
                 <div>
-                    <InputLabel htmlFor="current_password" value="Current Password" />
+                    <InputLabel
+                        htmlFor="current_password"
+                        value={t('profile:updatePassword.currentPasswordLabel')}
+                    />
 
                     <TextInput
                         id="current_password"
@@ -64,7 +71,10 @@ export default function UpdatePasswordForm({ className = '' }) {
                 </div>
 
                 <div>
-                    <InputLabel htmlFor="password" value="New Password" />
+                    <InputLabel
+                        htmlFor="password"
+                        value={t('profile:updatePassword.newPasswordLabel')}
+                    />
 
                     <TextInput
                         id="password"
@@ -80,7 +90,10 @@ export default function UpdatePasswordForm({ className = '' }) {
                 </div>
 
                 <div>
-                    <InputLabel htmlFor="password_confirmation" value="Confirm Password" />
+                    <InputLabel
+                        htmlFor="password_confirmation"
+                        value={t('profile:updatePassword.confirmPasswordLabel')}
+                    />
 
                     <TextInput
                         id="password_confirmation"
@@ -95,7 +108,7 @@ export default function UpdatePasswordForm({ className = '' }) {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <PrimaryButton disabled={processing}>Save</PrimaryButton>
+                    <PrimaryButton disabled={processing}>{t('common:actions.save')}</PrimaryButton>
 
                     <Transition
                         show={recentlySuccessful}
@@ -105,7 +118,7 @@ export default function UpdatePasswordForm({ className = '' }) {
                         leaveTo="opacity-0 translate-y-2"
                     >
                         <p className="text-sm font-bold text-emerald-400 drop-shadow-[0_0_5px_rgba(52,211,153,0.5)]">
-                            Saved.
+                            {t('profile:shared.saved')}
                         </p>
                     </Transition>
                 </div>

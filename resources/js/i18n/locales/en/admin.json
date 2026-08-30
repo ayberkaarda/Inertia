@@ -1,0 +1,77 @@
+{
+    "page": {
+        "title": "Management",
+        "headTitle": "Admin Panel"
+    },
+    "observer": {
+        "banner": "Observer Mode: Read-Only Access.",
+        "denied": "🚫 SYSTEM DENIED: Observer Mode Active."
+    },
+    "notices": {
+        "userCreated": "User created! 🚀",
+        "badgeCreated": "Badge created! 🏆",
+        "skillCreated": "Skill created! 🎯"
+    },
+    "confirm": {
+        "deleteBadge": "Delete badge?",
+        "deleteSkill": "Delete skill?",
+        "deleteUser": "Delete user?",
+        "resetPassword": "Reset the password for {{name}}?\n\nTheir current password stops working immediately and every device they are signed in on is logged out. You will be shown a temporary password once."
+    },
+    "registerForm": {
+        "title": "Register User",
+        "nameLabel": "Name",
+        "namePlaceholder": "Ayberk Arda",
+        "emailLabel": "Email",
+        "emailPlaceholder": "arda@test.com",
+        "passwordLabel": "Password",
+        "passwordPlaceholder": "••••••••",
+        "submit": "Register"
+    },
+    "skillsCard": {
+        "title": "Manage Skills",
+        "nameLabel": "Skill Name",
+        "namePlaceholder": "e.g. Communication, Leadership",
+        "add": "Add"
+    },
+    "badgesCard": {
+        "title": "Manage Badges",
+        "nameLabel": "Badge Name",
+        "namePlaceholder": "React",
+        "categoryLabel": "Category",
+        "categoryFrontend": "Frontend",
+        "categoryBackend": "Backend",
+        "iconLabel": "Icon",
+        "submit": "Create Badge"
+    },
+    "userTable": {
+        "title": "User Management",
+        "columnUser": "User / Identity",
+        "columnRole": "Access Role",
+        "columnActions": "Neural Actions",
+        "roleUser": "User",
+        "roleAdmin": "Admin",
+        "roleObserver": "Observer",
+        "badges": "Badges",
+        "skills": "Skills",
+        "resetPassword": "Reset PW"
+    },
+    "temporaryPasswordModal": {
+        "title": "Temporary Key:",
+        "warning": "Shown once. Closing this window destroys it.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "sessionsTerminated": "All of this user's sessions have been terminated. Have them sign in with this key and change it from their profile page.",
+        "done": "Done"
+    },
+    "badgeEditorModal": {
+        "title": "Syncing Badges:",
+        "save": "Save Neural Links"
+    },
+    "skillEditorModal": {
+        "title": "Calibrating Skills:",
+        "level": "LVL:",
+        "abort": "Abort",
+        "save": "Upload Skills"
+    }
+}

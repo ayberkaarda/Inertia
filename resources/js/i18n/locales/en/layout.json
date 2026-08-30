@@ -1,0 +1,44 @@
+{
+    "page": {
+        "defaultTitle": "Platform"
+    },
+    "nav": {
+        "logoAlt": "Logo",
+        "dashboard": "Dashboard",
+        "aiInsights": "Ai Insights",
+        "workspaces": "Workspaces",
+        "talentMatrix": "Talent Matrix",
+        "dropbox": "Dropbox",
+        "accountSection": "Account",
+        "profile": "Profile",
+        "inbox": "Inbox",
+        "signOut": "Sign Out"
+    },
+    "search": {
+        "placeholder": "Search...",
+        "noResults": "No results found for \"{{query}}\"",
+        "groups": {
+            "pages": "Pages",
+            "users": "Users",
+            "tasks": "Tasks",
+            "sprints": "Sprints"
+        },
+        "taskLevel": "Lvl {{level}}"
+    },
+    "pages": {
+        "dashboard": "Dashboard",
+        "activeSprints": "Active Sprints",
+        "workspaces": "Workspaces",
+        "aiInsights": "Ai Insights",
+        "talentMatrix": "Talent Matrix",
+        "dropboxVault": "Dropbox Vault",
+        "profileSettings": "Profile Settings",
+        "inbox": "Inbox"
+    },
+    "notifications": {
+        "title": "System Logs",
+        "markAllRead": "Mark All Read",
+        "empty": "No active logs detected.",
+        "justNow": "now"
+    }
+}

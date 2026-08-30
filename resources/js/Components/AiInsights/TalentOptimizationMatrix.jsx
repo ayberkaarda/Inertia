@@ -1,21 +1,31 @@
 import { Link } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 export default function TalentOptimizationMatrix({ dbTalent }) {
+    const { t } = useTranslation();
     return (
         // 📌 Talent Optimization Matrix (Gerçek Veri)
         <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col relative overflow-hidden">
             <h3 className="text-white font-black text-base sm:text-lg tracking-tight mb-4 sm:mb-6 uppercase relative z-10">
-                Talent Optimization Matrix
+                {t('aiInsights:optimizationMatrix.heading')}
             </h3>
 
             <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-purple-500/20 relative z-10 pb-2">
                 <table className="w-full text-left border-collapse min-w-[600px] sm:min-w-full">
                     <thead>
                         <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/10">
-                            <th className="pb-2 sm:pb-3 pl-2 w-1/3">Employee</th>
-                            <th className="pb-2 sm:pb-3 w-1/4">Skill Set</th>
-                            <th className="pb-2 sm:pb-3 w-1/6">Performance Index</th>
-                            <th className="pb-2 sm:pb-3 w-1/4">Growth Potential</th>
+                            <th className="pb-2 sm:pb-3 pl-2 w-1/3">
+                                {t('aiInsights:optimizationMatrix.columns.employee')}
+                            </th>
+                            <th className="pb-2 sm:pb-3 w-1/4">
+                                {t('aiInsights:optimizationMatrix.columns.skillSet')}
+                            </th>
+                            <th className="pb-2 sm:pb-3 w-1/6">
+                                {t('aiInsights:optimizationMatrix.columns.performanceIndex')}
+                            </th>
+                            <th className="pb-2 sm:pb-3 w-1/4">
+                                {t('aiInsights:optimizationMatrix.columns.growthPotential')}
+                            </th>
                             <th className="pb-2 sm:pb-3 text-right pr-4"></th>
                         </tr>
                     </thead>
@@ -75,7 +85,9 @@ export default function TalentOptimizationMatrix({ dbTalent }) {
                                     <span
                                         className={`text-xs font-bold whitespace-nowrap ${employee.growth_raw > 0 ? 'text-emerald-400' : employee.growth_raw < 0 ? 'text-pink-500' : 'text-slate-400'}`}
                                     >
-                                        {employee.growth} Skill Gain
+                                        {t('aiInsights:optimizationMatrix.skillGain', {
+                                            value: employee.growth,
+                                        })}
                                     </span>
                                 </td>
                             </tr>

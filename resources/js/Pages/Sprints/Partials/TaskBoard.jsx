@@ -1,5 +1,6 @@
 import TaskCard from './TaskCard';
-import { TASK_COLUMNS } from './boardHelpers';
+import { getTaskColumns } from './boardHelpers';
+import { useTranslation } from 'react-i18next';
 
 export default function TaskBoard({
     tasksByStatus,
@@ -11,9 +12,12 @@ export default function TaskBoard({
     taskEditor,
     taskActions,
 }) {
+    const { t } = useTranslation();
+    const taskColumns = getTaskColumns(t);
+
     return (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4 flex-1 min-h-0">
-            {TASK_COLUMNS.map((column) => {
+            {taskColumns.map((column) => {
                 const columnTasks = tasksByStatus[column.key];
 
                 return (
@@ -49,8 +53,8 @@ export default function TaskBoard({
                             {columnTasks.length === 0 && (
                                 <div className="text-center py-6 opacity-20 text-[8px] uppercase font-black tracking-widest text-slate-400 border-2 border-dashed border-slate-800 rounded-lg">
                                     {sprintHasNoTasks && column.key === 'todo'
-                                        ? 'No missions assigned'
-                                        : 'Empty'}
+                                        ? t('sprints:board.noMissionsAssigned')
+                                        : t('sprints:board.empty')}
                                 </div>
                             )}
                         </div>

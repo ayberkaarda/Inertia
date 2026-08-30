@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 export default function EditSprintForm({
     data,
     onChange,
@@ -6,6 +8,7 @@ export default function EditSprintForm({
     availableBadges,
     availableSkills,
 }) {
+    const { t } = useTranslation();
     const toggleEditItem = (item, type) => {
         const list = data[type].includes(item)
             ? data[type].filter((i) => i !== item)
@@ -16,13 +19,13 @@ export default function EditSprintForm({
     return (
         <div className="w-full flex flex-col gap-4 mb-4 border-b border-blue-500/30 pb-4 shrink-0 animate-fadeIn relative z-20 bg-[#160d33]/90 p-4 sm:p-5 rounded-xl">
             <div className="text-[10px] font-black text-blue-400 uppercase tracking-wider">
-                Modify Sprint Blueprint
+                {t('sprints:editForm.title')}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 w-full">
                 <div className="flex-1">
                     <label className="text-[8px] font-bold text-slate-500 uppercase block mb-1">
-                        Sprint Name
+                        {t('sprints:editForm.nameLabel')}
                     </label>
                     <input
                         type="text"
@@ -33,7 +36,7 @@ export default function EditSprintForm({
                 </div>
                 <div className="w-full sm:w-40 shrink-0">
                     <label className="text-[8px] font-bold text-slate-500 uppercase block mb-1">
-                        Deadline Date
+                        {t('sprints:editForm.deadlineLabel')}
                     </label>
                     <input
                         type="date"
@@ -48,7 +51,7 @@ export default function EditSprintForm({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#0f0822] p-4 rounded-xl border border-purple-500/10">
                 <div className="flex flex-col gap-2">
                     <label className="text-[9px] font-black text-purple-400 tracking-widest uppercase border-b border-purple-500/10 pb-1.5">
-                        Tech Stack
+                        {t('sprints:editForm.techStackLabel')}
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[120px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-purple-500/30">
                         {availableBadges.map((badge) => {
@@ -71,7 +74,7 @@ export default function EditSprintForm({
                 </div>
                 <div className="flex flex-col gap-2">
                     <label className="text-[9px] font-black text-blue-400 tracking-widest uppercase border-b border-blue-500/10 pb-1.5">
-                        Core Skills
+                        {t('sprints:editForm.coreSkillsLabel')}
                     </label>
                     <div className="grid grid-cols-2 gap-2 max-h-[120px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-blue-500/30">
                         {availableSkills.map((skill) => {
@@ -106,14 +109,14 @@ export default function EditSprintForm({
                     onClick={onCancel}
                     className="w-full sm:w-auto bg-red-500/20 text-red-400 hover:bg-red-500/30 px-4 py-2 rounded-lg text-xs font-bold transition-all"
                 >
-                    ✖ Cancel
+                    {t('sprints:editForm.cancel')}
                 </button>
                 <button
                     type="button"
                     onClick={onSave}
                     className="w-full sm:w-auto bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 px-6 py-2 rounded-lg text-xs font-bold transition-all"
                 >
-                    💾 Save Blueprint
+                    {t('sprints:editForm.save')}
                 </button>
             </div>
         </div>

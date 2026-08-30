@@ -1,0 +1,24 @@
+{
+    "page": {
+        "title": "Talent Matrix"
+    },
+    "skillProfile": {
+        "heading": "Skill Profile",
+        "badgeFallback": "N/A"
+    },
+    "talentScore": {
+        "heading": "Talent Score",
+        "tagline": "Improve Yourself."
+    },
+    "competency": {
+        "heading": "Competency Breakdown",
+        "empty": "No active competencies found.",
+        "tasksLabel": "Tasks: {{count}}"
+    },
+    "learningPath": {
+        "heading": "Learning Path & Evolution",
+        "latestActivity": "LATEST ACTIVITY",
+        "empty": "No recent activity detected.",
+        "pastHistory": "PAST HISTORY"
+    }
+}

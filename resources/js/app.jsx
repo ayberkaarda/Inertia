@@ -1,5 +1,8 @@
 import '../css/app.css';
 import './bootstrap';
+// Side-effect import: initialises i18next (language detection, resource
+// bundles, <html lang> sync) before the first component renders.
+import './i18n';
 
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';

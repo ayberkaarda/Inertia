@@ -1,23 +1,26 @@
+import { useTranslation } from 'react-i18next';
+
 export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks }) {
+    const { t } = useTranslation();
     return (
         /* Tabs ve Tablolar */
         <div className="lg:col-span-2 bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col min-h-[350px] sm:min-h-[450px]">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-8 border-b border-white/5 pb-4 gap-4 sm:gap-0">
                 <h3 className="text-white font-black text-base sm:text-xl tracking-tight uppercase">
-                    Active Logs
+                    {t('dashboard:activeLogs.title')}
                 </h3>
                 <div className="flex bg-black/40 p-1 rounded-lg sm:rounded-xl border border-purple-500/20 w-full sm:w-auto">
                     <button
                         onClick={() => onTabChange('sprints')}
                         className={`flex-1 sm:flex-none px-4 sm:px-5 py-1.5 sm:py-2 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-black transition-all ${activeTab === 'sprints' ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
                     >
-                        SPRINTS
+                        {t('dashboard:activeLogs.tabs.sprints')}
                     </button>
                     <button
                         onClick={() => onTabChange('tasks')}
                         className={`flex-1 sm:flex-none px-4 sm:px-5 py-1.5 sm:py-2 rounded-md sm:rounded-lg text-[10px] sm:text-xs font-black transition-all ${activeTab === 'tasks' ? 'bg-purple-600 text-white shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
                     >
-                        TASKS
+                        {t('dashboard:activeLogs.tabs.tasks')}
                     </button>
                 </div>
             </div>
@@ -28,17 +31,33 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                         <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest sm:tracking-[0.2em] border-b border-white/5">
                             {activeTab === 'sprints' ? (
                                 <>
-                                    <th className="pb-3 sm:pb-4 pl-2">Active Sprint</th>
-                                    <th className="pb-3 sm:pb-4 text-center">Status</th>
-                                    <th className="pb-3 sm:pb-4 text-center">Deadline</th>
-                                    <th className="pb-3 sm:pb-4 text-right pr-4">Tasks</th>
+                                    <th className="pb-3 sm:pb-4 pl-2">
+                                        {t('dashboard:activeLogs.columns.sprint')}
+                                    </th>
+                                    <th className="pb-3 sm:pb-4 text-center">
+                                        {t('dashboard:activeLogs.columns.status')}
+                                    </th>
+                                    <th className="pb-3 sm:pb-4 text-center">
+                                        {t('dashboard:activeLogs.columns.deadline')}
+                                    </th>
+                                    <th className="pb-3 sm:pb-4 text-right pr-4">
+                                        {t('dashboard:activeLogs.columns.tasks')}
+                                    </th>
                                 </>
                             ) : (
                                 <>
-                                    <th className="pb-3 sm:pb-4 pl-2">Tasks</th>
-                                    <th className="pb-3 sm:pb-4 text-center">Assigned</th>
-                                    <th className="pb-3 sm:pb-4 text-center">Match</th>
-                                    <th className="pb-3 sm:pb-4 text-right pr-4">Complexity</th>
+                                    <th className="pb-3 sm:pb-4 pl-2">
+                                        {t('dashboard:activeLogs.columns.tasks')}
+                                    </th>
+                                    <th className="pb-3 sm:pb-4 text-center">
+                                        {t('dashboard:activeLogs.columns.assigned')}
+                                    </th>
+                                    <th className="pb-3 sm:pb-4 text-center">
+                                        {t('dashboard:activeLogs.columns.match')}
+                                    </th>
+                                    <th className="pb-3 sm:pb-4 text-right pr-4">
+                                        {t('dashboard:activeLogs.columns.complexity')}
+                                    </th>
                                 </>
                             )}
                         </tr>
@@ -70,7 +89,7 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                                         </td>
                                         <td className="py-3 sm:py-5 text-center">
                                             <span className="text-[9px] sm:text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-1 rounded-full font-black uppercase">
-                                                Active
+                                                {t('dashboard:activeLogs.activeBadge')}
                                             </span>
                                         </td>
                                         <td className="py-3 sm:py-5 text-center">
@@ -91,15 +110,15 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                                         colSpan="4"
                                         className="py-10 sm:py-20 text-center text-slate-600 italic text-xs"
                                     >
-                                        No active deployments.
+                                        {t('dashboard:activeLogs.noSprints')}
                                     </td>
                                 </tr>
                             )
-                        ) : tasks?.filter((t) => !t.is_completed).length > 0 ? (
+                        ) : tasks?.filter((task) => !task.is_completed).length > 0 ? (
                             tasks
-                                .filter((t) => !t.is_completed)
-                                .map((t, i) => {
-                                    const match = Math.max(10, 100 - t.complexity_level * 5);
+                                .filter((task) => !task.is_completed)
+                                .map((task, i) => {
+                                    const match = Math.max(10, 100 - task.complexity_level * 5);
                                     return (
                                         <tr
                                             key={i}
@@ -109,19 +128,19 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                                                 <div className="flex flex-col max-w-[120px] sm:max-w-[200px]">
                                                     <span
                                                         className="text-xs sm:text-sm font-bold truncate text-slate-200 group-hover:text-purple-400"
-                                                        title={t.title}
+                                                        title={task.title}
                                                     >
-                                                        {t.title}
+                                                        {task.title}
                                                     </span>
 
                                                     {/* 🌟 DETERMİNİSTİK SEÇİM VE MOR TAG TASARIMI BURASI */}
                                                     <div className="flex flex-wrap gap-1 mt-1">
                                                         {(() => {
                                                             const skills =
-                                                                t.required_skills ||
-                                                                t.requiredSkills ||
+                                                                task.required_skills ||
+                                                                task.requiredSkills ||
                                                                 [];
-                                                            const badges = t.badges || [];
+                                                            const badges = task.badges || [];
                                                             let pool = [];
 
                                                             if (skills.length > 0) {
@@ -133,7 +152,9 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                                                             if (pool.length === 0) {
                                                                 return (
                                                                     <span className="text-[8px] sm:text-[9px] text-slate-500 font-bold uppercase truncate">
-                                                                        GENERAL PROTOCOL
+                                                                        {t(
+                                                                            'dashboard:activeLogs.generalProtocol',
+                                                                        )}
                                                                     </span>
                                                                 );
                                                             }
@@ -166,7 +187,7 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                                             </td>
                                             <td className="py-3 sm:py-5 text-center">
                                                 <div className="flex justify-center -space-x-1.5 sm:-space-x-2">
-                                                    {t.users?.slice(0, 3).map((u, ui) => (
+                                                    {task.users?.slice(0, 3).map((u, ui) => (
                                                         <img
                                                             key={ui}
                                                             src={
@@ -190,13 +211,13 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                                             <td className="py-3 sm:py-5 text-right pr-4">
                                                 <div className="flex items-center justify-end gap-2 sm:gap-3">
                                                     <span className="text-white text-[10px] sm:text-xs font-black font-mono">
-                                                        {t.complexity_level}
+                                                        {task.complexity_level}
                                                     </span>
                                                     <div className="w-12 sm:w-20 h-1 sm:h-1.5 bg-white/5 rounded-full overflow-hidden shadow-inner">
                                                         <div
-                                                            className={`h-full transition-all duration-1000 ${t.complexity_level > 7 ? 'bg-red-500' : 'bg-purple-500'}`}
+                                                            className={`h-full transition-all duration-1000 ${task.complexity_level > 7 ? 'bg-red-500' : 'bg-purple-500'}`}
                                                             style={{
-                                                                width: `${t.complexity_level * 10}%`,
+                                                                width: `${task.complexity_level * 10}%`,
                                                             }}
                                                         ></div>
                                                     </div>
@@ -211,7 +232,7 @@ export default function ActiveLogsPanel({ activeTab, onTabChange, sprints, tasks
                                     colSpan="4"
                                     className="py-10 sm:py-20 text-center text-slate-600 italic text-xs"
                                 >
-                                    No active tasks.
+                                    {t('dashboard:activeLogs.noTasks')}
                                 </td>
                             </tr>
                         )}

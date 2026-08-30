@@ -1,0 +1,67 @@
+{
+    "page": {
+        "title": "AI Insights"
+    },
+    "matcher": {
+        "heading": "🧠 Predictive Matcher",
+        "description": "Choose a project task and let our AI analyze the required skills to recommend the best-suited team members from your talent pool. Just describe the task, and watch the magic happen!",
+        "error": "An error occurred while communicating with the AI engine."
+    },
+    "form": {
+        "taskLabel": "Task",
+        "freeTextOption": "Free text only (no task context)",
+        "sentToEngine": "Sent to the engine:",
+        "complexityBadge": "complexity {{level}}",
+        "noCuratedSkills": "no curated skill requirements",
+        "descriptionPlaceholder": "Example: Develop a responsive web application using React and Node.js...",
+        "submitIdle": "🎯 Find Best Match",
+        "submitLoading": "Analyzing..."
+    },
+    "results": {
+        "heading": "Match Results:",
+        "totalCandidates": "Total Candidates: {{count}}",
+        "fitIndexNote": "Fit index: how much of what the task asks for this person has, how deep, and how current. Not a probability of success.",
+        "pickTaskHint": "Pick a task above to assign someone straight from these results.",
+        "matchLabel": "Match",
+        "missingSkillTitle": "Required by the task, not on this profile",
+        "assign": "Assign",
+        "assigning": "Assigning...",
+        "assigned": "✓ Assigned",
+        "assignmentFailed": "Assignment failed.",
+        "alreadyAssignedTitle": "Already assigned to this task",
+        "assignActionTitle": "Assign this person to the selected task",
+        "components": {
+            "coverage": "Coverage {{value}}",
+            "coverageTitle": "Share of the task's required skills this person has",
+            "level": "Level {{value}}",
+            "levelTitle": "How their level compares with the level the task asks for",
+            "fresh": "Fresh {{value}}",
+            "freshTitle": "How far the matched skills are from expiring",
+            "text": "Text {{value}}",
+            "textTitle": "Text similarity between task and profile - a tie-breaker only"
+        },
+        "pagination": {
+            "page": "Page {{current}} / {{total}}"
+        }
+    },
+    "optimizationMatrix": {
+        "heading": "Talent Optimization Matrix",
+        "columns": {
+            "employee": "Employee",
+            "skillSet": "Skill Set",
+            "performanceIndex": "Performance Index",
+            "growthPotential": "Growth Potential"
+        },
+        "skillGain": "{{value}} Skill Gain"
+    },
+    "projectInsights": {
+        "heading": "Project Insights",
+        "columns": {
+            "taskName": "Task Name",
+            "complexity": "Complexity",
+            "assignmentReason": "Assignment Reason",
+            "successConfidence": "Success Confidence"
+        },
+        "calculatedRisk": "Calculated Risk"
+    }
+}

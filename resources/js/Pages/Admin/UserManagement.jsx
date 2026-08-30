@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 import SidebarHeader from '@/Layouts/SidebarHeaderLayout';
 import RegisterUserForm from './Partials/RegisterUserForm';
 import ManageSkillsCard from './Partials/ManageSkillsCard';
@@ -16,6 +17,7 @@ export default function UserManagement({
     allSkills = [],
     passwordReset = null,
 }) {
+    const { t } = useTranslation();
     const [editingUser, setEditingUser] = useState(null);
     const [selectedBadges, setSelectedBadges] = useState([]);
     const [editingUserSkills, setEditingUserSkills] = useState(null);
@@ -70,7 +72,7 @@ export default function UserManagement({
 
     const handleAction = (callback) => {
         if (isObserver) {
-            alert('🚫 SYSTEM DENIED: Observer Mode Active.');
+            alert(t('admin:observer.denied'));
             return;
         }
         callback();
@@ -82,7 +84,7 @@ export default function UserManagement({
             postUser(route('admin.users.store'), {
                 onSuccess: () => {
                     resetUser();
-                    alert('User created! 🚀');
+                    alert(t('admin:notices.userCreated'));
                 },
             });
         });
@@ -94,7 +96,7 @@ export default function UserManagement({
             postBadge(route('admin.badges.store'), {
                 onSuccess: () => {
                     resetBadge();
-                    alert('Badge created! 🏆');
+                    alert(t('admin:notices.badgeCreated'));
                 },
             });
         });
@@ -106,7 +108,7 @@ export default function UserManagement({
             postSkill(route('admin.skills.store'), {
                 onSuccess: () => {
                     resetSkill();
-                    alert('Skill created! 🎯');
+                    alert(t('admin:notices.skillCreated'));
                 },
             });
         });
@@ -114,13 +116,15 @@ export default function UserManagement({
 
     const handleDeleteBadge = (badgeId) => {
         handleAction(() => {
-            if (confirm('Delete badge?')) router.delete(route('admin.badges.destroy', badgeId));
+            if (confirm(t('admin:confirm.deleteBadge')))
+                router.delete(route('admin.badges.destroy', badgeId));
         });
     };
 
     const handleDeleteSkill = (skillId) => {
         handleAction(() => {
-            if (confirm('Delete skill?')) router.delete(route('admin.skills.destroy', skillId));
+            if (confirm(t('admin:confirm.deleteSkill')))
+                router.delete(route('admin.skills.destroy', skillId));
         });
     };
 
@@ -132,7 +136,8 @@ export default function UserManagement({
 
     const handleDelete = (userId) => {
         handleAction(() => {
-            if (confirm('Delete user?')) router.delete(route('admin.users.destroy', userId));
+            if (confirm(t('admin:confirm.deleteUser')))
+                router.delete(route('admin.users.destroy', userId));
         });
     };
 
@@ -141,11 +146,7 @@ export default function UserManagement({
             // The old password stops working the moment this request lands, so
             // the confirmation names the consequence rather than asking "are
             // you sure?" about an unnamed action.
-            if (
-                confirm(
-                    `Reset the password for ${user.name}?\n\nTheir current password stops working immediately and every device they are signed in on is logged out. You will be shown a temporary password once.`,
-                )
-            ) {
+            if (confirm(t('admin:confirm.resetPassword', { name: user.name }))) {
                 router.post(route('admin.users.password', user.id), {}, { preserveScroll: true });
             }
         });
@@ -226,8 +227,8 @@ export default function UserManagement({
     };
 
     return (
-        <SidebarHeader auth={auth} pageTitle="Management">
-            <Head title="Admin Panel" />
+        <SidebarHeader auth={auth} pageTitle={t('admin:page.title')}>
+            <Head title={t('admin:page.headTitle')} />
 
             <div className="flex flex-col gap-6 pb-20 px-2 sm:px-0">
                 {/* 🛡️ OBSERVER ALERT */}
@@ -235,7 +236,7 @@ export default function UserManagement({
                     <div className="bg-blue-500/10 border border-blue-500/30 p-4 rounded-2xl flex items-center gap-3 text-blue-400">
                         <span className="text-xl">🛡️</span>
                         <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest">
-                            Observer Mode: Read-Only Access.
+                            {t('admin:observer.banner')}
                         </span>
                     </div>
                 )}

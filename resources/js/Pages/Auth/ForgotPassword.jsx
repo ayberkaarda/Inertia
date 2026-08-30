@@ -1,6 +1,8 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 export default function ForgotPassword({ status }) {
+    const { t } = useTranslation();
     const { data, setData, post, processing, errors } = useForm({
         email: '',
     });
@@ -12,7 +14,7 @@ export default function ForgotPassword({ status }) {
 
     return (
         <>
-            <Head title="Forgot Password" />
+            <Head title={t('auth:forgotPassword.title')} />
 
             <div className="min-h-screen bg-[#0f0822] flex flex-col items-center justify-center relative overflow-hidden font-sans">
                 {/* Arka Plan Neon Efektleri */}
@@ -24,7 +26,7 @@ export default function ForgotPassword({ status }) {
                     <Link href="/" className="mb-8 flex justify-center group">
                         <img
                             src="/images/logo.png"
-                            alt="Inertia Logo"
+                            alt={t('auth:forgotPassword.logoAlt')}
                             className="w-32 md:w-40 h-auto object-contain mix-blend-screen brightness-[1.3] drop-shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-transform duration-500 group-hover:scale-110"
                         />
                     </Link>
@@ -34,11 +36,10 @@ export default function ForgotPassword({ status }) {
                         {/* Başlık ve Açıklama */}
                         <div className="mb-6 text-center">
                             <h2 className="text-xl font-black text-white tracking-tight mb-3">
-                                System Recovery
+                                {t('auth:forgotPassword.heading')}
                             </h2>
                             <p className="text-sm text-slate-400 leading-relaxed">
-                                Forgot your password? No problem. Enter your email address and we’ll
-                                send you a secure link to set a new one.
+                                {t('auth:forgotPassword.description')}
                             </p>
                         </div>
 
@@ -53,7 +54,7 @@ export default function ForgotPassword({ status }) {
                             {/* Email Alanı */}
                             <div>
                                 <label className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2 block">
-                                    Email Address
+                                    {t('auth:forgotPassword.emailLabel')}
                                 </label>
                                 <input
                                     id="email"
@@ -79,7 +80,9 @@ export default function ForgotPassword({ status }) {
                                     disabled={processing}
                                     className={`w-full bg-purple-600/80 hover:bg-purple-500 px-8 py-3.5 rounded-xl font-black tracking-widest uppercase text-white shadow-[0_0_15px_rgba(147,51,234,0.4)] hover:shadow-[0_0_25px_rgba(147,51,234,0.6)] transition-all flex justify-center items-center ${processing ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 >
-                                    {processing ? 'Transmitting...' : 'Send Reset Link'}
+                                    {processing
+                                        ? t('auth:forgotPassword.transmitting')
+                                        : t('auth:forgotPassword.sendResetLink')}
                                 </button>
 
                                 <div className="text-center">
@@ -87,7 +90,7 @@ export default function ForgotPassword({ status }) {
                                         href={route('login')}
                                         className="text-xs font-bold text-slate-500 hover:text-emerald-400 transition-colors uppercase tracking-wider"
                                     >
-                                        &larr; Back to Login
+                                        &larr; {t('auth:forgotPassword.backToLogin')}
                                     </Link>
                                 </div>
                             </div>

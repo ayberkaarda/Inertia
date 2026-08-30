@@ -1,0 +1,72 @@
+{
+    "page": {
+        "title": "Gösterge Paneli",
+        "headTitle": "Inertia Gösterge Paneli"
+    },
+    "stats": {
+        "matchRate": "Eşleşme Oranı",
+        "activeSprints": "Aktif Sprintler",
+        "bottleneckAlerts": "Darboğaz Uyarıları",
+        "skillBalance": "Yetenek Dengesi"
+    },
+    "synergyGauge": {
+        "title": "Takım Sinerjisi",
+        "subtitle": "Tüm projelerden",
+        "status": {
+            "optimal": "Optimal ⚡",
+            "average": "Ortalama ",
+            "critical": "Kritik ⚠️"
+        }
+    },
+    "suggestion": {
+        "title": "Akıllı Öneri",
+        "neuralMatch": "Nöral Eşleşme: \"{{title}}\" görevi mevcut yetenek setiniz için optimaldir.",
+        "scanning": "Nöral aktivite taranıyor..."
+    },
+    "activeLogs": {
+        "title": "Aktif Kayıtlar",
+        "tabs": {
+            "sprints": "SPRINTLER",
+            "tasks": "GÖREVLER"
+        },
+        "columns": {
+            "sprint": "Aktif Sprint",
+            "status": "Durum",
+            "deadline": "Son Tarih",
+            "tasks": "Görevler",
+            "assigned": "Atanan",
+            "match": "Eşleşme",
+            "complexity": "Karmaşıklık"
+        },
+        "activeBadge": "Aktif",
+        "generalProtocol": "GENEL PROTOKOL",
+        "noSprints": "Aktif dağıtım yok.",
+        "noTasks": "Aktif görev yok."
+    },
+    "bottleneckAlertPanel": {
+        "header": {
+            "systemStatus": "Sistem Durumu",
+            "resourceAlerts": "Kaynak Uyarıları"
+        },
+        "status": {
+            "clear": "Temiz",
+            "stable": "Kararlı",
+            "critical": "Kritik"
+        },
+        "messages": {
+            "clearPrefix": "Nöral yollar",
+            "clearSuffix": ". Tüm kaynaklar en yüksek verimlilikte çalışıyor.",
+            "detectedPrefix": "Tespit edildi:",
+            "minorSuffix": "ufak sürtünme noktası. Risk:",
+            "complexSuffix": "karmaşıklık darboğazı. Risk:"
+        }
+    },
+    "efficiencyChart": {
+        "title": "Verimlilik Takibi",
+        "subtitle": "Tahmini hacim · ölçülen saatler takip edilmiyor",
+        "legend": {
+            "estimated": "Tahmini",
+            "completed": "Tamamlanan"
+        }
+    }
+}

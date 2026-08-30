@@ -1,0 +1,91 @@
+{
+    "page": {
+        "title": "Sprintler",
+        "headTitle": "Aktif Sprintler"
+    },
+    "header": {
+        "title": "Sprint Görev Panosu",
+        "statusActive": "🟢 Neural Link Aktif",
+        "cancelCreate": "✖ İptal",
+        "createSprint": "➕ Sprint Oluştur"
+    },
+    "createForm": {
+        "nameLabel": "Sprint adı",
+        "namePlaceholder": "Proje X...",
+        "deadlineLabel": "Bitiş Tarihi",
+        "startDateLabel": "Başlangıç Tarihi",
+        "startDateHint": "Boş bırakılırsa bugünün tarihi kullanılır.",
+        "techStackLabel": "Teknoloji Yığını (Rozetler)",
+        "coreSkillsLabel": "Temel Yetenekler",
+        "submit": "Görevi Başlat"
+    },
+    "editForm": {
+        "title": "Sprint Planını Düzenle",
+        "nameLabel": "Sprint Adı",
+        "deadlineLabel": "Bitiş Tarihi",
+        "techStackLabel": "Teknoloji Yığını",
+        "coreSkillsLabel": "Temel Yetenekler",
+        "cancel": "✖ İptal",
+        "save": "💾 Planı Kaydet"
+    },
+    "card": {
+        "expiredLabel": "⌛ SÜRESİ DOLDU",
+        "deadlineLabel": "📅 SON TARİH",
+        "vault": "Kasa",
+        "vaultOpenTitle": "Aktif Kasayı Aç",
+        "vaultLockedTitle": "Bu kasanın kilidini açmak için bir göreve katılmalısınız.",
+        "locked": "Kilitli",
+        "archiveAvailableTitle": "Arşiv görünümü kullanılabilir. Kasa yeni yüklemelere kapalı.",
+        "archiveMemberOnlyTitle": "Bu arşivi görüntülemek için üye olmalısınız.",
+        "statusToggleTitle": "Durumu değiştirmek veya canlandırmak için tıklayın",
+        "statusToggleDisabledTitle": "Durumu yalnızca yöneticiler değiştirebilir"
+    },
+    "board": {
+        "columns": {
+            "todo": "Yapılacak",
+            "inProgress": "Devam Ediyor",
+            "done": "Bitti"
+        },
+        "noMissionsAssigned": "Atanmış görev yok",
+        "empty": "Boş"
+    },
+    "task": {
+        "completeEnabledTitle": "Bu görevi tamamlandı olarak işaretle",
+        "completeDisabledTitle": "Bu görevi yalnızca atanmış üyeler tamamlayabilir",
+        "completed": "Tamamlandı",
+        "sprintLocked": "Sprint Kilitli",
+        "complexity": "{{level}}★KARMAŞIKLIK",
+        "moveDisabledTitle": "Bu görevi yalnızca atanmış üyeler taşıyabilir",
+        "moveToInProgressTitle": "Bu görevi devam ediyor durumuna taşı",
+        "moveBackToTodoTitle": "Bu görevi yapılacak durumuna geri taşı",
+        "start": "BAŞLAT",
+        "backToDo": "GERİ AL",
+        "join": "KATIL"
+    },
+    "taskForm": {
+        "titlePlaceholder": "Görev ekle...",
+        "add": "EKLE"
+    },
+    "editTaskForm": {
+        "title": "Görev Çekirdeğini Düzenle",
+        "requiredSkillsLabel": "Gereken Yetenekler",
+        "addSkillTitle": "Gereken bir yetenek ekle",
+        "addSkill": "+ Yetenek",
+        "noSkillsDefined": "Henüz tanımlı yetenek yok.",
+        "noSkillRequirements": "Yetenek gereksinimi yok — her aday yeterlilikte aynı puanı alır.",
+        "requiredSkillAria": "Gereken yetenek",
+        "minLevelAria": "Asgari gereken seviye",
+        "minLevelTitle": "Bu görevin istediği asgari yeterlilik seviyesi",
+        "removeSkillTitle": "Bu yetenek gereksinimini kaldır",
+        "levelLabel": "Seviye:",
+        "save": "💾 Kaydet"
+    },
+    "confirm": {
+        "deleteSprint": "Bu Sprint'i İÇİNDEKİ GÖREVLERLE BİRLİKTE silmek istediğinize emin misiniz?",
+        "changeStatus": "Sprint durumunu '{{status}}' olarak değiştirmek istiyor musunuz?",
+        "completeSprint": "Sprint'i tamamlamak içindeki tüm görevleri kilitler. Devam edilsin mi?",
+        "reviveSprint": "Bu süresi dolmuş sprinti tekrar AKTİF (Active) hale getirmek istediğinize emin misiniz?",
+        "completeTask": "Görev \"{{title}}\" tamamlandı olarak işaretlensin mi?",
+        "deleteTask": "Bu görevi silmek istediğinize emin misiniz?"
+    }
+}

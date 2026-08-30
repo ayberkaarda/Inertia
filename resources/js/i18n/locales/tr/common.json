@@ -1,0 +1,14 @@
+{
+    "actions": {
+        "save": "Kaydet",
+        "cancel": "İptal",
+        "delete": "Sil",
+        "send": "Gönder",
+        "confirm": "Onayla"
+    },
+    "language": {
+        "label": "Dil",
+        "en": "English",
+        "tr": "Türkçe"
+    }
+}

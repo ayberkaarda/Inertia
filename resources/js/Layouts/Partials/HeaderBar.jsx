@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import LanguageSwitcher from '@/Components/LanguageSwitcher';
 import SearchBar from './SearchBar';
 import NotificationsDropdown from './NotificationsDropdown';
 
@@ -65,6 +66,8 @@ export default function HeaderBar({
                 />
 
                 <div className="flex gap-2 sm:gap-4 text-sm sm:text-lg items-center sm:ml-2 border-l border-white/10 pl-2 sm:pl-6">
+                    <LanguageSwitcher />
+
                     <Link
                         href={route('profile.edit')}
                         className="hover:scale-110 transition-transform text-white hidden sm:block"

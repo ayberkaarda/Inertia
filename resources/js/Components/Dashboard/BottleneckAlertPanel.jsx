@@ -1,4 +1,7 @@
+import { useTranslation } from 'react-i18next';
+
 export default function BottleneckAlertPanel({ bottleneckAlerts }) {
+    const { t } = useTranslation();
     return (
         /* Bottleneck Alert */
         <div
@@ -22,26 +25,38 @@ export default function BottleneckAlertPanel({ bottleneckAlerts }) {
                 <span
                     className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${bottleneckAlerts === 0 ? 'bg-emerald-500' : 'bg-current animate-ping'}`}
                 ></span>{' '}
-                {bottleneckAlerts === 0 ? 'System Status' : 'Resource Alerts'}
+                {bottleneckAlerts === 0
+                    ? t('dashboard:bottleneckAlertPanel.header.systemStatus')
+                    : t('dashboard:bottleneckAlertPanel.header.resourceAlerts')}
             </div>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed font-medium">
                 {bottleneckAlerts === 0 ? (
                     <>
-                        Neural pathways are{' '}
-                        <span className="text-emerald-400 font-bold">Clear</span>. All resources are
-                        operating at peak efficiency.
+                        {t('dashboard:bottleneckAlertPanel.messages.clearPrefix')}{' '}
+                        <span className="text-emerald-400 font-bold">
+                            {t('dashboard:bottleneckAlertPanel.status.clear')}
+                        </span>
+                        {t('dashboard:bottleneckAlertPanel.messages.clearSuffix')}
                     </>
                 ) : bottleneckAlerts <= 2 ? (
                     <>
-                        Detected <span className="text-white font-bold">{bottleneckAlerts}</span>{' '}
-                        minor friction points. Risk:{' '}
-                        <span className="text-amber-400 font-bold">Stable</span>.
+                        {t('dashboard:bottleneckAlertPanel.messages.detectedPrefix')}{' '}
+                        <span className="text-white font-bold">{bottleneckAlerts}</span>{' '}
+                        {t('dashboard:bottleneckAlertPanel.messages.minorSuffix')}{' '}
+                        <span className="text-amber-400 font-bold">
+                            {t('dashboard:bottleneckAlertPanel.status.stable')}
+                        </span>
+                        .
                     </>
                 ) : (
                     <>
-                        Detected <span className="text-white font-bold">{bottleneckAlerts}</span>{' '}
-                        complexity bottlenecks. Risk:{' '}
-                        <span className="text-red-400 font-bold">Critical</span>.
+                        {t('dashboard:bottleneckAlertPanel.messages.detectedPrefix')}{' '}
+                        <span className="text-white font-bold">{bottleneckAlerts}</span>{' '}
+                        {t('dashboard:bottleneckAlertPanel.messages.complexSuffix')}{' '}
+                        <span className="text-red-400 font-bold">
+                            {t('dashboard:bottleneckAlertPanel.status.critical')}
+                        </span>
+                        .
                     </>
                 )}
             </p>

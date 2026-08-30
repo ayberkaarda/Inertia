@@ -1,10 +1,13 @@
+import { useTranslation } from 'react-i18next';
+
 export default function ProjectInsightsTable({ dbProjects }) {
+    const { t } = useTranslation();
     return (
         // 📌 Projects Insights (Gerçek Veri)
         <div className="bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col relative overflow-hidden">
             <div className="flex justify-between items-center mb-4 sm:mb-6 relative z-10">
                 <h3 className="text-white font-black text-base sm:text-lg tracking-tight uppercase">
-                    Project Insights
+                    {t('aiInsights:projectInsights.heading')}
                 </h3>
                 <span className="text-slate-500 cursor-pointer hover:text-white text-lg sm:text-xl">
                     ⋮
@@ -15,10 +18,18 @@ export default function ProjectInsightsTable({ dbProjects }) {
                 <table className="w-full text-left border-collapse min-w-[500px] sm:min-w-full">
                     <thead>
                         <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/10">
-                            <th className="pb-2 sm:pb-3 pl-2 w-1/4">Task Name</th>
-                            <th className="pb-2 sm:pb-3 w-1/4 text-center">Complexity</th>
-                            <th className="pb-2 sm:pb-3 w-1/4 text-center">Assignment Reason</th>
-                            <th className="pb-2 sm:pb-3 w-1/4">Success Confidence</th>
+                            <th className="pb-2 sm:pb-3 pl-2 w-1/4">
+                                {t('aiInsights:projectInsights.columns.taskName')}
+                            </th>
+                            <th className="pb-2 sm:pb-3 w-1/4 text-center">
+                                {t('aiInsights:projectInsights.columns.complexity')}
+                            </th>
+                            <th className="pb-2 sm:pb-3 w-1/4 text-center">
+                                {t('aiInsights:projectInsights.columns.assignmentReason')}
+                            </th>
+                            <th className="pb-2 sm:pb-3 w-1/4">
+                                {t('aiInsights:projectInsights.columns.successConfidence')}
+                            </th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
@@ -48,7 +59,7 @@ export default function ProjectInsightsTable({ dbProjects }) {
                                                 %{task.confidence}
                                             </span>
                                             <span className="text-[7px] sm:text-[8px] text-slate-500 font-bold uppercase tracking-widest">
-                                                Calculated Risk
+                                                {t('aiInsights:projectInsights.calculatedRisk')}
                                             </span>
                                         </div>
                                         <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">

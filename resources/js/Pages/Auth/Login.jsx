@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 export default function Login({ status, canResetPassword }) {
+    const { t } = useTranslation();
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -17,7 +19,7 @@ export default function Login({ status, canResetPassword }) {
 
     return (
         <>
-            <Head title="Login Page" />
+            <Head title={t('auth:login.title')} />
 
             <div className="min-h-screen bg-[#0f0822] flex flex-col items-center justify-center relative overflow-hidden font-sans">
                 {/* Arka Plan Neon Efektleri */}
@@ -29,7 +31,7 @@ export default function Login({ status, canResetPassword }) {
                     <Link href="/" className="mb-8 flex justify-center group">
                         <img
                             src="/images/logo.png"
-                            alt="Platform Logo"
+                            alt={t('auth:login.logoAlt')}
                             className="w-32 md:w-40 h-auto object-contain mix-blend-screen brightness-[1.3] drop-shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-transform duration-500 group-hover:scale-110"
                         />
                     </Link>
@@ -39,10 +41,10 @@ export default function Login({ status, canResetPassword }) {
                         {/* Kutu İçi Başlık */}
                         <div className="mb-8 text-center">
                             <h2 className="text-2xl font-black text-white tracking-tight">
-                                Authorization
+                                {t('auth:login.heading')}
                             </h2>
                             <p className="text-[10px] text-emerald-400 font-mono font-bold tracking-widest mt-2 flex items-center justify-center gap-2">
-                                Login the System
+                                {t('auth:login.subheading')}
                             </p>
                         </div>
 
@@ -57,7 +59,7 @@ export default function Login({ status, canResetPassword }) {
                             {/* Email Alanı */}
                             <div>
                                 <label className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2 block">
-                                    Email Address
+                                    {t('auth:login.emailLabel')}
                                 </label>
                                 <input
                                     id="email"
@@ -80,7 +82,7 @@ export default function Login({ status, canResetPassword }) {
                             {/* Password Alanı */}
                             <div>
                                 <label className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2 block">
-                                    Password
+                                    {t('auth:login.passwordLabel')}
                                 </label>
                                 <input
                                     id="password"
@@ -128,7 +130,7 @@ export default function Login({ status, canResetPassword }) {
                                         )}
                                     </div>
                                     <span className="ml-3 text-xs font-medium text-slate-400 group-hover:text-slate-200 transition-colors">
-                                        Remember me
+                                        {t('auth:login.rememberMe')}
                                     </span>
                                 </label>
 
@@ -137,7 +139,7 @@ export default function Login({ status, canResetPassword }) {
                                         href={route('password.request')}
                                         className="text-xs font-bold text-purple-400 hover:text-emerald-400 transition-colors"
                                     >
-                                        Forgot password?
+                                        {t('auth:login.forgotPassword')}
                                     </Link>
                                 )}
                             </div>
@@ -149,7 +151,9 @@ export default function Login({ status, canResetPassword }) {
                                     disabled={processing}
                                     className={`w-full bg-emerald-600/80 hover:bg-emerald-500 px-8 py-3.5 rounded-xl font-black tracking-widest uppercase text-white shadow-[0_0_15px_rgba(5,150,105,0.4)] hover:shadow-[0_0_25px_rgba(5,150,105,0.6)] transition-all flex justify-center items-center ${processing ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 >
-                                    {processing ? 'Authenticating...' : 'Sign In'}
+                                    {processing
+                                        ? t('auth:login.authenticating')
+                                        : t('auth:login.signIn')}
                                 </button>
                             </div>
                         </form>

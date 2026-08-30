@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 // Üst çubuktaki bildirim zili ve açılır bildirim listesi.
 export default function NotificationsDropdown({
     notifRef,
@@ -9,6 +11,8 @@ export default function NotificationsDropdown({
     getNotifText,
     onClearAll,
 }) {
+    const { t } = useTranslation();
+
     return (
         <div className="relative" ref={notifRef}>
             <div
@@ -25,13 +29,13 @@ export default function NotificationsDropdown({
                 <div className="absolute top-12 sm:top-14 right-0 w-[85vw] max-w-[320px] bg-[#1a0b2e] border border-purple-500/30 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] z-50 overflow-hidden animate-in fade-in slide-in-from-top-2">
                     <div className="px-4 py-3 border-b border-white/5 bg-[#160d33]/50 flex justify-between items-center">
                         <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">
-                            System Logs
+                            {t('layout:notifications.title')}
                         </span>
                         <button
                             onClick={onClearAll}
                             className="text-[9px] font-bold text-purple-400 hover:text-purple-300 uppercase"
                         >
-                            Mark All Read
+                            {t('layout:notifications.markAllRead')}
                         </button>
                     </div>
                     <div className="max-h-[50vh] overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-purple-500/30">
@@ -50,14 +54,15 @@ export default function NotificationsDropdown({
                                             {getNotifText(n.message)}
                                         </p>
                                         <span className="text-[9px] font-bold text-slate-500 uppercase">
-                                            {n.created_at_human || 'now'}
+                                            {n.created_at_human ||
+                                                t('layout:notifications.justNow')}
                                         </span>
                                     </div>
                                 </div>
                             ))
                         ) : (
                             <div className="py-10 text-center text-slate-500 italic text-xs">
-                                No active logs detected.
+                                {t('layout:notifications.empty')}
                             </div>
                         )}
                     </div>

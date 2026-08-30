@@ -1,0 +1,72 @@
+{
+    "page": {
+        "title": "Dashboard",
+        "headTitle": "Inertia Dashboard"
+    },
+    "stats": {
+        "matchRate": "Match Rate",
+        "activeSprints": "Active Sprints",
+        "bottleneckAlerts": "Bottleneck Alerts",
+        "skillBalance": "Skill Balance"
+    },
+    "synergyGauge": {
+        "title": "Team Synergy",
+        "subtitle": "From all projects",
+        "status": {
+            "optimal": "Optimal ⚡",
+            "average": "Average ",
+            "critical": "Critical ⚠️"
+        }
+    },
+    "suggestion": {
+        "title": "Smart Suggestion",
+        "neuralMatch": "Neural Match: \"{{title}}\" task is optimal for your current skill set.",
+        "scanning": "Scanning neural activity..."
+    },
+    "activeLogs": {
+        "title": "Active Logs",
+        "tabs": {
+            "sprints": "SPRINTS",
+            "tasks": "TASKS"
+        },
+        "columns": {
+            "sprint": "Active Sprint",
+            "status": "Status",
+            "deadline": "Deadline",
+            "tasks": "Tasks",
+            "assigned": "Assigned",
+            "match": "Match",
+            "complexity": "Complexity"
+        },
+        "activeBadge": "Active",
+        "generalProtocol": "GENERAL PROTOCOL",
+        "noSprints": "No active deployments.",
+        "noTasks": "No active tasks."
+    },
+    "bottleneckAlertPanel": {
+        "header": {
+            "systemStatus": "System Status",
+            "resourceAlerts": "Resource Alerts"
+        },
+        "status": {
+            "clear": "Clear",
+            "stable": "Stable",
+            "critical": "Critical"
+        },
+        "messages": {
+            "clearPrefix": "Neural pathways are",
+            "clearSuffix": ". All resources are operating at peak efficiency.",
+            "detectedPrefix": "Detected",
+            "minorSuffix": "minor friction points. Risk:",
+            "complexSuffix": "complexity bottlenecks. Risk:"
+        }
+    },
+    "efficiencyChart": {
+        "title": "Efficiency Tracking",
+        "subtitle": "Estimated volume · measured hours not tracked",
+        "legend": {
+            "estimated": "Estimated",
+            "completed": "Completed"
+        }
+    }
+}

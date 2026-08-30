@@ -1,9 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 export default function Welcome({ auth }) {
+    const { t } = useTranslation();
+
     return (
         <>
-            <Head title="Welcome to Inertia" />
+            <Head title={t('welcome:title')} />
 
             <div className="min-h-screen bg-[#0f0822] flex flex-col items-center justify-center relative overflow-hidden font-sans">
                 {/* Arka Plan Neon Efektleri */}
@@ -15,7 +18,7 @@ export default function Welcome({ auth }) {
                     <div className="mb-8 flex justify-center">
                         <img
                             src="/images/logo.png"
-                            alt="Inertia Logo"
+                            alt={t('welcome:logoAlt')}
                             className="w-40 md:w-48 h-auto object-contain mix-blend-screen brightness-[1.3] drop-shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-transform hover:scale-105"
                         />
                     </div>
@@ -23,14 +26,13 @@ export default function Welcome({ auth }) {
                     {/* Başlık */}
                     <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight mb-6 drop-shadow-xl">
                         <span className="text-transparent bg-clip-text bg-linear-to-r from-purple-400 to-emerald-400">
-                            Real Time Workspace
+                            {t('welcome:heading')}
                         </span>
                     </h1>
 
                     {/* Açıklama Metni */}
                     <p className="text-slate-400 text-base md:text-lg mb-12 leading-relaxed font-medium max-w-xl mx-auto">
-                        Use the email address and password provided to you by your administrator to
-                        log in to the system. External registrations are not allowed.
+                        {t('welcome:description')}
                     </p>
 
                     {/* Aksiyon Butonları */}
@@ -40,14 +42,14 @@ export default function Welcome({ auth }) {
                                 href={route('dashboard')}
                                 className="inline-flex items-center justify-center px-10 py-4 text-sm font-black tracking-widest text-white uppercase transition-all duration-300 bg-emerald-600/80 border border-emerald-500/50 rounded-xl hover:bg-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:shadow-[0_0_30px_rgba(16,185,129,0.5)]"
                             >
-                                Enter Workspace &rarr;
+                                {t('welcome:enterWorkspace')} &rarr;
                             </Link>
                         ) : (
                             <Link
                                 href={route('login')}
                                 className="inline-flex items-center justify-center px-10 py-4 text-sm font-black tracking-widest text-white uppercase transition-all duration-300 bg-[#1a0b2e] border border-purple-500/50 rounded-xl hover:bg-purple-600/30 hover:border-purple-400 shadow-[0_0_20px_rgba(147,51,234,0.2)] hover:shadow-[0_0_30px_rgba(147,51,234,0.4)]"
                             >
-                                System Login &rarr;
+                                {t('welcome:systemLogin')} &rarr;
                             </Link>
                         )}
                     </div>

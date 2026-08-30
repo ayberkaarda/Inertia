@@ -1,0 +1,77 @@
+{
+    "page": {
+        "title": "Yönetim",
+        "headTitle": "Yönetici Paneli"
+    },
+    "observer": {
+        "banner": "Gözlemci Modu: Salt Okunur Erişim.",
+        "denied": "🚫 SİSTEM REDDETTİ: Gözlemci Modu Aktif."
+    },
+    "notices": {
+        "userCreated": "Kullanıcı oluşturuldu! 🚀",
+        "badgeCreated": "Rozet oluşturuldu! 🏆",
+        "skillCreated": "Yetenek oluşturuldu! 🎯"
+    },
+    "confirm": {
+        "deleteBadge": "Rozet silinsin mi?",
+        "deleteSkill": "Yetenek silinsin mi?",
+        "deleteUser": "Kullanıcı silinsin mi?",
+        "resetPassword": "{{name}} için parola sıfırlansın mı?\n\nMevcut parolaları hemen geçersiz olur ve oturum açık olan tüm cihazlardan çıkış yapılır. Geçici parola size yalnızca bir kez gösterilecektir."
+    },
+    "registerForm": {
+        "title": "Kullanıcı Kaydet",
+        "nameLabel": "İsim",
+        "namePlaceholder": "Ayberk Arda",
+        "emailLabel": "E-posta",
+        "emailPlaceholder": "arda@test.com",
+        "passwordLabel": "Parola",
+        "passwordPlaceholder": "••••••••",
+        "submit": "Kaydet"
+    },
+    "skillsCard": {
+        "title": "Yetenekleri Yönet",
+        "nameLabel": "Yetenek Adı",
+        "namePlaceholder": "örn. İletişim, Liderlik",
+        "add": "Ekle"
+    },
+    "badgesCard": {
+        "title": "Rozetleri Yönet",
+        "nameLabel": "Rozet Adı",
+        "namePlaceholder": "React",
+        "categoryLabel": "Kategori",
+        "categoryFrontend": "Frontend",
+        "categoryBackend": "Backend",
+        "iconLabel": "İkon",
+        "submit": "Rozet Oluştur"
+    },
+    "userTable": {
+        "title": "Kullanıcı Yönetimi",
+        "columnUser": "Kullanıcı / Kimlik",
+        "columnRole": "Erişim Rolü",
+        "columnActions": "Nöral İşlemler",
+        "roleUser": "Kullanıcı",
+        "roleAdmin": "Yönetici",
+        "roleObserver": "Gözlemci",
+        "badges": "Rozetler",
+        "skills": "Yetenekler",
+        "resetPassword": "Parola Sıfırla"
+    },
+    "temporaryPasswordModal": {
+        "title": "Geçici Anahtar:",
+        "warning": "Yalnızca bir kez gösterilir. Bu pencereyi kapatmak onu yok eder.",
+        "copy": "Kopyala",
+        "copied": "Kopyalandı",
+        "sessionsTerminated": "Bu kullanıcının tüm oturumları sonlandırıldı. Bu anahtarla giriş yapmalarını ve profil sayfasından değiştirmelerini sağlayın.",
+        "done": "Tamam"
+    },
+    "badgeEditorModal": {
+        "title": "Rozetler Senkronize Ediliyor:",
+        "save": "Nöral Bağlantıları Kaydet"
+    },
+    "skillEditorModal": {
+        "title": "Yetenekler Kalibre Ediliyor:",
+        "level": "SV:",
+        "abort": "Vazgeç",
+        "save": "Yetenekleri Yükle"
+    }
+}

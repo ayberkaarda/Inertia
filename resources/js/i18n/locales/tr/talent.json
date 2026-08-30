@@ -1,0 +1,24 @@
+{
+    "page": {
+        "title": "Yetenek Matrisi"
+    },
+    "skillProfile": {
+        "heading": "Yetenek Profili",
+        "badgeFallback": "Yok"
+    },
+    "talentScore": {
+        "heading": "Yetenek Puanı",
+        "tagline": "Kendini Geliştir."
+    },
+    "competency": {
+        "heading": "Yetkinlik Dağılımı",
+        "empty": "Aktif yetkinlik bulunamadı.",
+        "tasksLabel": "Görev: {{count}}"
+    },
+    "learningPath": {
+        "heading": "Öğrenme Yolu ve Gelişim",
+        "latestActivity": "SON ETKİNLİK",
+        "empty": "Yakın zamanda etkinlik tespit edilmedi.",
+        "pastHistory": "GEÇMİŞ"
+    }
+}

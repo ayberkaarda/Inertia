@@ -1,4 +1,7 @@
+import { useTranslation } from 'react-i18next';
+
 export default function PaginationControls({ currentPage, totalPages, onPrevPage, onNextPage }) {
+    const { t } = useTranslation();
     return (
         // 🌟 SAYFALAMA OKLARI
         <div className="flex items-center justify-center gap-4 mt-6 pt-4 border-t border-white/5">
@@ -23,7 +26,10 @@ export default function PaginationControls({ currentPage, totalPages, onPrevPage
             </button>
 
             <span className="text-[10px] sm:text-xs text-purple-300 font-black uppercase tracking-widest bg-[#0d0722]/80 px-4 py-1.5 rounded-xl border border-purple-500/20 shadow-[0_0_10px_rgba(168,85,247,0.1)]">
-                Page {currentPage} / {totalPages}
+                {t('aiInsights:results.pagination.page', {
+                    current: currentPage,
+                    total: totalPages,
+                })}
             </span>
 
             <button

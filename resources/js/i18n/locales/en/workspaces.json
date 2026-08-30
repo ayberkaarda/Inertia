@@ -1,0 +1,21 @@
+{
+    "page": {
+        "title": "Workspaces"
+    },
+    "sprints": {
+        "heading": "Active Sprints",
+        "columns": {
+            "name": "Sprint Name",
+            "balance": "Complexity Balance",
+            "complexity": "Complexity"
+        }
+    },
+    "authors": {
+        "heading": "Authors Table",
+        "columns": {
+            "profile": "Profile",
+            "topSkill": "Top Skill",
+            "workload": "Workload"
+        }
+    }
+}

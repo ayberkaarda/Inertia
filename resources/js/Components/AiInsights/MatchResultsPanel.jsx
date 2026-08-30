@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import MatchResultCard from '@/Components/AiInsights/MatchResultCard';
 import PaginationControls from '@/Components/AiInsights/PaginationControls';
 
@@ -15,14 +16,15 @@ export default function MatchResultsPanel({
     onNextPage,
     onPrevPage,
 }) {
+    const { t } = useTranslation();
     return (
         <div className="mt-6 space-y-4 relative z-10 border-t border-white/10 pt-4 animate-fadeIn">
             <div className="flex justify-between items-center mb-2">
                 <h4 className="text-xs sm:text-sm font-black text-purple-400 uppercase tracking-wider">
-                    Match Results:
+                    {t('aiInsights:results.heading')}
                 </h4>
                 <span className="text-[10px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider bg-[#0d0722]/50 px-3 py-1 rounded-lg border border-purple-500/10">
-                    Total Candidates: {aiResults.length}
+                    {t('aiInsights:results.totalCandidates', { count: aiResults.length })}
                 </span>
             </div>
 
@@ -31,8 +33,7 @@ export default function MatchResultsPanel({
                 olasiligina kalibre edilmis degil (docs/MATCHING.md,
                 "Calibration"). Arayuzun bunu ima etmemesi gerekir. */}
             <p className="text-[10px] sm:text-xs text-slate-500 mb-2">
-                Fit index: how much of what the task asks for this person has, how deep, and how
-                current. Not a probability of success.
+                {t('aiInsights:results.fitIndexNote')}
             </p>
 
             {/* Dugmenin NEDEN olmadigini soyleyen tek satir.
@@ -42,7 +43,7 @@ export default function MatchResultsPanel({
                 gerekiyor. */}
             {canAssign && !selectedCard && (
                 <p className="text-[10px] sm:text-xs text-amber-400/80 mb-2">
-                    Pick a task above to assign someone straight from these results.
+                    {t('aiInsights:results.pickTaskHint')}
                 </p>
             )}
 

@@ -1,0 +1,44 @@
+{
+    "page": {
+        "defaultTitle": "Platform"
+    },
+    "nav": {
+        "logoAlt": "Logo",
+        "dashboard": "Gösterge Paneli",
+        "aiInsights": "Yapay Zeka İçgörüleri",
+        "workspaces": "Çalışma Alanları",
+        "talentMatrix": "Yetenek Matrisi",
+        "dropbox": "Dropbox",
+        "accountSection": "Hesap",
+        "profile": "Profil",
+        "inbox": "Gelen Kutusu",
+        "signOut": "Çıkış Yap"
+    },
+    "search": {
+        "placeholder": "Ara...",
+        "noResults": "\"{{query}}\" için sonuç bulunamadı",
+        "groups": {
+            "pages": "Sayfalar",
+            "users": "Kullanıcılar",
+            "tasks": "Görevler",
+            "sprints": "Sprintler"
+        },
+        "taskLevel": "Sv {{level}}"
+    },
+    "pages": {
+        "dashboard": "Gösterge Paneli",
+        "activeSprints": "Aktif Sprintler",
+        "workspaces": "Çalışma Alanları",
+        "aiInsights": "Yapay Zeka İçgörüleri",
+        "talentMatrix": "Yetenek Matrisi",
+        "dropboxVault": "Dropbox Kasası",
+        "profileSettings": "Profil Ayarları",
+        "inbox": "Gelen Kutusu"
+    },
+    "notifications": {
+        "title": "Sistem Kayıtları",
+        "markAllRead": "Tümünü Okundu İşaretle",
+        "empty": "Aktif kayıt bulunamadı.",
+        "justNow": "şimdi"
+    }
+}

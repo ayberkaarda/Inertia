@@ -1,5 +1,6 @@
 import EditTaskForm from './EditTaskForm';
 import { moveTitle, taskStatus } from './boardHelpers';
+import { useTranslation } from 'react-i18next';
 
 export default function TaskCard({
     task,
@@ -10,6 +11,7 @@ export default function TaskCard({
     taskEditor,
     taskActions,
 }) {
+    const { t } = useTranslation();
     const status = taskStatus(task);
     const isDone = status === 'done';
     const isJoined = task.users?.some((u) => u.id === currentUserId);
@@ -43,8 +45,8 @@ export default function TaskCard({
                             disabled={isLocked || !canComplete}
                             title={
                                 canComplete
-                                    ? 'Mark this mission as completed'
-                                    : 'Only assigned members can complete this task'
+                                    ? t('sprints:task.completeEnabledTitle')
+                                    : t('sprints:task.completeDisabledTitle')
                             }
                             className={`w-4 h-4 sm:w-5 sm:h-5 mt-0.5 rounded-md border flex items-center justify-center transition-colors shrink-0 ${isDone ? 'bg-emerald-500 border-emerald-500 text-[#0f0822]' : 'border-slate-600 hover:border-emerald-500 text-transparent'} ${!canComplete && !isLocked ? 'cursor-not-allowed opacity-50' : ''}`}
                         >
@@ -59,10 +61,12 @@ export default function TaskCard({
                             </span>
                             <span className="text-[7px] sm:text-[8px] text-slate-500 font-black uppercase shrink-0 mt-0.5">
                                 {isDone
-                                    ? 'Completed'
+                                    ? t('sprints:task.completed')
                                     : isSprintOver
-                                      ? 'Sprint Locked'
-                                      : `${task.complexity_level}★COMPLEXITY`}
+                                      ? t('sprints:task.sprintLocked')
+                                      : t('sprints:task.complexity', {
+                                            level: task.complexity_level,
+                                        })}
                             </span>
                         </div>
                     </div>
@@ -80,10 +84,12 @@ export default function TaskCard({
                                 )
                             }
                             disabled={!canComplete}
-                            title={moveTitle(canComplete, status)}
+                            title={moveTitle(t, canComplete, status)}
                             className={`w-full text-[8px] sm:text-[9px] font-black uppercase tracking-tighter px-1.5 py-1 rounded-sm border transition-colors ${status === 'todo' ? 'text-blue-400 border-blue-500/30 hover:bg-blue-500/20' : 'text-slate-400 border-slate-500/30 hover:bg-slate-500/20'} ${!canComplete ? 'cursor-not-allowed opacity-50' : ''}`}
                         >
-                            {status === 'todo' ? 'START' : 'BACK TO DO'}
+                            {status === 'todo'
+                                ? t('sprints:task.start')
+                                : t('sprints:task.backToDo')}
                         </button>
                     )}
 
@@ -109,7 +115,7 @@ export default function TaskCard({
                                     onClick={() => taskActions.onJoin(task.id)}
                                     className="text-[8px] sm:text-[9px] text-emerald-400 border border-emerald-500/30 px-1.5 py-1 rounded-sm hover:bg-emerald-500/20 font-black uppercase tracking-tighter transition-colors shrink-0"
                                 >
-                                    JOIN
+                                    {t('sprints:task.join')}
                                 </button>
                             )}
                             {(realIsAdmin || task.user_id === currentUserId) && !isLocked && (

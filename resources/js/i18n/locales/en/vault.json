@@ -1,0 +1,29 @@
+{
+    "index": {
+        "pageTitle": "Sprint Dropbox",
+        "accessibleDropboxes": "Accessible Dropboxes",
+        "notAssigned": "You are not assigned to any tasks. You need to join a task to access a Sprint's Dropbox.",
+        "fileCount": "{{count}} FILES",
+        "uploadTo": "Upload to {{name}}",
+        "vaultLeft": {
+            "label": "Vault",
+            "suffix": "left"
+        },
+        "yourShareLeft": {
+            "label": "Your share",
+            "suffix": "left"
+        },
+        "usedOfQuota": "{{used}} / {{quota}} used",
+        "selectFilePrompt": "Click to select a file (Max {{max}})",
+        "uploading": "UPLOADING...",
+        "uploadFile": "UPLOAD FILE",
+        "vaultLocked": "Vault Locked",
+        "vaultLockedDescription": "This sprint has expired. New uploads are disabled.",
+        "vaultArsenal": "Vault Arsenal",
+        "fileTypeFallback": "FILE",
+        "noFiles": "No files have been dropped here yet.",
+        "vaultSelector": "Vault Selector",
+        "vaultSelectorDescription": "Select an accessible Sprint from the menu to open the Dropbox and share resources with your team.",
+        "confirmDelete": "Are you sure you want to delete this file?"
+    }
+}

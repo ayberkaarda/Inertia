@@ -1,0 +1,21 @@
+{
+    "page": {
+        "title": "Çalışma Alanları"
+    },
+    "sprints": {
+        "heading": "Aktif Sprintler",
+        "columns": {
+            "name": "Sprint Adı",
+            "balance": "Zorluk Dengesi",
+            "complexity": "Zorluk"
+        }
+    },
+    "authors": {
+        "heading": "Yazarlar Tablosu",
+        "columns": {
+            "profile": "Profil",
+            "topSkill": "En İyi Yetenek",
+            "workload": "İş Yükü"
+        }
+    }
+}

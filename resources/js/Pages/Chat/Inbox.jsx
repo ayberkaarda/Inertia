@@ -2,14 +2,16 @@ import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import Sidebarheader from '@/Layouts/SidebarHeaderLayout';
 import { formatDateTime, formatRelativeTime } from '@/utils/datetime';
+import { useTranslation } from 'react-i18next';
 
 export default function Inbox({ auth, conversations }) {
+    const { t } = useTranslation();
     // Sunucu ham UTC damgası gönderir; gösterim kullanıcının saat diliminde,
     // tercih yoksa tarayıcınınkinde yapılır.
     const timeZone = auth?.user?.timezone;
     return (
-        <Sidebarheader pageTitle="Inbox">
-            <Head title="Inbox" />
+        <Sidebarheader pageTitle={t('chat:inbox.pageTitle')}>
+            <Head title={t('chat:inbox.pageTitle')} />
 
             {/* 🌟 MOBİL UYUM: mt-6 mobilde mt-2'ye düşürüldü, yatay padding eklendi */}
             <div className="flex flex-col gap-4 sm:gap-6 pb-6 sm:pb-10 max-w-5xl mx-auto mt-2 sm:mt-6 px-1 sm:px-0">
@@ -28,11 +30,11 @@ export default function Inbox({ auth, conversations }) {
                     <div className="p-4 sm:p-6 border-b border-purple-500/20 flex justify-between items-center bg-[#0f0822]/50 relative z-10">
                         <h3 className="text-xs sm:text-sm font-black text-white tracking-widest uppercase flex items-center gap-2 sm:gap-3 drop-shadow-md">
                             <span className="text-purple-500 text-base sm:text-lg">💬</span>
-                            <span className="hidden sm:inline">Chat History</span>
-                            <span className="sm:hidden">Inbox</span>
+                            <span className="hidden sm:inline">{t('chat:inbox.heading')}</span>
+                            <span className="sm:hidden">{t('chat:inbox.pageTitle')}</span>
                         </h3>
                         <span className="text-[9px] sm:text-xs font-bold text-purple-400 bg-purple-500/10 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.2)]">
-                            {conversations.length} active
+                            {t('chat:inbox.activeCount', { count: conversations.length })}
                         </span>
                     </div>
 
@@ -57,10 +59,10 @@ export default function Inbox({ auth, conversations }) {
                                     </svg>
                                 </div>
                                 <p className="text-sm sm:text-base text-slate-300 font-bold tracking-wide">
-                                    No active conversations
+                                    {t('chat:inbox.emptyTitle')}
                                 </p>
                                 <p className="text-xs sm:text-sm text-slate-500 mt-1 sm:mt-2">
-                                    Start a new conversation to get started.
+                                    {t('chat:inbox.emptyDescription')}
                                 </p>
                             </div>
                         ) : (

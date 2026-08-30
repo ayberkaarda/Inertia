@@ -1,0 +1,22 @@
+{
+    "inbox": {
+        "pageTitle": "Gelen Kutusu",
+        "heading": "Sohbet Geçmişi",
+        "activeCount": "{{count}} aktif",
+        "emptyTitle": "Aktif sohbet yok",
+        "emptyDescription": "Başlamak için yeni bir sohbet başlatın."
+    },
+    "room": {
+        "pageTitle": "İletişim: {{name}}",
+        "headTitle": "Sohbet - {{name}}",
+        "profileLink": "Profil",
+        "transport": {
+            "secure": "TLS Güvenli",
+            "insecure": "TLS Yok",
+            "secureTitle": "Gerçek zamanlı bağlantı TLS (wss) üzerinden taşınıyor.",
+            "insecureTitle": "Gerçek zamanlı bağlantı düz metin (ws) üzerinden taşınıyor. Yükseltmek için bu uygulamayı HTTPS üzerinden sunun."
+        },
+        "channelOpened": "[ KANAL AÇILDI ]",
+        "messagePlaceholder": "Yazın..."
+    }
+}

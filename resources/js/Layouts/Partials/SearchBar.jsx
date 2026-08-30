@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 // Üst çubuktaki global arama kutusu ve sonuç dropdown'ı.
 export default function SearchBar({
@@ -13,13 +14,15 @@ export default function SearchBar({
     filteredSprints,
     hasNoResults,
 }) {
+    const { t } = useTranslation();
+
     return (
         <div className="relative" ref={searchRef}>
             <div className="bg-[#0f0822] border border-purple-500/20 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full flex items-center gap-2 transition-all duration-300 focus-within:border-purple-500/60 w-32 sm:w-48 lg:w-64 focus-within:w-48 sm:focus-within:w-64 lg:focus-within:w-96 shadow-inner">
                 <span className="text-slate-400 text-xs sm:text-sm">🔍</span>
                 <input
                     type="text"
-                    placeholder="Search..."
+                    placeholder={t('layout:search.placeholder')}
                     value={searchTerm}
                     onChange={(e) => {
                         setSearchTerm(e.target.value);
@@ -35,14 +38,14 @@ export default function SearchBar({
                     <div className="max-h-[60vh] overflow-y-auto p-3 scrollbar-thin scrollbar-thumb-purple-500/30">
                         {hasNoResults && (
                             <div className="p-4 text-center text-sm text-slate-500 italic">
-                                No results found for "{searchTerm}"
+                                {t('layout:search.noResults', { query: searchTerm })}
                             </div>
                         )}
 
                         {filteredPages.length > 0 && (
                             <div className="mb-3">
                                 <div className="text-[10px] font-black tracking-widest text-slate-500 uppercase px-3 mb-1">
-                                    Pages
+                                    {t('layout:search.groups.pages')}
                                 </div>
                                 {filteredPages.map((page, idx) => (
                                     <Link
@@ -59,7 +62,7 @@ export default function SearchBar({
                         {filteredUsers.length > 0 && (
                             <div className="mb-3">
                                 <div className="text-[10px] font-black tracking-widest text-slate-500 uppercase px-3 mb-1">
-                                    Users
+                                    {t('layout:search.groups.users')}
                                 </div>
                                 {filteredUsers.map((user) => (
                                     <Link
@@ -92,7 +95,7 @@ export default function SearchBar({
                         {filteredTasks.length > 0 && (
                             <div className="mb-3">
                                 <div className="text-[10px] font-black tracking-widest text-slate-500 uppercase px-3 mb-1">
-                                    Tasks
+                                    {t('layout:search.groups.tasks')}
                                 </div>
                                 {filteredTasks.map((task) => (
                                     <Link
@@ -103,7 +106,9 @@ export default function SearchBar({
                                         <span className="text-blue-400">📋</span>
                                         <span className="truncate">{task.title}</span>
                                         <span className="ml-auto text-[10px] bg-white/5 px-2 py-0.5 rounded-full text-slate-400">
-                                            Lvl {task.complexity_level}
+                                            {t('layout:search.taskLevel', {
+                                                level: task.complexity_level,
+                                            })}
                                         </span>
                                     </Link>
                                 ))}
@@ -113,7 +118,7 @@ export default function SearchBar({
                         {filteredSprints.length > 0 && (
                             <div className="mb-1">
                                 <div className="text-[10px] font-black tracking-widest text-slate-500 uppercase px-3 mb-1">
-                                    Sprints
+                                    {t('layout:search.groups.sprints')}
                                 </div>
                                 {filteredSprints.map((sprint) => (
                                     <Link

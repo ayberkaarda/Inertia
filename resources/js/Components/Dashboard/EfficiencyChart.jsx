@@ -7,31 +7,33 @@ import {
     ResponsiveContainer,
     CartesianGrid,
 } from 'recharts';
+import { useTranslation } from 'react-i18next';
 
 export default function EfficiencyChart({ data }) {
+    const { t } = useTranslation();
     return (
         /* Verimlilik Grafiği */
         <div className="lg:col-span-2 bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 min-h-[250px] sm:min-h-[350px] flex flex-col">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6 gap-3 sm:gap-0">
                 <div>
                     <h3 className="text-white font-black text-base sm:text-lg">
-                        Efficiency Tracking
+                        {t('dashboard:efficiencyChart.title')}
                     </h3>
                     <p className="text-slate-500 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
-                        Estimated volume &middot; measured hours not tracked
+                        {t('dashboard:efficiencyChart.subtitle')}
                     </p>
                 </div>
                 <div className="flex gap-3 sm:gap-4">
                     <div className="flex items-center gap-1.5 sm:gap-2">
                         <span className="w-2 h-2 rounded-full bg-purple-500"></span>
                         <span className="text-[8px] sm:text-[9px] text-slate-400 font-bold uppercase">
-                            Estimated
+                            {t('dashboard:efficiencyChart.legend.estimated')}
                         </span>
                     </div>
                     <div className="flex items-center gap-1.5 sm:gap-2">
                         <span className="w-2 h-2 rounded-full bg-pink-500"></span>
                         <span className="text-[8px] sm:text-[9px] text-slate-400 font-bold uppercase">
-                            Completed
+                            {t('dashboard:efficiencyChart.legend.completed')}
                         </span>
                     </div>
                 </div>

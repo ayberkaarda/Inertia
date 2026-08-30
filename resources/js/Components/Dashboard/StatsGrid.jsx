@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 export default function StatsGrid({
     matchRate,
     activeSprints,
@@ -5,19 +7,24 @@ export default function StatsGrid({
     skillBalance,
     onActiveSprintsClick,
 }) {
+    const { t } = useTranslation();
     return (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
             {[
-                { title: 'Match Rate', value: `${matchRate}%`, icon: '⭐' },
+                { title: t('dashboard:stats.matchRate'), value: `${matchRate}%`, icon: '⭐' },
                 {
-                    title: 'Active Sprints',
+                    title: t('dashboard:stats.activeSprints'),
                     value: activeSprints,
                     icon: '🏃',
                     onClick: onActiveSprintsClick,
                     isInteractive: true,
                 },
-                { title: 'Bottleneck Alerts', value: bottleneckAlerts, icon: '⚠️' },
-                { title: 'Skill Balance', value: skillBalance, icon: '📊' },
+                {
+                    title: t('dashboard:stats.bottleneckAlerts'),
+                    value: bottleneckAlerts,
+                    icon: '⚠️',
+                },
+                { title: t('dashboard:stats.skillBalance'), value: skillBalance, icon: '📊' },
             ].map((card, idx) => (
                 <div
                     key={idx}

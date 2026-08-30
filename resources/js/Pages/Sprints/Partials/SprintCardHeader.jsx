@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 const getStatusStyle = (status) => {
     const styles = {
         active: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/50 hover:bg-emerald-500/30',
@@ -16,6 +18,7 @@ export default function SprintCardHeader({
     availableBadges,
     sprintActions,
 }) {
+    const { t } = useTranslation();
     const sprintSkills = sprint.required_skill
         ? sprint.required_skill.split(',').map((s) => s.trim())
         : [];
@@ -79,7 +82,10 @@ export default function SprintCardHeader({
                     ))}
                 </div>
                 <p className="text-[8px] sm:text-[10px] text-slate-500 mt-2 font-black uppercase tracking-widest">
-                    {sprint.status === 'expired' ? '⌛ EXPIRED' : '📅 DEADLINE'}: {sprint.end_date}
+                    {sprint.status === 'expired'
+                        ? t('sprints:card.expiredLabel')
+                        : t('sprints:card.deadlineLabel')}
+                    : {sprint.end_date}
                 </p>
             </div>
 
@@ -90,7 +96,7 @@ export default function SprintCardHeader({
                         <button
                             onClick={() => sprintActions.onOpenVault()}
                             className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all font-bold text-[9px] uppercase tracking-widest"
-                            title="Open Active Vault"
+                            title={t('sprints:card.vaultOpenTitle')}
                         >
                             <svg
                                 className="w-3.5 h-3.5"
@@ -105,12 +111,12 @@ export default function SprintCardHeader({
                                     d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
                                 ></path>
                             </svg>
-                            Vault
+                            {t('sprints:card.vault')}
                         </button>
                     ) : (
                         <div
                             className="bg-slate-800/30 border border-slate-700/30 text-slate-500 px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-not-allowed font-bold text-[9px] uppercase tracking-widest"
-                            title="You must join a task to unlock this vault."
+                            title={t('sprints:card.vaultLockedTitle')}
                         >
                             <svg
                                 className="w-3.5 h-3.5"
@@ -125,7 +131,7 @@ export default function SprintCardHeader({
                                     d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
                                 ></path>
                             </svg>
-                            Locked
+                            {t('sprints:card.locked')}
                         </div>
                     )
                 ) : (
@@ -139,8 +145,8 @@ export default function SprintCardHeader({
                         }`}
                         title={
                             hasAccess
-                                ? 'Archive view available. Vault is locked for new drops.'
-                                : 'You must be a member to view this archive.'
+                                ? t('sprints:card.archiveAvailableTitle')
+                                : t('sprints:card.archiveMemberOnlyTitle')
                         }
                     >
                         <svg
@@ -156,7 +162,7 @@ export default function SprintCardHeader({
                                 d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
                             ></path>
                         </svg>
-                        Locked
+                        {t('sprints:card.locked')}
                     </button>
                 )}
 
@@ -166,8 +172,8 @@ export default function SprintCardHeader({
                     className={`px-3 py-1.5 text-[9px] sm:text-[10px] rounded-lg uppercase font-black border transition-all ${getStatusStyle(sprint.status)} ${!realIsAdmin ? 'cursor-not-allowed opacity-50' : 'cursor-pointer active:scale-95'}`}
                     title={
                         realIsAdmin
-                            ? 'Click to toggle or revive status'
-                            : 'Only admins can change status'
+                            ? t('sprints:card.statusToggleTitle')
+                            : t('sprints:card.statusToggleDisabledTitle')
                     }
                 >
                     {sprint.status}

@@ -1,10 +1,12 @@
 import SidebarHeaderLayout from '@/Layouts/SidebarHeaderLayout';
 import { Head } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 export default function WorkspacesIndex({ auth, dbStats = [], dbSprints = [], dbAuthors = [] }) {
+    const { t } = useTranslation();
     return (
-        <SidebarHeaderLayout auth={auth} pageTitle="Workspaces">
-            <Head title="Workspaces" />
+        <SidebarHeaderLayout auth={auth} pageTitle={t('workspaces:page.title')}>
+            <Head title={t('workspaces:page.title')} />
 
             <div className="flex flex-col gap-4 sm:gap-6 pb-6 sm:pb-10 px-1 sm:px-0 mt-2 sm:mt-0">
                 {/* 📌 STATS CARDS */}
@@ -36,7 +38,7 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbSprints = [], db
                     <div className="lg:col-span-3 bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col min-h-[300px] sm:min-h-[400px]">
                         <div className="flex justify-between items-center mb-4 sm:mb-6">
                             <h3 className="text-white font-bold text-base sm:text-lg uppercase tracking-tight">
-                                Active Sprints
+                                {t('workspaces:sprints.heading')}
                             </h3>
                             <span className="text-slate-400 cursor-pointer hover:text-white">
                                 ⋮
@@ -48,9 +50,15 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbSprints = [], db
                             <table className="w-full text-left min-w-[450px] sm:min-w-full">
                                 <thead>
                                     <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/5">
-                                        <th className="pb-3 pl-2">Sprint Name</th>
-                                        <th className="pb-3 text-center">Complexity Balance</th>
-                                        <th className="pb-3 text-left">Complexity</th>
+                                        <th className="pb-3 pl-2">
+                                            {t('workspaces:sprints.columns.name')}
+                                        </th>
+                                        <th className="pb-3 text-center">
+                                            {t('workspaces:sprints.columns.balance')}
+                                        </th>
+                                        <th className="pb-3 text-left">
+                                            {t('workspaces:sprints.columns.complexity')}
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-white/5">
@@ -91,7 +99,7 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbSprints = [], db
                     <div className="lg:col-span-2 bg-[#160d33]/80 backdrop-blur-xl p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-purple-500/20 shadow-2xl flex flex-col min-h-[300px] sm:min-h-[400px]">
                         <div className="flex justify-between items-center mb-4 sm:mb-6">
                             <h3 className="text-white font-bold text-base sm:text-lg uppercase tracking-tight">
-                                Authors Table
+                                {t('workspaces:authors.heading')}
                             </h3>
                             <span className="text-slate-400 cursor-pointer hover:text-white">
                                 ⋮
@@ -102,9 +110,15 @@ export default function WorkspacesIndex({ auth, dbStats = [], dbSprints = [], db
                             <table className="w-full text-left min-w-[400px] sm:min-w-full">
                                 <thead>
                                     <tr className="text-slate-500 text-[9px] sm:text-[10px] font-black uppercase tracking-widest border-b border-white/5">
-                                        <th className="pb-3 pl-2">Profile</th>
-                                        <th className="pb-3 text-center">Top Skill</th>
-                                        <th className="pb-3 text-right pr-2">Workload</th>
+                                        <th className="pb-3 pl-2">
+                                            {t('workspaces:authors.columns.profile')}
+                                        </th>
+                                        <th className="pb-3 text-center">
+                                            {t('workspaces:authors.columns.topSkill')}
+                                        </th>
+                                        <th className="pb-3 text-right pr-2">
+                                            {t('workspaces:authors.columns.workload')}
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-white/5">

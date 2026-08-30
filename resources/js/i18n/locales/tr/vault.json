@@ -1,0 +1,29 @@
+{
+    "index": {
+        "pageTitle": "Sprint Dropbox",
+        "accessibleDropboxes": "Erişilebilir Dropbox'lar",
+        "notAssigned": "Herhangi bir göreve atanmadınız. Bir Sprint'in Dropbox'ına erişmek için bir göreve katılmanız gerekir.",
+        "fileCount": "{{count}} DOSYA",
+        "uploadTo": "{{name}} için yükle",
+        "vaultLeft": {
+            "label": "Kasa",
+            "suffix": "kaldı"
+        },
+        "yourShareLeft": {
+            "label": "Payınız",
+            "suffix": "kaldı"
+        },
+        "usedOfQuota": "{{used}} / {{quota}} kullanıldı",
+        "selectFilePrompt": "Dosya seçmek için tıklayın (Maks {{max}})",
+        "uploading": "YÜKLENİYOR...",
+        "uploadFile": "DOSYA YÜKLE",
+        "vaultLocked": "Kasa Kilitli",
+        "vaultLockedDescription": "Bu sprint süresi doldu. Yeni yüklemeler devre dışı.",
+        "vaultArsenal": "Kasa Arsenali",
+        "fileTypeFallback": "DOSYA",
+        "noFiles": "Buraya henüz dosya bırakılmadı.",
+        "vaultSelector": "Kasa Seçici",
+        "vaultSelectorDescription": "Dropbox'ı açmak ve ekibinizle kaynak paylaşmak için menüden erişilebilir bir Sprint seçin.",
+        "confirmDelete": "Bu dosyayı silmek istediğinizden emin misiniz?"
+    }
+}

@@ -1,0 +1,22 @@
+{
+    "inbox": {
+        "pageTitle": "Inbox",
+        "heading": "Chat History",
+        "activeCount": "{{count}} active",
+        "emptyTitle": "No active conversations",
+        "emptyDescription": "Start a new conversation to get started."
+    },
+    "room": {
+        "pageTitle": "Comms: {{name}}",
+        "headTitle": "Chat - {{name}}",
+        "profileLink": "Profile",
+        "transport": {
+            "secure": "TLS Secured",
+            "insecure": "No TLS",
+            "secureTitle": "Realtime connection is carried over TLS (wss).",
+            "insecureTitle": "Realtime connection is plaintext (ws). Serve this app over HTTPS to upgrade it."
+        },
+        "channelOpened": "[ CHANNEL OPENED ]",
+        "messagePlaceholder": "Type..."
+    }
+}

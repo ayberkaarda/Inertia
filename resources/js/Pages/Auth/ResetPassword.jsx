@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 
 export default function ResetPassword({ token, email }) {
+    const { t } = useTranslation();
     const { data, setData, post, processing, errors, reset } = useForm({
         token: token,
         email: email,
@@ -25,7 +27,7 @@ export default function ResetPassword({ token, email }) {
 
     return (
         <>
-            <Head title="Reset Password" />
+            <Head title={t('auth:resetPassword.title')} />
 
             <div className="min-h-screen bg-[#0f0822] flex flex-col items-center justify-center relative overflow-hidden font-sans">
                 {/* Arka Plan Neon Efektleri */}
@@ -36,7 +38,7 @@ export default function ResetPassword({ token, email }) {
                     <Link href="/" className="mb-8 flex justify-center group">
                         <img
                             src="/images/logo.png"
-                            alt="Inertia Logo"
+                            alt={t('auth:resetPassword.logoAlt')}
                             className="w-32 md:w-40 h-auto object-contain mix-blend-screen brightness-[1.3] drop-shadow-[0_0_15px_rgba(168,85,247,0.3)] transition-transform duration-500 group-hover:scale-110"
                         />
                     </Link>
@@ -44,10 +46,10 @@ export default function ResetPassword({ token, email }) {
                     <div className="w-full sm:max-w-md px-8 py-10 bg-[#160d33]/80 backdrop-blur-xl border border-purple-500/30 shadow-[0_0_40px_rgba(168,85,247,0.15)] rounded-3xl sm:rounded-[2.5rem]">
                         <div className="mb-8 text-center">
                             <h2 className="text-2xl font-black text-white tracking-tight">
-                                Create New Password
+                                {t('auth:resetPassword.heading')}
                             </h2>
                             <p className="text-[10px] text-purple-400 font-mono font-bold tracking-widest mt-2">
-                                ENCRYPTING NEW CREDENTIALS
+                                {t('auth:resetPassword.subheading')}
                             </p>
                         </div>
 
@@ -55,7 +57,7 @@ export default function ResetPassword({ token, email }) {
                             {/* Email Alanı */}
                             <div>
                                 <label className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2 block">
-                                    Email Address
+                                    {t('auth:resetPassword.emailLabel')}
                                 </label>
                                 <input
                                     id="email"
@@ -78,7 +80,7 @@ export default function ResetPassword({ token, email }) {
                             {/* Yeni Parola Alanı */}
                             <div>
                                 <label className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2 block">
-                                    New Password
+                                    {t('auth:resetPassword.newPasswordLabel')}
                                 </label>
                                 <input
                                     id="password"
@@ -101,7 +103,7 @@ export default function ResetPassword({ token, email }) {
                             {/* Parola Tekrar Alanı */}
                             <div>
                                 <label className="text-[10px] text-slate-400 uppercase font-black tracking-widest mb-2 block">
-                                    Confirm Password
+                                    {t('auth:resetPassword.confirmPasswordLabel')}
                                 </label>
                                 <input
                                     id="password_confirmation"
@@ -129,7 +131,9 @@ export default function ResetPassword({ token, email }) {
                                     disabled={processing}
                                     className={`w-full bg-emerald-600/80 hover:bg-emerald-500 px-8 py-3.5 rounded-xl font-black tracking-widest uppercase text-white shadow-[0_0_15px_rgba(5,150,105,0.4)] hover:shadow-[0_0_25px_rgba(5,150,105,0.6)] transition-all flex justify-center items-center ${processing ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 >
-                                    {processing ? 'Securing...' : 'Reset Password'}
+                                    {processing
+                                        ? t('auth:resetPassword.securing')
+                                        : t('auth:resetPassword.resetButton')}
                                 </button>
                             </div>
                         </form>

@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 import Sidebarheader from '@/Layouts/SidebarHeaderLayout';
 import { formatTime } from '@/utils/datetime';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 
 // Peş peşe gelen mesajlar tek bir "okundu" isteğinde birleşsin diye bekleme
 // süresi. Kullanıcı için görünmez (çift tik zaten karşı tarafta belirir), ama
@@ -48,6 +49,7 @@ export function realtimeTransportIsTls(echo = typeof window === 'undefined' ? nu
 }
 
 export default function Room({ auth, conversation, messages, receiver }) {
+    const { t } = useTranslation();
     const [messagesList, setMessagesList] = useState(messages);
     const [newMessage, setNewMessage] = useState('');
     const messagesEndRef = useRef(null);
@@ -194,8 +196,8 @@ export default function Room({ auth, conversation, messages, receiver }) {
         }
     };
     return (
-        <Sidebarheader pageTitle={`Comms: ${receiver.name}`}>
-            <Head title={`Chat - ${receiver.name}`} />
+        <Sidebarheader pageTitle={t('chat:room.pageTitle', { name: receiver.name })}>
+            <Head title={t('chat:room.headTitle', { name: receiver.name })} />
 
             <div className="flex flex-col h-[calc(100vh-100px)] sm:h-[calc(100vh-140px)] max-w-5xl mx-auto mt-2 sm:pb-6 pb-2">
                 <div className="bg-[#160d33]/80 backdrop-blur-xl border border-purple-500/20 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col h-full overflow-hidden relative">
@@ -248,7 +250,7 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                         {receiver.name}
                                     </h2>
                                     <p className="text-[9px] sm:text-[10px] text-purple-500/70 font-bold tracking-widest uppercase flex items-center gap-1">
-                                        <span>Profile</span> &rarr;
+                                        <span>{t('chat:room.profileLink')}</span> &rarr;
                                     </p>
                                 </div>
                             </Link>
@@ -264,8 +266,8 @@ export default function Room({ auth, conversation, messages, receiver }) {
                             }`}
                             title={
                                 transportIsTls
-                                    ? 'Realtime connection is carried over TLS (wss).'
-                                    : 'Realtime connection is plaintext (ws). Serve this app over HTTPS to upgrade it.'
+                                    ? t('chat:room.transport.secureTitle')
+                                    : t('chat:room.transport.insecureTitle')
                             }
                         >
                             <span
@@ -273,7 +275,11 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                     transportIsTls ? 'bg-emerald-500' : 'bg-amber-500'
                                 }`}
                             ></span>
-                            <span>{transportIsTls ? 'TLS Secured' : 'No TLS'}</span>
+                            <span>
+                                {transportIsTls
+                                    ? t('chat:room.transport.secure')
+                                    : t('chat:room.transport.insecure')}
+                            </span>
                         </div>
                     </div>
 
@@ -281,7 +287,7 @@ export default function Room({ auth, conversation, messages, receiver }) {
                     <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-5 z-10 scrollbar-thin scrollbar-thumb-purple-500/30">
                         {messagesList.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-full text-center text-slate-500 font-mono text-xs sm:text-sm space-y-4 px-4">
-                                <p>[ CHANNEL OPENED ]</p>
+                                <p>{t('chat:room.channelOpened')}</p>
                             </div>
                         ) : (
                             messagesList.map((msg) => {
@@ -344,7 +350,7 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                 type="text"
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
-                                placeholder="Type..."
+                                placeholder={t('chat:room.messagePlaceholder')}
                                 className="flex-1 bg-white/5 border border-white/10 text-slate-200 rounded-xl px-4 py-3 sm:px-5 sm:py-4 focus:outline-hidden focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all text-sm placeholder-slate-600"
                             />
                             <button
@@ -352,7 +358,9 @@ export default function Room({ auth, conversation, messages, receiver }) {
                                 disabled={!newMessage.trim()}
                                 className="shrink-0 bg-purple-600 hover:bg-purple-500 text-white w-12 h-11 sm:w-auto px-0 sm:px-6 py-0 sm:py-4 rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(147,51,234,0.4)] flex items-center justify-center"
                             >
-                                <span className="hidden sm:inline mr-1">Send</span>
+                                <span className="hidden sm:inline mr-1">
+                                    {t('common:actions.send')}
+                                </span>
                                 <svg
                                     className="w-5 h-5 sm:w-4 sm:h-4 -rotate-45 sm:rotate-0"
                                     fill="none"

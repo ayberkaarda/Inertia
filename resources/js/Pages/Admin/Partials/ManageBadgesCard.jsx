@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 export default function ManageBadgesCard({
     isObserver,
     badgeData,
@@ -6,12 +8,13 @@ export default function ManageBadgesCard({
     allBadges,
     onDeleteBadge,
 }) {
+    const { t } = useTranslation();
     return (
         <div
             className={`bg-[#160d33]/90 backdrop-blur-xl border border-purple-500/20 rounded-3xl p-5 sm:p-8 shadow-2xl ${isObserver ? 'opacity-60' : ''}`}
         >
             <h2 className="text-base sm:text-xl font-black text-white tracking-wide mb-6 uppercase">
-                Manage Badges
+                {t('admin:badgesCard.title')}
             </h2>
             <form
                 onSubmit={onCreateBadge}
@@ -19,7 +22,7 @@ export default function ManageBadgesCard({
             >
                 <div className="md:col-span-1">
                     <label className="block text-[10px] font-bold text-slate-400 uppercase mb-2">
-                        Badge Name
+                        {t('admin:badgesCard.nameLabel')}
                     </label>
                     <input
                         disabled={isObserver}
@@ -27,12 +30,12 @@ export default function ManageBadgesCard({
                         value={badgeData.name}
                         onChange={(e) => onBadgeDataChange('name', e.target.value)}
                         className="bg-[#0f0822] border border-purple-500/30 text-white text-sm rounded-xl w-full p-3"
-                        placeholder="React"
+                        placeholder={t('admin:badgesCard.namePlaceholder')}
                     />
                 </div>
                 <div>
                     <label className="block text-[10px] font-bold text-slate-400 uppercase mb-2">
-                        Category
+                        {t('admin:badgesCard.categoryLabel')}
                     </label>
                     <select
                         disabled={isObserver}
@@ -40,13 +43,13 @@ export default function ManageBadgesCard({
                         onChange={(e) => onBadgeDataChange('category', e.target.value)}
                         className="bg-[#0f0822] border border-purple-500/30 text-white text-sm rounded-xl w-full p-3"
                     >
-                        <option value="frontend">Frontend</option>
-                        <option value="backend">Backend</option>
+                        <option value="frontend">{t('admin:badgesCard.categoryFrontend')}</option>
+                        <option value="backend">{t('admin:badgesCard.categoryBackend')}</option>
                     </select>
                 </div>
                 <div>
                     <label className="block text-[10px] font-bold text-slate-400 uppercase mb-2">
-                        Icon
+                        {t('admin:badgesCard.iconLabel')}
                     </label>
                     <input
                         disabled={isObserver}
@@ -59,7 +62,7 @@ export default function ManageBadgesCard({
                     type="submit"
                     className="bg-purple-600 hover:bg-purple-500 text-white py-3 rounded-xl text-xs font-black transition"
                 >
-                    Create Badge
+                    {t('admin:badgesCard.submit')}
                 </button>
             </form>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">

@@ -2,6 +2,7 @@ import SidebarHeader from '@/Layouts/SidebarHeaderLayout';
 import { Head, router } from '@inertiajs/react';
 import React, { useState } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import PredictiveMatcherPanel from '@/Components/AiInsights/PredictiveMatcherPanel';
 import TalentOptimizationMatrix from '@/Components/AiInsights/TalentOptimizationMatrix';
 import ProjectInsightsTable from '@/Components/AiInsights/ProjectInsightsTable';
@@ -26,6 +27,7 @@ export default function AiInsights({
     assignableCards = [],
     canAssign = false,
 }) {
+    const { t } = useTranslation();
     const [taskDescription, setTaskDescription] = useState('');
     const [aiResults, setAiResults] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -97,10 +99,7 @@ export default function AiInsights({
         } catch (err) {
             // Sürümlenmiş uçlar hataları RFC 7807 (problem+json) ile
             // döndürür; okunabilir mesaj `detail` alanındadır.
-            setError(
-                err.response?.data?.detail ||
-                    'Yapay Zeka motoruyla iletişim kurulurken bir hata oluştu.',
-            );
+            setError(err.response?.data?.detail || t('aiInsights:matcher.error'));
         } finally {
             setLoading(false);
         }
@@ -154,8 +153,8 @@ export default function AiInsights({
     };
 
     return (
-        <SidebarHeader auth={auth} pageTitle="AI Insights">
-            <Head title="AI Insights" />
+        <SidebarHeader auth={auth} pageTitle={t('aiInsights:page.title')}>
+            <Head title={t('aiInsights:page.title')} />
 
             <div className="flex flex-col gap-4 sm:gap-8 pb-6 sm:pb-10 px-1 sm:px-0 mt-2 sm:mt-0">
                 <PredictiveMatcherPanel

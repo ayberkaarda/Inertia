@@ -1,0 +1,68 @@
+{
+    "shared": {
+        "saved": "Saved."
+    },
+    "edit": {
+        "headTitle": "Profile",
+        "pageTitle": "Profile Settings",
+        "avatarUpload": {
+            "heading": "Avatar Upload",
+            "photoAlt": "Profile",
+            "changing": "Neural Link...",
+            "change": "📷 Change",
+            "helpText": "Click on the image to update your neural avatar.",
+            "maxSizeNote": "(Max 2MB - JPG, PNG, WEBP)"
+        },
+        "uploadStatus": {
+            "invalidType": "Only JPG, PNG or WEBP format can be uploaded! ❌",
+            "tooLarge": "File size exceeds 2MB limit! ❌",
+            "loading": "loading... ⏳",
+            "success": "Avatar successfully updated! ✅",
+            "failed": "Upload failed! ❌"
+        }
+    },
+    "updateProfileInformation": {
+        "heading": "Profile Information",
+        "description": "Update your account's profile information and email address.",
+        "nameLabel": "Name",
+        "emailLabel": "Email",
+        "timezoneLabel": "Timezone",
+        "timezoneAutomatic": "Automatic ({{timezone}})",
+        "timezoneHelp": "Dates and times are stored in UTC and displayed in this timezone.",
+        "unverified": "Your email address is unverified.",
+        "resendVerification": "Click here to re-send the verification email.",
+        "verificationSent": "A new verification link has been sent to your email address."
+    },
+    "updatePassword": {
+        "heading": "Update Password",
+        "description": "Ensure your account is using a long, random password to stay secure.",
+        "currentPasswordLabel": "Current Password",
+        "newPasswordLabel": "New Password",
+        "confirmPasswordLabel": "Confirm Password"
+    },
+    "deleteAccount": {
+        "heading": "Delete Account",
+        "description": "Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.",
+        "button": "Delete Account",
+        "modalHeading": "Are you sure you want to delete your account?",
+        "modalDescription": "Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.",
+        "passwordLabel": "Password"
+    },
+    "show": {
+        "backToLastPage": "Back to last page",
+        "headTitle": "{{name}} - Profile",
+        "pageTitle": "{{name}} - Profile Overview",
+        "talentScore": "Talent Score",
+        "performance": "Performance",
+        "sendMessage": "Send a Message",
+        "acquiredBadges": "Acquired Badges",
+        "unlockedCount": "{{count}} Unlocked",
+        "noBadges": "No badges unlocked.",
+        "activeSkills": "Active Skills",
+        "skillLevel": "LVL {{level}}",
+        "syncedCount": "{{count}} Synced",
+        "noSkills": "No active skills found.",
+        "activityTimeline": "Activity Timeline",
+        "noActivity": "No recent activity."
+    }
+}

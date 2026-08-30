@@ -35,7 +35,7 @@ Devam eden çalışma: hobi/portfolyo seviyesindeki kod tabanını production-gr
 | **8** | Kanban dürüstleştirme: `cards.status` + `completed_at`, üç kolonlu tıklamalı UI, `done` geri dönüşü kapalı, ölü board katmanı düşürüldü | 🟨 kısmen — iki madde açık, bkz. Karar 11 |
 | **9** | Öneri döngüsü ve veri toplama: gerçek kart seçici, "ata" butonu, `recommendation_events`, yetenek/seviye küratörlüğü UI'ı | ✅ tamamlandı — bkz. Karar 12 (bir kriter yalnızca çalışma zamanında doğrulanabilir) |
 | **10** | Sahte metrik dürüstleştirme ve şema tamamlama: 5 maddenin 5'i tamamlandı; sahiplik yetki kararı ADR-0012 ile reddedilerek kapandı (Karar 14), `sprints.start_date` yazma yolu indi (Karar 15) | ✅ tamamlandı |
-| **7** | Dokümantasyon: README (iki dilli) ✅, `docs/adr/` ✅, `docs/ARCHITECTURE.md` ✅, `docs/API.md` ✅ (Dalga 1), bileşen bölme ✅ (Dalga 1) — **açık kalanlar:** TypeScript çekirdek dilimi (Dalga 2, sürüyor), i18n (Dalga 3) | 🟨 kısmen |
+| **7** | Dokümantasyon: README (iki dilli) ✅, `docs/adr/` ✅, `docs/ARCHITECTURE.md` ✅, `docs/API.md` ✅ (Dalga 1), bileşen bölme ✅ (Dalga 1), TypeScript çekirdek dilimi ✅ (Dalga 2), i18n TR+EN ✅ (Dalga 3) | ✅ tamamlandı |
 
 > Faz 6 (Docker + gözlemlenebilirlik) bölündü: Docker kısmı ortam engeli olduğu için Faz -1'e çekildi; loglama / health-check / `.env.example` denetimi Faz 6 başlığıyla ayrıca tamamlandı (bkz. Karar 8).
 >
@@ -94,7 +94,7 @@ Faz durumu tablosundaki açık kalanlar (API dokümantasyonu, i18n, TypeScript m
 
 ### Verilen kararlar
 
-1. **TypeScript: çekirdek dilim, tam migrasyon değil.** TS aracı kurulur (`tsconfig.json`, ESLint TS desteği, Vite tarafı); paylaşılan yüzey tiplenir — Inertia sayfa prop'ları, model tipleri, hook'lar ve util'ler `.ts` olur. Sayfa bileşenleri `.jsx` kalır ama tipli prop alır. Kalan dosyalar için açık bir göç planı yazılır. **Dalga 1 sonrası durum:** `resources/js` altında **0** `.ts`/`.tsx`, **52** `.jsx` (bileşen bölmesiyle 43'ten 52'ye çıktı — bkz. Karar 16).
+1. **TypeScript: çekirdek dilim, tam migrasyon değil.** TS aracı kurulur (`tsconfig.json`, ESLint TS desteği, Vite tarafı); paylaşılan yüzey tiplenir — Inertia sayfa prop'ları, model tipleri, hook'lar ve util'ler `.ts` olur. Sayfa bileşenleri `.jsx` kalır ama tipli prop alır. Kalan dosyalar için açık bir göç planı yazılır. **Dalga 1 sonrası durum:** `resources/js` altında **0** `.ts`/`.tsx`, 43 → **77** `.jsx` (beş bölmenin ürettiği 34 yeni bileşen — bkz. Karar 16). **Faz kapanışında (Dalga 2 + Dalga 3 sonrası, bu oturumda diskten doğrulandı):** **22** `.ts` dosyası (0 `.tsx`) ve **78** `.jsx` dosyası (71'i test-dışı, 7'si `.test.jsx`) var — bkz. Karar 17 ve Karar 18. Faz planlanırken (Dalga 1 öncesi) durum 0 `.ts` / 43 `.jsx`'ti; bugünkü 22 `.ts` / 78 `.jsx`'e giden fark tamamen açıklanıyor: `.ts` tarafı Dalga 2'nin `types/*.ts` + `datetime.ts` dönüşümü ve Dalga 3'ün `i18n/index.ts` + namespace başına `i18n/types/*.d.ts` dosyalarından geliyor; `.jsx` tarafı Dalga 1'in beş bölmesinin ürettiği 34 yeni dosya (77'ye çıkış) artı Dalga 3'ün tek yeni bileşeni `LanguageSwitcher.jsx` (77 → 78) — geriye açıklanmamış hiçbir dosya kalmıyor.
 2. **i18n: iki dilli altyapı (TR + EN).** `react-i18next` kurulur, tüm arayüz metinleri çeviri dosyalarına çıkarılır, dil seçici eklenir. Gerekçe: README'ler zaten iki dilli, arayüz ise bugün Türkçe/İngilizce karışık (aynı ekranda "Sprint Task Board" ile "Başlangıç Tarihi" yan yana).
 3. **API dokümantasyonu: `docs/API.md`.** Elle yazılmış, kodla doğrulanmış markdown — rota tablosu, yetki modeli, JSON uçlarının istek/yanıt şekilleri, ai-engine HMAC sözleşmesi, hata biçimleri, rate limit'ler. OpenAPI/Swagger yapılmayacak; gerekçe: uygulama ağırlıklı olarak Inertia, gerçek JSON uçları az sayıda, spec'in büyük kısmı HTML dönen rotaları tarif etmeye çalışırdı.
 4. **Bileşen bölme** dördüncü madde olarak duruyor.
@@ -111,8 +111,10 @@ Faz durumu tablosundaki açık kalanlar (API dokümantasyonu, i18n, TypeScript m
     - `resources/js/Layouts/SidebarHeaderLayout.jsx` — **487** satır
 
   Sonuçlar, doğrulama yöntemi ve bu dalgada oturan import kuralı: bkz. Karar 16.
-- **Dalga 2:** TypeScript çekirdek dilimi — şu an sürüyor.
-- **Dalga 3:** i18n (TR + EN, dil seçici).
+- **Dalga 2 — ✅ tamamlandı:** TypeScript çekirdek dilimi. Sonuçlar, `typescript` pin kararı ve `docs/API.md` düzeltmesi: bkz. Karar 17.
+- **Dalga 3 — ✅ tamamlandı:** i18n (TR + EN, dil seçici). Sonuçlar, verifikasyon yöntemi ve bulgular: bkz. Karar 18.
+
+**Faz 7 kapandı** — dört karar maddesinin (TypeScript çekirdek dilimi, i18n, API dokümantasyonu, bileşen bölme) tamamı koda indi.
 
 **Sıralamanın gerekçesi:**
 
@@ -379,7 +381,46 @@ tanımının yorumunda ve ADR-0012'de yazılı.
 
 **Bu dalgada oturan kural:** birlikte konumlanan bir `Partials/` alt dizini **göreli** import edilir (`./Partials/X`, kardeşler arası `./X`) — bu, önceden var olan `resources/js/Pages/Profile/Edit.jsx:6-8` deseniyle örtüşüyor. `@/` alias'ı yalnızca gerçekten dizinler arası import'lar için kullanılıyor. Dalga 1'in tüm çıktısı bu kuralı izliyor.
 
+**Dalga sonrası toplam:** beş bölme `resources/js` altında toplam 34 yeni `.jsx` dosyası üretti (tablodaki "Yeni dosya sayısı" toplamı 37'den `boardHelpers.js`, `formatters.js`, `searchFilters.js` yardımcı `.js` dosyaları düşülünce 34 kalıyor). Dalga 1 öncesi **43** `.jsx` olan `resources/js`, Dalga 1 sonrasında **77** `.jsx`'e çıktı (43 → 77).
+
 `docs/API.md` yazılırken görülen, düzeltilmeyen kod bulguları: bkz. Bilinen engeller #24-27 (bir tanesi, #28, incelenip açık OLMADIĞI kaydedilen bir bulgu). Dalga 1'de ortaya çıkan yeni build/tooling bulguları: bkz. Bilinen engeller #21-23. Bileşen bölme sırasında görülen, bilinçli olarak düzeltilmeyen küçük kod kalitesi kusurları: bkz. Bilinen engeller #29.
+
+### 17. Faz 7 Dalga 2 — TypeScript çekirdek dilimi
+
+Karar 1'i (çekirdek dilim, tam migrasyon değil) uyguluyor.
+
+**Araç zinciri.** `tsconfig.json` eklendi, `jsconfig.json` **silindi** (ikisi çakışıyor; tsconfig önceliklidir — diskte doğrulandı, `jsconfig.json` artık yok). `strict: true`, `noEmit: true`, `allowJs: true`, `checkJs: false` — yani `.jsx` denetimsiz kalırken `.ts` strict. `forceConsistentCasingInFileNames: true`, bilinen #22'yi doğrudan koruyor. Path mapping `baseUrl` olmadan taşındı (TS 7 `baseUrl`'i kaldırdı): `"@/*": ["./resources/js/*"]`. Yeni `typecheck` script'i (`tsc --noEmit`), `eslint.config.js`'te `resources/js/**/*.{ts,tsx}`'e taranmış bir `typescript-eslint` bloğu (mevcut `.js/.jsx` bloğuna dokunulmadı), `vitest.config.js` include/coverage kalıpları `ts`/`tsx`'e genişletildi, `.github/workflows/ci.yml`'deki `js` job'ına bir typecheck adımı eklendi.
+
+**Yazılan tipler**, hepsi koddan türetildi (hiçbir yerde `any` yok) — bu oturumda diskten doğrulandı: `resources/js/types/models.ts` (379 satır), `pages.ts` (480), `api.ts` (270), `inertia.ts` (103), `index.ts` (23). `resources/js/utils/datetime.js` → `datetime.ts` (200 satır); testi dokunulmadan geçmeye devam ediyor. `docs/TYPESCRIPT.md` migrasyon planını kayıt altına alıyor — **350 satır** (bu oturumda diskten doğrulandı; girdi 353 diyordu, dosyayla çelişiyor, dosyaya güvenildi).
+
+**Karar olarak kayda geçen madde — `typescript` sürümü bilerek `~6.0.3`, `^6.0.3` DEĞİL.** `typescript-eslint@8.68.0`'ın peer aralığı `>=4.8.4 <6.1.0`; caret TypeScript 6.1'in girmesine izin verir ve `npm run lint`'i kırardı, üstelik `.npmrc`'nin `legacy-peer-deps=true`'su npm'in bunu **sessizce** kabul etmesine yol açar (ERESOLVE yok). Lockfile değil, manifest aralığı belirleyici artefakt. Aralığı genişletmek aynı commit'te `typescript-eslint`'in de yükseltilmesini gerektiriyor. (`.npmrc`'nin kendi yorumu zaten legacy-peer-deps'in gerçek peer çakışmalarını yuttuğunu uyarıyor; bu tam olarak o durum.) Diskte doğrulandı: `package.json` `"typescript": "~6.0.3"`, `"typescript-eslint": "^8.68.0"`.
+
+**`docs/API.md` §5.1 ve §5.2 yanlış bulunup bu dalgada düzeltildi.** Sürümlü JSON uçlarının `data` zarfı olmadığını iddia ediyorlardı. Var — `JsonResource::$wrap` varsayılanı `'data'` ve tekil resource'a uygulanıyor, `tests/Feature/ApiContractTest.php:61` ve `:74-75` ile sabitlenmiş, `resources/js/Pages/Dashboard.jsx` zaten `response.data.data` okuyor. Deprecated uçlar (§5.3, §5.4) gerçekten zarfsız; o kısım doğruydu. `docs/API.md` artık **941 satır**, 119 doğrulanmış `file:line` atıfıyla — bu oturumda diskten doğrulandı (satır sayısı Karar 16'daki 898'den bu düzeltmeyle büyüdü).
+
+**İki küçük bulgu, tip işi sırasında ortaya çıktı, ikisi de Açık:**
+
+- **Paylaşılan `flash` prop'u yok.** `HandleInertiaRequests::share()` oturum flash bag'ini hiç paylaşmıyor (bu oturumda `app/Http/Middleware/HandleInertiaRequests.php` okunarak doğrulandı), ama birçok controller `->with('message'|'error'|'success', ...)` ile yönlendiriyor. Bu değerler istemciye prop olarak hiç ulaşmıyor. Tek istisna admin parola sıfırlama akışı — kendi session anahtarını okuyup açık bir `passwordReset` prop'u geçiyor. `resources/js/types/inertia.ts` bilerek `flash` alanı taşımıyor (dosyada bunu açıklayan bir yorum var, doğrulandı).
+- **`UserController::index()` ölü kod değil, bir tuzak** (mevcut #25'i netleştiriyor): routed controller'la aynı `AiInsights` sayfa bileşenini render ediyor ama materyal olarak farklı bir `dbTalent` şekliyle (`avatar` yok; yetenekler badge adlarından türüyor) ve `dbProjects`/`assignableCards`/`canAssign`'ı atlıyor. Sayfa, eksik prop'lar için varsayılan değerlere sahip olduğundan, rotayı yeniden bağlamak çökme yerine sessizce yanlış yetenek verisi render eder.
+
+### 18. Faz 7 Dalga 3 — i18n (TR + EN)
+
+Karar 2'yi (`react-i18next` ile iki dilli altyapı) uyguluyor.
+
+**Altyapı.** `resources/js/i18n/index.ts` (120 satır, bu oturumda doğrulandı) `i18next`, `react-i18next`, `i18next-browser-languagedetector`'ı bağlıyor. **Varsayılan dil tarayıcıdan algılanıyor** (`localStorage` → `navigator`), fallback `en`, seçim `localStorage`'a önbelleğe alınıyor; Türkçe tarayıcılı biri Türkçe görüyor, başka kimsenin arayüzü sürpriz şekilde değişmiyor. `<html lang>` senkron tutuluyor. Yerel dosyalar özellik başına ad alanına ayrılmış (`resources/js/i18n/locales/{en,tr}/<ns>.json`) ve eager bir `import.meta.glob` ile toplanıyor, yani yeni bir ad alanı eklemek yapılandırma değişikliği gerektirmiyor — beş ajanın aynı anda çakışmadan yerel dosya yazabilmesinin sebebi de bu. Header'da bir `LanguageSwitcher` bileşeni var (`resources/js/Components/LanguageSwitcher.jsx`, diskte doğrulandı). `docs/I18N.md` kuralları kayda geçiriyor — **319 satır** (bu oturumda diskten doğrulandı, girdiyle birebir uyuşuyor).
+
+Oluşturulan ad alanları (13, `resources/js/i18n/locales/en/` altında diskten doğrulandı): `common`, `layout`, `sprints`, `admin`, `dashboard`, `aiInsights`, `talent`, `workspaces`, `auth`, `profile`, `chat`, `vault`, `welcome`.
+
+**Belirleyici kural, dalgayı doğrulanabilir kılan sebep olarak kayda geçiyor:** her `en` değeri mevcut literal'i bayt bayt aynı şekilde üretiyor — aynı büyük/küçük harf, noktalama, sondaki boşluk, emoji. Türkçe olan string'ler `tr`'de aynen kalıyor ve yeni bir İngilizce çevirisi kazanıyor. Yani İngilizce yerelli bir kullanıcı hiçbir metin değişikliği görmüyor, mevcut testler (İngilizce arayüz metnine göre assert eden, hiç düzenlenmeyen) geçmeye devam ediyor. `resources/js/test/setup.js` testlerde `t()`'nin gerçek İngilizceye çözülmesi için `en` paketiyle gerçek bir i18next örneği kuruyor.
+
+**Doğrulama yöntemi (Dalga 1'inkiyle aynı ruhta):** dönüştürülen her alan için refactor-öncesi dosyadaki string literal kümesi, mevcut kod + yerel paketlerin birleşiminden çıkarılan kümeyle karşılaştırıldı. Tüm alanlarda **sıfır** kayıp string çıktı; tek fark, meşru şekilde `{{placeholder}}` interpolasyonuna dönüşen template-literal parçalarıydı. Dalga sonrası kapılar: lint 0 hata / 14 uyarı (19'dan düştü — çıkarma birkaç `react/no-unescaped-entities` hitini kaldırdı), typecheck temiz, test 60/60, build başarılı.
+
+**Dalga 3 notları:**
+
+- **Çıkarma sırasında gerçek bir hata yakalanıp düzeltildi.** `Components/Dashboard/ActiveLogsPanel.jsx` `t`'yi bir `.filter`/`.map` callback parametresi olarak kullanıyordu; `const { t } = useTranslation()` bunu gölgeleyip çalışma zamanında patlardı. `task` olarak yeniden adlandırıldı (saf rename) — bu oturumda dosyadan doğrulandı: `useTranslation()`'dan gelen `t` artık `.filter((task) => ...)` / `.map((task, i) => ...)` ile çakışmıyor.
+- **`Pages/Profile/Edit.jsx` gerçek bir refactor gerektirdi — mekanik çıkarmadan tek sapma.** Avatar yükleme, gösterilen İngilizce mesajı **state içinde** tutup `.includes('loading')` / `.includes('failed')` / `.includes('❌')` ile dallanıyordu — çeviriye hayatta kalamayacak bir mantık. Artık metnin türetildiği bir durum türü tutuyor (`'invalidType' | 'tooLarge' | 'loading' | 'success' | 'failed' | ''`), sunucu hata metni için ayrı bir state var. İngilizce çıktı bayt-bayt aynı. İki sonuç: `.includes('Uploading')` dalı erişilemez olduğu için düşürüldü (doğrulandı — atanan hiçbir literal bu alt diziyi içermiyordu), ve "failed"/"❌" içermeyen bir sunucu hata mesajı artık kazara yeşil değil kırmızı render ediyor.
+- **`Layouts/Partials/searchFilters.js` ve `Pages/Sprints/Partials/boardHelpers.js` `t`'yi parametre olarak alıyor**, i18next singleton'ını import etmek yerine — React'siz düz modüller oldukları için. `TASK_COLUMNS`, `getTaskColumns(t)` oldu. Kolon **anahtarları** (`todo`, `in_progress`, `done`) backend durum değerleri ve dokunulmadı; yalnızca görünen etiketler çevrildi.
+- **Satır içi stilli `<span>` parçaları taşıyan cümleler** (örn. `BottleneckAlertPanel.jsx`) `<Trans>` yerine parça başına ayrı `t()` çağrılarına bölündü, İngilizce DOM'u bayt-bayt aynı tutmak için. Bu TR+EN için çalışıyor çünkü Türkçe metin sabit parça sırasına oturacak şekilde seçildi, ama üçüncü bir dil için kırılgan — bilinen bir sınırlama olarak kayda geçiyor, **Kabul edilen ödünleşim**.
+- **Yeni küçük bulgu, Açık:** arayüz AI Insights etiketinde tutarsız — sidebar `Ai Insights` diyor, sayfa başlığı `AI Insights` diyor. Bayt-bayt kuralı ikisini de olduğu gibi koruyor, sessizce birleştirmiyor. Düzeltmek bilinçli bir metin değişikliği ve kullanıcıya bırakıldı.
 
 ---
 
@@ -416,6 +457,10 @@ tanımının yorumunda ve ADR-0012'de yazılı.
 | 27 | **`password.confirm` middleware tam bağlı ama hiçbir rotaya takılı değil** — `ConfirmablePasswordController` var ve çalışıyor ama hiçbir rota onu kullanmıyor. `docs/API.md` yazılırken tespit edildi. | Açık |
 | 28 | **Bilgi notu — `ChatController::show()` incelendi, açık DEĞİL.** Konuşma `Auth::id()` + rota-bağlı `$receiver`'dan türüyor (`app/Http/Controllers/ChatController.php:56-69`), yani kurcalanabilir bir ID yok; kullanıcı yalnızca kendi katıldığı konuşmalara ulaşabiliyor. "Herhangi bir kimliği doğrulanmış kullanıcı herhangi biriyle DM başlatabilir" bir takım aracı için olağan davranış. Faz 0.5'in chat IDOR düzeltmesi ID'YLE konuşma okumayı ilgilendiriyordu, farklı bir rota. `docs/API.md` yazılırken tekrar değerlendirildi. | Bilgi notu — yeniden bulgu olarak işaretlenmesin |
 | 29 | **Bileşen bölme sırasında görülen, bilinçli olarak düzeltilmeyen küçük kod kalitesi kusurları** (saf-refactor disiplini gereği): `isAdmin` `resources/js/Pages/Sprints/Index.jsx:16`'da ölü (`role === 'admin' || role === 'observer'` olarak hesaplanıyor ama hiç okunmuyor); `resources/js/Pages/Sprints/Partials/SprintCardHeader.jsx` `realIsAdmin && !isSprintOver` ile `realIsAdmin && isSprintOver` dallarında bayt-bayt aynı edit/delete markup'ını render ediyor (tek koşula indirgenir ama bu DOM yapısını değiştirirdi, olduğu gibi kopyalandı); `resources/js/Pages/Sprints/Partials/TaskCard.jsx`'teki avatar `<img>`'ları dizi index'iyle key'leniyor ve `alt` yok; `resources/js/Layouts/SidebarHeaderLayout.jsx`'te `handleNotificationClick` içinde boş bir `catch (e) {}`, `JSON.parse` başarısızlıklarını (ve başka her şeyi) sessizce yutuyor. | Kabul edilen ödünleşim — saf-refactor kapsamı dışında bırakıldı |
+| 30 | **Paylaşılan `flash` prop'u yok** — `HandleInertiaRequests::share()` oturum flash bag'ini hiç paylaşmıyor, ama birçok controller `->with('message'|'error'|'success', ...)` ile yönlendiriyor; bu değerler istemciye hiç ulaşmıyor. Tek istisna admin parola sıfırlama akışı (kendi session anahtarını okuyup açık `passwordReset` prop'u geçiyor). Faz 7 Dalga 2'de tip işi sırasında tespit edildi; `resources/js/types/inertia.ts` bilerek `flash` alanı taşımıyor. | Açık |
+| 31 | **`UserController::index()` ölü kod değil, bir tuzak** — routed controller'la aynı `AiInsights` sayfa bileşenini render ediyor ama materyal olarak farklı bir `dbTalent` şekliyle (`avatar` yok; yetenekler badge adlarından türüyor) ve `dbProjects`/`assignableCards`/`canAssign`'ı atlıyor. Sayfanın eksik prop'lar için varsayılanları olduğundan, rotayı yeniden bağlamak çökme yerine sessizce yanlış yetenek verisi render eder. Mevcut #25'i netleştiriyor (o giriş yalnızca "ölü kod" diyordu). Faz 7 Dalga 2'de tespit edildi. | Açık |
+| 32 | **Satır içi stilli `<span>` parçalarının çevirisi üçüncü dile kırılgan** — `BottleneckAlertPanel.jsx` gibi yerlerde cümleler `<Trans>` yerine parça başına ayrı `t()` çağrılarına bölündü, İngilizce DOM'u bayt-bayt aynı tutmak için. TR+EN'de çalışıyor çünkü Türkçe metin sabit parça sırasına oturacak şekilde seçildi. Faz 7 Dalga 3'te bilinçli olarak seçildi. | Kabul edilen ödünleşim |
+| 33 | **AI Insights etiketi arayüzde tutarsız** — sidebar `Ai Insights` diyor, sayfa başlığı `AI Insights` diyor. Bayt-bayt çeviri kuralı (Dalga 3) ikisini de olduğu gibi koruyor, sessizce birleştirmiyor. Düzeltmek bilinçli bir metin değişikliği ve kullanıcıya bırakıldı. | Açık |
 
 ---
 

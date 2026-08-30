@@ -3,11 +3,13 @@ import { router } from '@inertiajs/react';
 import { Head, usePage } from '@inertiajs/react';
 import { useRef, useState, useEffect } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import DeleteUserForm from './Partials/DeleteUserForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 
 export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
+    const { t } = useTranslation();
     // usePage üzerinden güncel kullanıcı verisini alıyoruz
     const user = usePage().props.auth.user;
     const fileInputRef = useRef(null);
@@ -23,7 +25,13 @@ export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
     };
 
     const [avatarPreview, setAvatarPreview] = useState(getAvatarPath(user));
+    // Holds a status *kind* ('' | 'invalidType' | 'tooLarge' | 'loading' | 'success' | 'failed')
+    // rather than the rendered text itself, so the displayed message can be
+    // translated without breaking the kind checks below.
     const [uploadStatus, setUploadStatus] = useState('');
+    // Raw server-provided error message (untranslated - it comes from the
+    // backend), used only for the 'failed' kind when the server sent one.
+    const [uploadErrorMessage, setUploadErrorMessage] = useState('');
 
     // KRİTİK: Backend'den gelen user verisi değiştiğinde (router.reload sonrası) önizlemeyi tazele
     useEffect(() => {
@@ -41,19 +49,19 @@ export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
         // Dosya Türü Kontrolü
         const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
         if (!allowedTypes.includes(file.type)) {
-            setUploadStatus('Only JPG, PNG or WEBP format can be uploaded! ❌');
+            setUploadStatus('invalidType');
             return;
         }
 
         // Dosya Boyutu Kontrolü (Max 2MB)
         if (file.size > 2 * 1024 * 1024) {
-            setUploadStatus('File size exceeds 2MB limit! ❌');
+            setUploadStatus('tooLarge');
             return;
         }
 
         // Seçildiği anda geçici önizleme oluştur
         setAvatarPreview(URL.createObjectURL(file));
-        setUploadStatus('loading... ⏳');
+        setUploadStatus('loading');
 
         const formData = new FormData();
         formData.append('avatar', file);
@@ -63,7 +71,7 @@ export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
                 headers: { 'Content-Type': 'multipart/form-data' },
             })
             .then((response) => {
-                setUploadStatus('Avatar successfully updated! ✅');
+                setUploadStatus('success');
 
                 // Inertia'yı sayfadaki 'auth' verisini (kullanıcıyı) güncellemesi için zorla
                 router.reload({ only: ['auth'] });
@@ -72,15 +80,26 @@ export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
             })
             .catch((error) => {
                 console.error('Upload error:', error);
-                const errorMsg = error.response?.data?.message || 'Upload failed! ❌';
-                setUploadStatus(errorMsg);
+                // Server-supplied validation messages are left as-is (not translated).
+                setUploadErrorMessage(error.response?.data?.message || '');
+                setUploadStatus('failed');
                 // Hata durumunda önizlemeyi eski haline getir
                 setAvatarPreview(getAvatarPath(user));
             });
     };
+
+    const uploadStatusText = {
+        invalidType: t('profile:edit.uploadStatus.invalidType'),
+        tooLarge: t('profile:edit.uploadStatus.tooLarge'),
+        loading: t('profile:edit.uploadStatus.loading'),
+        success: t('profile:edit.uploadStatus.success'),
+        failed: uploadErrorMessage || t('profile:edit.uploadStatus.failed'),
+    }[uploadStatus];
+    const uploadStatusIsError =
+        uploadStatus === 'invalidType' || uploadStatus === 'tooLarge' || uploadStatus === 'failed';
     return (
-        <SidebarHeaderLayout auth={auth} pageTitle="Profile Settings">
-            <Head title="Profile" />
+        <SidebarHeaderLayout auth={auth} pageTitle={t('profile:edit.pageTitle')}>
+            <Head title={t('profile:edit.headTitle')} />
 
             <div className="flex flex-col gap-6 pb-10 max-w-5xl mx-auto">
                 {/* 📌 AVATAR YÜKLEME KARTI */}
@@ -95,16 +114,18 @@ export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
                     >
                         <img
                             src={avatarPreview}
-                            alt="Profile"
+                            alt={t('profile:edit.avatarUpload.photoAlt')}
                             className="w-full h-full object-cover"
                         />
 
                         {/* Hover efekti ile çıkan kamera simgesi */}
                         <div
-                            className={`absolute inset-0 bg-[#0f0822]/70 flex items-center justify-center transition-opacity backdrop-blur-xs ${uploadStatus.includes('loading') ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                            className={`absolute inset-0 bg-[#0f0822]/70 flex items-center justify-center transition-opacity backdrop-blur-xs ${uploadStatus === 'loading' ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                         >
                             <span className="text-purple-300 text-sm font-bold tracking-widest uppercase text-center px-2">
-                                {uploadStatus.includes('loading') ? 'Neural Link...' : '📷 Change'}
+                                {uploadStatus === 'loading'
+                                    ? t('profile:edit.avatarUpload.changing')
+                                    : t('profile:edit.avatarUpload.change')}
                             </span>
                         </div>
                     </div>
@@ -121,12 +142,12 @@ export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
                     {/* Bilgi ve Durum Mesajları */}
                     <div className="text-center sm:text-left z-10 flex-1">
                         <h3 className="text-2xl font-black text-white tracking-wide">
-                            Avatar Upload
+                            {t('profile:edit.avatarUpload.heading')}
                         </h3>
                         <p className="mt-2 text-sm text-slate-400 font-medium">
-                            Click on the image to update your neural avatar. <br />
+                            {t('profile:edit.avatarUpload.helpText')} <br />
                             <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
-                                (Max 2MB - JPG, PNG, WEBP)
+                                {t('profile:edit.avatarUpload.maxSizeNote')}
                             </span>
                         </p>
 
@@ -134,9 +155,9 @@ export default function Edit({ auth, mustVerifyEmail, status, timezones }) {
                         <div className="h-6 mt-3">
                             {uploadStatus && (
                                 <p
-                                    className={`text-sm font-bold tracking-wide transition-all ${uploadStatus.includes('failed') || uploadStatus.includes('❌') ? 'text-red-400' : uploadStatus.includes('Uploading') ? 'text-blue-400' : 'text-emerald-400'}`}
+                                    className={`text-sm font-bold tracking-wide transition-all ${uploadStatusIsError ? 'text-red-400' : 'text-emerald-400'}`}
                                 >
-                                    {uploadStatus}
+                                    {uploadStatusText}
                                 </p>
                             )}
                         </div>

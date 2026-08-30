@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 import { toPercent } from '@/Components/AiInsights/formatters';
 
 export default function MatchResultCard({
@@ -10,6 +11,7 @@ export default function MatchResultCard({
     assigned,
     onAssign,
 }) {
+    const { t } = useTranslation();
     return (
         /* Kart ARTIK bir <Link> DEGIL.
            Sebep: icine bir "ata" dugmesi
@@ -66,7 +68,7 @@ export default function MatchResultCard({
                         {result.explanation?.missing_skills?.map((skill, i) => (
                             <span
                                 key={`missing-${i}`}
-                                title="Required by the task, not on this profile"
+                                title={t('aiInsights:results.missingSkillTitle')}
                                 className="text-[8px] sm:text-[9px] bg-slate-500/5 text-slate-500 px-1.5 py-0.5 rounded-sm border border-dashed border-slate-500/30 font-bold uppercase shadow-xs"
                             >
                                 {skill}
@@ -81,7 +83,7 @@ export default function MatchResultCard({
                         %{result.match_score}
                     </span>
                     <span className="text-[8px] text-slate-500 block uppercase font-bold tracking-tighter">
-                        Match
+                        {t('aiInsights:results.matchLabel')}
                     </span>
                 </div>
             </div>
@@ -101,17 +103,25 @@ export default function MatchResultCard({
                 yukaridaki yuzdeyi verirler. */}
             {result.explanation?.components && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[8px] sm:text-[9px] text-slate-500 font-bold uppercase tracking-tighter">
-                    <span title="Share of the task's required skills this person has">
-                        Coverage {toPercent(result.explanation.components.coverage)}
+                    <span title={t('aiInsights:results.components.coverageTitle')}>
+                        {t('aiInsights:results.components.coverage', {
+                            value: toPercent(result.explanation.components.coverage),
+                        })}
                     </span>
-                    <span title="How their level compares with the level the task asks for">
-                        Level {toPercent(result.explanation.components.proficiency_fit)}
+                    <span title={t('aiInsights:results.components.levelTitle')}>
+                        {t('aiInsights:results.components.level', {
+                            value: toPercent(result.explanation.components.proficiency_fit),
+                        })}
                     </span>
-                    <span title="How far the matched skills are from expiring">
-                        Fresh {toPercent(result.explanation.components.freshness)}
+                    <span title={t('aiInsights:results.components.freshTitle')}>
+                        {t('aiInsights:results.components.fresh', {
+                            value: toPercent(result.explanation.components.freshness),
+                        })}
                     </span>
-                    <span title="Text similarity between task and profile - a tie-breaker only">
-                        Text {toPercent(result.explanation.components.text_sim)}
+                    <span title={t('aiInsights:results.components.textTitle')}>
+                        {t('aiInsights:results.components.text', {
+                            value: toPercent(result.explanation.components.text_sim),
+                        })}
                     </span>
                 </div>
             )}
@@ -137,22 +147,24 @@ export default function MatchResultCard({
                         disabled={assignStatus === 'saving' || assigned}
                         title={
                             assigned
-                                ? 'Already assigned to this task'
-                                : 'Assign this person to the selected task'
+                                ? t('aiInsights:results.alreadyAssignedTitle')
+                                : t('aiInsights:results.assignActionTitle')
                         }
                         className="shrink-0 px-3 py-1.5 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all border bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         {assignStatus === 'saving'
-                            ? 'Assigning...'
+                            ? t('aiInsights:results.assigning')
                             : assigned
-                              ? '✓ Assigned'
-                              : 'Assign'}
+                              ? t('aiInsights:results.assigned')
+                              : t('aiInsights:results.assign')}
                     </button>
                 </div>
             )}
 
             {assignStatus === 'error' && (
-                <p className="mt-1 text-[9px] text-pink-400 font-bold">Assignment failed.</p>
+                <p className="mt-1 text-[9px] text-pink-400 font-bold">
+                    {t('aiInsights:results.assignmentFailed')}
+                </p>
             )}
         </div>
     );

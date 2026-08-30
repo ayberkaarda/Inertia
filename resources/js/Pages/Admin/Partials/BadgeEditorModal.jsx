@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 export default function BadgeEditorModal({
     editingUser,
     allBadges,
@@ -6,12 +8,14 @@ export default function BadgeEditorModal({
     onCancel,
     onSave,
 }) {
+    const { t } = useTranslation();
     return (
         <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
             <div className="bg-[#1a0b2e] border border-purple-500/40 rounded-3xl p-6 sm:p-10 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-8">
                     <h3 className="text-lg font-black text-white uppercase italic">
-                        Syncing Badges: <span className="text-purple-400">{editingUser.name}</span>
+                        {t('admin:badgeEditorModal.title')}{' '}
+                        <span className="text-purple-400">{editingUser.name}</span>
                     </h3>
                     <button onClick={onCancel} className="text-slate-400 hover:text-white text-2xl">
                         ✕
@@ -43,13 +47,13 @@ export default function BadgeEditorModal({
                         onClick={onCancel}
                         className="px-8 py-3 rounded-xl text-xs font-black text-slate-400 hover:text-white transition uppercase"
                     >
-                        Cancel
+                        {t('common:actions.cancel')}
                     </button>
                     <button
                         onClick={onSave}
                         className="bg-emerald-600 text-white px-10 py-3 rounded-xl text-xs font-black hover:bg-emerald-500 transition shadow-2xl"
                     >
-                        Save Neural Links
+                        {t('admin:badgeEditorModal.save')}
                     </button>
                 </div>
             </div>

@@ -1,10 +1,24 @@
 // Panonun uc kolonu. Sira backend'deki durum makinesinin sirasi:
 // todo -> in_progress -> done (bkz. App\Models\Card::ALLOWED_TRANSITIONS).
-export const TASK_COLUMNS = [
-    { key: 'todo', label: 'To Do', accent: 'text-slate-400', dot: 'bg-slate-500' },
-    { key: 'in_progress', label: 'In Progress', accent: 'text-blue-400', dot: 'bg-blue-500' },
-    { key: 'done', label: 'Done', accent: 'text-emerald-400', dot: 'bg-emerald-500' },
-];
+//
+// This module is a plain data/JS helper (no React, no hooks — see the note on
+// `Layouts/Partials/searchFilters.js`, which established the pattern), so the
+// column labels cannot call `useTranslation()` themselves. Keys and styling
+// are static; `getTaskColumns(t)` takes the translation function as a
+// parameter and builds the label per call.
+const TASK_COLUMN_STYLE = {
+    todo: { i18nKey: 'todo', accent: 'text-slate-400', dot: 'bg-slate-500' },
+    in_progress: { i18nKey: 'inProgress', accent: 'text-blue-400', dot: 'bg-blue-500' },
+    done: { i18nKey: 'done', accent: 'text-emerald-400', dot: 'bg-emerald-500' },
+};
+
+const TASK_COLUMN_KEYS = Object.keys(TASK_COLUMN_STYLE);
+
+export const getTaskColumns = (t) =>
+    TASK_COLUMN_KEYS.map((key) => {
+        const { i18nKey, accent, dot } = TASK_COLUMN_STYLE[key];
+        return { key, label: t(`sprints:board.columns.${i18nKey}`), accent, dot };
+    });
 
 // Backend gecis doneminde `status` ile `is_completed`'i iki yonlu senkron
 // tutuyor, ama modeli atlayan ham SQL ile yazilmis satirlarda `status` DB
@@ -12,7 +26,7 @@ export const TASK_COLUMNS = [
 // belirleyici: `status` yoksa ya da satir "bitti" damgaliysa done kabul edilir.
 export const taskStatus = (task) => {
     if (task.is_completed) return 'done';
-    return TASK_COLUMNS.some((c) => c.key === task.status) ? task.status : 'todo';
+    return TASK_COLUMN_KEYS.includes(task.status) ? task.status : 'todo';
 };
 
 // `cards.position` bugune kadar YAZILIYOR ama hicbir yerde OKUNMUYORDU.
@@ -31,11 +45,14 @@ export const groupTasksByStatus = (tasks = []) => {
 // KARISMAMALI: Sprints/Index.test.jsx 'Mark this mission as completed' ve
 // 'Only assigned members can complete this task' basliklarini TEK bir ogede
 // bulmayi bekliyor, yani gecis dugmesi kendi metnini kullanmak zorunda.
-export const moveTitle = (canComplete, status) => {
-    if (!canComplete) return 'Only assigned members can move this task';
+//
+// `t` parametre olarak geciliyor (bkz. dosya basindaki not) — bu fonksiyon
+// da saf JS, React hook'u yok.
+export const moveTitle = (t, canComplete, status) => {
+    if (!canComplete) return t('sprints:task.moveDisabledTitle');
     return status === 'todo'
-        ? 'Move this mission to in progress'
-        : 'Move this mission back to to do';
+        ? t('sprints:task.moveToInProgressTitle')
+        : t('sprints:task.moveBackToTodoTitle');
 };
 
 // Gorevin MEVCUT yetenek/seviye listesini duzenleme formunun bekledigi

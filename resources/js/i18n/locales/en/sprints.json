@@ -1,0 +1,91 @@
+{
+    "page": {
+        "title": "Sprints",
+        "headTitle": "Active Sprints"
+    },
+    "header": {
+        "title": "Sprint Task Board",
+        "statusActive": "🟢 Neural Link Active",
+        "cancelCreate": "✖ Cancel",
+        "createSprint": "➕ Create Sprint"
+    },
+    "createForm": {
+        "nameLabel": "Sprint name",
+        "namePlaceholder": "Project X...",
+        "deadlineLabel": "Deadline",
+        "startDateLabel": "Start Date",
+        "startDateHint": "If left empty, today's date is used.",
+        "techStackLabel": "Tech Stack (Badges)",
+        "coreSkillsLabel": "Core Skills",
+        "submit": "Launch Mission"
+    },
+    "editForm": {
+        "title": "Modify Sprint Blueprint",
+        "nameLabel": "Sprint Name",
+        "deadlineLabel": "Deadline Date",
+        "techStackLabel": "Tech Stack",
+        "coreSkillsLabel": "Core Skills",
+        "cancel": "✖ Cancel",
+        "save": "💾 Save Blueprint"
+    },
+    "card": {
+        "expiredLabel": "⌛ EXPIRED",
+        "deadlineLabel": "📅 DEADLINE",
+        "vault": "Vault",
+        "vaultOpenTitle": "Open Active Vault",
+        "vaultLockedTitle": "You must join a task to unlock this vault.",
+        "locked": "Locked",
+        "archiveAvailableTitle": "Archive view available. Vault is locked for new drops.",
+        "archiveMemberOnlyTitle": "You must be a member to view this archive.",
+        "statusToggleTitle": "Click to toggle or revive status",
+        "statusToggleDisabledTitle": "Only admins can change status"
+    },
+    "board": {
+        "columns": {
+            "todo": "To Do",
+            "inProgress": "In Progress",
+            "done": "Done"
+        },
+        "noMissionsAssigned": "No missions assigned",
+        "empty": "Empty"
+    },
+    "task": {
+        "completeEnabledTitle": "Mark this mission as completed",
+        "completeDisabledTitle": "Only assigned members can complete this task",
+        "completed": "Completed",
+        "sprintLocked": "Sprint Locked",
+        "complexity": "{{level}}★COMPLEXITY",
+        "moveDisabledTitle": "Only assigned members can move this task",
+        "moveToInProgressTitle": "Move this mission to in progress",
+        "moveBackToTodoTitle": "Move this mission back to to do",
+        "start": "START",
+        "backToDo": "BACK TO DO",
+        "join": "JOIN"
+    },
+    "taskForm": {
+        "titlePlaceholder": "Add mission...",
+        "add": "ADD"
+    },
+    "editTaskForm": {
+        "title": "Edit Mission Core",
+        "requiredSkillsLabel": "Required Skills",
+        "addSkillTitle": "Add a required skill",
+        "addSkill": "+ Skill",
+        "noSkillsDefined": "No skills defined yet.",
+        "noSkillRequirements": "No skill requirements — every candidate scores the same on proficiency.",
+        "requiredSkillAria": "Required skill",
+        "minLevelAria": "Minimum required level",
+        "minLevelTitle": "Minimum proficiency level this task asks for",
+        "removeSkillTitle": "Remove this skill requirement",
+        "levelLabel": "Level:",
+        "save": "💾 Save"
+    },
+    "confirm": {
+        "deleteSprint": "Are you sure you want to delete this Sprint TOGETHER WITH ALL ITS TASKS?",
+        "changeStatus": "Do you want to change the sprint status to '{{status}}'?",
+        "completeSprint": "Completing the sprint locks all tasks inside it. Continue?",
+        "reviveSprint": "Are you sure you want to make this expired sprint ACTIVE again?",
+        "completeTask": "Mark task \"{{title}}\" as completed?",
+        "deleteTask": "Are you sure you want to delete this task?"
+    }
+}

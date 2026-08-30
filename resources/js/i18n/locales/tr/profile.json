@@ -1,0 +1,68 @@
+{
+    "shared": {
+        "saved": "Kaydedildi."
+    },
+    "edit": {
+        "headTitle": "Profil",
+        "pageTitle": "Profil Ayarları",
+        "avatarUpload": {
+            "heading": "Avatar Yükleme",
+            "photoAlt": "Profil",
+            "changing": "Nöral Bağlantı...",
+            "change": "📷 Değiştir",
+            "helpText": "Nöral avatarınızı güncellemek için görsele tıklayın.",
+            "maxSizeNote": "(Maks 2MB - JPG, PNG, WEBP)"
+        },
+        "uploadStatus": {
+            "invalidType": "Yalnızca JPG, PNG veya WEBP formatı yüklenebilir! ❌",
+            "tooLarge": "Dosya boyutu 2MB sınırını aşıyor! ❌",
+            "loading": "yükleniyor... ⏳",
+            "success": "Avatar başarıyla güncellendi! ✅",
+            "failed": "Yükleme başarısız! ❌"
+        }
+    },
+    "updateProfileInformation": {
+        "heading": "Profil Bilgileri",
+        "description": "Hesabınızın profil bilgilerini ve e-posta adresini güncelleyin.",
+        "nameLabel": "Ad",
+        "emailLabel": "E-posta",
+        "timezoneLabel": "Saat Dilimi",
+        "timezoneAutomatic": "Otomatik ({{timezone}})",
+        "timezoneHelp": "Tarih ve saatler UTC olarak saklanır ve bu saat diliminde görüntülenir.",
+        "unverified": "E-posta adresiniz doğrulanmamış.",
+        "resendVerification": "Doğrulama e-postasını yeniden göndermek için buraya tıklayın.",
+        "verificationSent": "E-posta adresinize yeni bir doğrulama bağlantısı gönderildi."
+    },
+    "updatePassword": {
+        "heading": "Parolayı Güncelle",
+        "description": "Hesabınızın güvenliği için uzun, rastgele bir parola kullandığınızdan emin olun.",
+        "currentPasswordLabel": "Mevcut Parola",
+        "newPasswordLabel": "Yeni Parola",
+        "confirmPasswordLabel": "Parolayı Onayla"
+    },
+    "deleteAccount": {
+        "heading": "Hesabı Sil",
+        "description": "Hesabınız silindiğinde, tüm kaynakları ve verileri kalıcı olarak silinecektir. Hesabınızı silmeden önce, saklamak istediğiniz tüm veri veya bilgileri indirin.",
+        "button": "Hesabı Sil",
+        "modalHeading": "Hesabınızı silmek istediğinizden emin misiniz?",
+        "modalDescription": "Hesabınız silindiğinde, tüm kaynakları ve verileri kalıcı olarak silinecektir. Hesabınızı kalıcı olarak silmek istediğinizi onaylamak için lütfen parolanızı girin.",
+        "passwordLabel": "Parola"
+    },
+    "show": {
+        "backToLastPage": "Önceki sayfaya dön",
+        "headTitle": "{{name}} - Profil",
+        "pageTitle": "{{name}} - Profil Görünümü",
+        "talentScore": "Yetenek Puanı",
+        "performance": "Performans",
+        "sendMessage": "Mesaj Gönder",
+        "acquiredBadges": "Kazanılan Rozetler",
+        "unlockedCount": "{{count}} Açıldı",
+        "noBadges": "Açılmış rozet yok.",
+        "activeSkills": "Aktif Yetenekler",
+        "skillLevel": "SV {{level}}",
+        "syncedCount": "{{count}} Senkronize",
+        "noSkills": "Aktif yetenek bulunamadı.",
+        "activityTimeline": "Etkinlik Zaman Çizelgesi",
+        "noActivity": "Yakın zamanda etkinlik yok."
+    }
+}

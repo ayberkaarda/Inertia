@@ -1,5 +1,6 @@
 import SidebarHeader from '@/Layouts/SidebarHeaderLayout';
 import { Head, Link } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
 import cardBgSrc from '@/assets/images/card-bg.webp';
 
 export default function TalentMatrix({
@@ -10,6 +11,7 @@ export default function TalentMatrix({
     dbLearningPathYesterday = [],
     topBadge = null,
 }) {
+    const { t } = useTranslation();
     // İkon Renklendirici Yardımcı Fonksiyonlar
     const getPathIcon = (type) => {
         if (type === 'out')
@@ -38,8 +40,8 @@ export default function TalentMatrix({
     };
 
     return (
-        <SidebarHeader auth={auth} pageTitle="Talent Matrix">
-            <Head title="Talent Matrix">
+        <SidebarHeader auth={auth} pageTitle={t('talent:page.title')}>
+            <Head title={t('talent:page.title')}>
                 <link rel="preload" as="image" href={cardBgSrc} />
             </Head>
 
@@ -60,7 +62,7 @@ export default function TalentMatrix({
 
                         <div className="flex justify-between items-start relative z-10">
                             <h3 className="text-white font-bold text-base sm:text-lg tracking-wide drop-shadow-md">
-                                Skill Profile
+                                {t('talent:skillProfile.heading')}
                             </h3>
 
                             {/* Dinamik Rozet İkonu */}
@@ -73,7 +75,7 @@ export default function TalentMatrix({
                                     />
                                 ) : (
                                     <span className="font-black text-sm sm:text-xl text-slate-300">
-                                        N/A
+                                        {t('talent:skillProfile.badgeFallback')}
                                     </span>
                                 )}
                             </div>
@@ -102,7 +104,7 @@ export default function TalentMatrix({
 
                         <div className="flex justify-between items-start relative z-10">
                             <h3 className="text-white font-bold text-base sm:text-lg tracking-wide drop-shadow-md">
-                                Talent Score
+                                {t('talent:talentScore.heading')}
                             </h3>
                             <span className="text-slate-300 cursor-pointer text-lg sm:text-xl hover:text-white transition-colors drop-shadow-xs">
                                 •••
@@ -118,7 +120,7 @@ export default function TalentMatrix({
                                     </span>
                                 </h2>
                                 <p className="text-[10px] sm:text-sm font-bold text-purple-300 sm:text-slate-300 mt-1 sm:mt-2 tracking-widest drop-shadow-xs uppercase">
-                                    Improve Yourself.
+                                    {t('talent:talentScore.tagline')}
                                 </p>
                             </div>
                             <div className="hidden sm:block text-4xl mb-2 opacity-50 drop-shadow-xl">
@@ -133,7 +135,7 @@ export default function TalentMatrix({
                     {/* Sol Alt: Competency Breakdown */}
                     <div className="bg-[#160d33]/90 backdrop-blur-xl border border-purple-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col">
                         <h3 className="text-white font-bold text-sm sm:text-base tracking-wide mb-4 sm:mb-6 uppercase">
-                            Competency Breakdown
+                            {t('talent:competency.heading')}
                         </h3>
 
                         <div className="flex flex-col gap-3 sm:gap-4 max-h-[350px] overflow-y-auto scrollbar-thin scrollbar-thumb-purple-500/20 pr-1">
@@ -151,14 +153,16 @@ export default function TalentMatrix({
                                                 {comp.skill}
                                             </p>
                                             <p className="text-[9px] sm:text-[11px] font-bold text-purple-400 mt-1 uppercase tracking-wider">
-                                                Tasks: {comp.tasks}
+                                                {t('talent:competency.tasksLabel', {
+                                                    count: comp.tasks,
+                                                })}
                                             </p>
                                         </div>
                                     </div>
                                 ))
                             ) : (
                                 <div className="text-slate-500 text-xs sm:text-sm text-center py-6 sm:py-10 border border-dashed border-white/5 rounded-2xl">
-                                    No active competencies found.
+                                    {t('talent:competency.empty')}
                                 </div>
                             )}
                         </div>
@@ -167,14 +171,14 @@ export default function TalentMatrix({
                     {/* Sağ Alt: Learning Path & Evolution */}
                     <div className="bg-[#160d33]/90 backdrop-blur-xl border border-purple-500/20 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col">
                         <h3 className="text-white font-bold text-sm sm:text-base tracking-wide mb-4 sm:mb-6 uppercase">
-                            Learning Path & Evolution
+                            {t('talent:learningPath.heading')}
                         </h3>
 
                         <div className="flex flex-col overflow-y-auto max-h-[350px] pr-2 scrollbar-thin scrollbar-thumb-purple-500/20">
                             {/* NEWEST SECTION */}
                             <div className="mb-4">
                                 <h4 className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3 sm:mb-4">
-                                    LATEST ACTIVITY
+                                    {t('talent:learningPath.latestActivity')}
                                 </h4>
                                 <div className="flex flex-col gap-3 sm:gap-4">
                                     {dbLearningPathNewest.length > 0 ? (
@@ -205,7 +209,7 @@ export default function TalentMatrix({
                                         ))
                                     ) : (
                                         <div className="text-[10px] text-slate-600 italic">
-                                            No recent activity detected.
+                                            {t('talent:learningPath.empty')}
                                         </div>
                                     )}
                                 </div>
@@ -215,7 +219,7 @@ export default function TalentMatrix({
                             {dbLearningPathYesterday.length > 0 && (
                                 <div>
                                     <h4 className="text-[9px] sm:text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3 sm:mb-4 mt-4 sm:mt-6 border-t border-white/5 pt-4 sm:pt-6">
-                                        PAST HISTORY
+                                        {t('talent:learningPath.pastHistory')}
                                     </h4>
                                     <div className="flex flex-col gap-3 sm:gap-4">
                                         {dbLearningPathYesterday.map((item) => (

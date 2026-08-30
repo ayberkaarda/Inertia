@@ -1,0 +1,67 @@
+{
+    "page": {
+        "title": "Yapay Zeka İçgörüleri"
+    },
+    "matcher": {
+        "heading": "🧠 Öngörülü Eşleştirici",
+        "description": "Bir proje görevi seçin, yapay zekamız gereken yetenekleri analiz ederek yetenek havuzunuzdan en uygun ekip üyelerini önersin. Görevi tarif etmeniz yeterli, gerisini izleyin!",
+        "error": "Yapay Zeka motoruyla iletişim kurulurken bir hata oluştu."
+    },
+    "form": {
+        "taskLabel": "Görev",
+        "freeTextOption": "Yalnızca serbest metin (görev bağlamı yok)",
+        "sentToEngine": "Motora gönderilen:",
+        "complexityBadge": "zorluk {{level}}",
+        "noCuratedSkills": "küratörlüğü yapılmış yetenek talebi yok",
+        "descriptionPlaceholder": "Örnek: React ve Node.js kullanarak duyarlı bir web uygulaması geliştirin...",
+        "submitIdle": "🎯 En İyi Eşleşmeyi Bul",
+        "submitLoading": "Analiz ediliyor..."
+    },
+    "results": {
+        "heading": "Eşleşme Sonuçları:",
+        "totalCandidates": "Toplam Aday: {{count}}",
+        "fitIndexNote": "Uyum endeksi: bu kişinin görevin istediklerinden ne kadarına sahip olduğu, ne derinlikte ve ne kadar güncel. Bir başarı olasılığı değildir.",
+        "pickTaskHint": "Bu sonuçlardan doğrudan birini atamak için yukarıdan bir görev seçin.",
+        "matchLabel": "Eşleşme",
+        "missingSkillTitle": "Görev tarafından isteniyor, bu profilde yok",
+        "assign": "Ata",
+        "assigning": "Atanıyor...",
+        "assigned": "✓ Atandı",
+        "assignmentFailed": "Atama başarısız oldu.",
+        "alreadyAssignedTitle": "Bu göreve zaten atanmış",
+        "assignActionTitle": "Bu kişiyi seçilen göreve ata",
+        "components": {
+            "coverage": "Kapsam {{value}}",
+            "coverageTitle": "Bu kişinin sahip olduğu, görevin gerektirdiği yeteneklerin payı",
+            "level": "Seviye {{value}}",
+            "levelTitle": "Seviyesinin görevin istediği seviyeyle karşılaştırması",
+            "fresh": "Güncellik {{value}}",
+            "freshTitle": "Eşleşen yeteneklerin süresinin dolmasına ne kadar var",
+            "text": "Metin {{value}}",
+            "textTitle": "Görev ile profil arasındaki metin benzerliği - yalnızca eşitlik bozucu"
+        },
+        "pagination": {
+            "page": "Sayfa {{current}} / {{total}}"
+        }
+    },
+    "optimizationMatrix": {
+        "heading": "Yetenek Optimizasyon Matrisi",
+        "columns": {
+            "employee": "Çalışan",
+            "skillSet": "Yetenek Seti",
+            "performanceIndex": "Performans Endeksi",
+            "growthPotential": "Gelişim Potansiyeli"
+        },
+        "skillGain": "{{value}} Yetenek Kazancı"
+    },
+    "projectInsights": {
+        "heading": "Proje İçgörüleri",
+        "columns": {
+            "taskName": "Görev Adı",
+            "complexity": "Zorluk",
+            "assignmentReason": "Atama Nedeni",
+            "successConfidence": "Başarı Güveni"
+        },
+        "calculatedRisk": "Hesaplanan Risk"
+    }
+}
