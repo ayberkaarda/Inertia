@@ -35,7 +35,7 @@ Devam eden çalışma: hobi/portfolyo seviyesindeki kod tabanını production-gr
 | **8** | Kanban dürüstleştirme: `cards.status` + `completed_at`, üç kolonlu tıklamalı UI, `done` geri dönüşü kapalı, ölü board katmanı düşürüldü | 🟨 kısmen — iki madde açık, bkz. Karar 11 |
 | **9** | Öneri döngüsü ve veri toplama: gerçek kart seçici, "ata" butonu, `recommendation_events`, yetenek/seviye küratörlüğü UI'ı | ✅ tamamlandı — bkz. Karar 12 (bir kriter yalnızca çalışma zamanında doğrulanabilir) |
 | **10** | Sahte metrik dürüstleştirme ve şema tamamlama: 5 maddenin 5'i tamamlandı; sahiplik yetki kararı ADR-0012 ile reddedilerek kapandı (Karar 14), `sprints.start_date` yazma yolu indi (Karar 15) | ✅ tamamlandı |
-| **7** | Dokümantasyon: README (iki dilli) ✅, `docs/adr/` ✅, `docs/ARCHITECTURE.md` ✅ — **açık kalanlar:** API dokümantasyonu, i18n, TypeScript migrasyonunun tamamlanması, bileşen bölme | 🟨 kısmen |
+| **7** | Dokümantasyon: README (iki dilli) ✅, `docs/adr/` ✅, `docs/ARCHITECTURE.md` ✅, `docs/API.md` ✅ (Dalga 1), bileşen bölme ✅ (Dalga 1) — **açık kalanlar:** TypeScript çekirdek dilimi (Dalga 2, sürüyor), i18n (Dalga 3) | 🟨 kısmen |
 
 > Faz 6 (Docker + gözlemlenebilirlik) bölündü: Docker kısmı ortam engeli olduğu için Faz -1'e çekildi; loglama / health-check / `.env.example` denetimi Faz 6 başlığıyla ayrıca tamamlandı (bkz. Karar 8).
 >
@@ -94,22 +94,24 @@ Faz durumu tablosundaki açık kalanlar (API dokümantasyonu, i18n, TypeScript m
 
 ### Verilen kararlar
 
-1. **TypeScript: çekirdek dilim, tam migrasyon değil.** TS aracı kurulur (`tsconfig.json`, ESLint TS desteği, Vite tarafı); paylaşılan yüzey tiplenir — Inertia sayfa prop'ları, model tipleri, hook'lar ve util'ler `.ts` olur. Sayfa bileşenleri `.jsx` kalır ama tipli prop alır. Kalan dosyalar için açık bir göç planı yazılır. **Bugünkü durum (teyit edildi):** `resources/js` altında **0** `.ts`/`.tsx`, **43** `.jsx`.
+1. **TypeScript: çekirdek dilim, tam migrasyon değil.** TS aracı kurulur (`tsconfig.json`, ESLint TS desteği, Vite tarafı); paylaşılan yüzey tiplenir — Inertia sayfa prop'ları, model tipleri, hook'lar ve util'ler `.ts` olur. Sayfa bileşenleri `.jsx` kalır ama tipli prop alır. Kalan dosyalar için açık bir göç planı yazılır. **Dalga 1 sonrası durum:** `resources/js` altında **0** `.ts`/`.tsx`, **52** `.jsx` (bileşen bölmesiyle 43'ten 52'ye çıktı — bkz. Karar 16).
 2. **i18n: iki dilli altyapı (TR + EN).** `react-i18next` kurulur, tüm arayüz metinleri çeviri dosyalarına çıkarılır, dil seçici eklenir. Gerekçe: README'ler zaten iki dilli, arayüz ise bugün Türkçe/İngilizce karışık (aynı ekranda "Sprint Task Board" ile "Başlangıç Tarihi" yan yana).
 3. **API dokümantasyonu: `docs/API.md`.** Elle yazılmış, kodla doğrulanmış markdown — rota tablosu, yetki modeli, JSON uçlarının istek/yanıt şekilleri, ai-engine HMAC sözleşmesi, hata biçimleri, rate limit'ler. OpenAPI/Swagger yapılmayacak; gerekçe: uygulama ağırlıklı olarak Inertia, gerçek JSON uçları az sayıda, spec'in büyük kısmı HTML dönen rotaları tarif etmeye çalışırdı.
 4. **Bileşen bölme** dördüncü madde olarak duruyor.
 
 ### Yürütme sırası
 
-- **Dalga 1 (paralel, dosya çakışması yok):**
-  - `docs/API.md` yazımı — tamamen bağımsız, yalnızca rotaları/controller'ları okur.
+- **Dalga 1 — ✅ tamamlandı (paralel, dosya çakışması olmadı):**
+  - `docs/API.md` yazımı — tamamen bağımsız, yalnızca rotaları/controller'ları okudu.
   - **Bileşen bölme** — bugünkü büyük dosyalar (satır sayıları bu oturumda kodda teyit edildi):
     - `resources/js/Pages/Sprints/Index.jsx` — **1188** satır
     - `resources/js/Pages/Admin/UserManagement.jsx` — **707** satır
     - `resources/js/Pages/AiInsights.jsx` — **677** satır
     - `resources/js/Pages/Dashboard.jsx` — **616** satır
     - `resources/js/Layouts/SidebarHeaderLayout.jsx` — **487** satır
-- **Dalga 2:** TypeScript çekirdek dilimi.
+
+  Sonuçlar, doğrulama yöntemi ve bu dalgada oturan import kuralı: bkz. Karar 16.
+- **Dalga 2:** TypeScript çekirdek dilimi — şu an sürüyor.
 - **Dalga 3:** i18n (TR + EN, dil seçici).
 
 **Sıralamanın gerekçesi:**
@@ -359,6 +361,26 @@ tanımının yorumunda ve ADR-0012'de yazılı.
 
 `StoreSprintRequest::rules()` `'start_date' => 'nullable|date|before_or_equal:end_date'` aldı (`app/Http/Requests/Sprints/StoreSprintRequest.php:34`); `end_date`'e karşı yön (`after_or_equal:start_date`) eklenmedi çünkü `start_date` gönderilmediğinde geçerli isteği 422 yapardı. `CreateSprintAction` beşinci argüman olarak `?string $startDate` alıyor ve `'start_date' => $startDate ?? now()->toDateString()` yazıyor (`app/Actions/Sprints/CreateSprintAction.php:34,40`). **Varsayılan bugün:** istemci belirtmezse sprint'in başlangıcı doğal olarak açıldığı gündür; NULL bırakmak kolonu var olmadığı duruma geri döndürür ve süre hesabını yine imkânsız kılardı. **Backfill yok:** `user_id` (Karar 1) ile aynı desen — kolon eklenmeden önceki sprintlerde bu bilgi hiç kaydedilmedi. `SprintController::store()` beşinci argüman olarak geçiriyor (`:100`), UI'da opsiyonel "Başlangıç Tarihi" alanı var (`resources/js/Pages/Sprints/Index.jsx:395-402`). Test: `tests/Feature/SprintEndpointsTest.php` üç senaryo. Canlı doğrulama: dev veritabanındaki yeni sprint `start_date = 2026-08-16` ile doğdu.
 
+### 16. Faz 7 Dalga 1 — API dokümantasyonu ve bileşen bölme
+
+**API dokümantasyonu.** `docs/API.md` yazıldı — 898 satır, elle yazılmış ve kodla doğrulanmış, OpenAPI/Swagger yok (Karar 3 ile tutarlı). 62 rota belgeleniyor (16 Inertia + 1 koşullu, 9 JSON, 35 redirect, 1 dosya indirme), yanında yetkilendirme modeli, JSON istek/yanıt şekilleri, ai-engine HMAC sözleşmesi, broadcast kanalları, hata biçimleri ve rate limit'ler. Dosyadaki 109 benzersiz `file:line` atıfının tamamı bağımsız doğrulandı: her biri gerçek bir dosyaya ve aralık içindeki bir satıra çözülüyor, rate-limit iddiaları `routes/*.php` ile birebir eşleşiyor.
+
+**Bileşen bölme.** Beş monolitik dosya, hepsi davranış değişikliği sıfır saf refactor:
+
+| Dosya | Önce | Sonra | Yeni dosya sayısı | Nereye |
+|---|---:|---:|---:|---|
+| `resources/js/Pages/Sprints/Index.jsx` | 1188 | 318 | 10 | `Sprints/Partials/` |
+| `resources/js/Pages/Admin/UserManagement.jsx` | 707 | 318 | 7 | `Admin/Partials/` |
+| `resources/js/Pages/AiInsights.jsx` | 677 | 191 | 9 | `Components/AiInsights/` |
+| `resources/js/Pages/Dashboard.jsx` | 616 | 110 | 6 | `Components/Dashboard/` |
+| `resources/js/Layouts/SidebarHeaderLayout.jsx` | 487 | 169 | 5 | `Layouts/Partials/` |
+
+**Doğrulama yöntemi (tekrar kullanılabilir olduğu için kayda geçti):** her bölme için `git show HEAD:<dosya>`'daki ve sonuç dosyalarının birleşiminden çıkarılan tüm string literaller iki küme olarak çıkarıldı ve farkı alındı. Beşinde de yeni import specifier'ları dışında kümeler birebir aynıydı — her Tailwind class'ı, UI string'i ve route adı hayatta kaldı. Dalga sonrası kapılar: `npm run lint` 0 hata / 19 uyarı (değişmeyen taban), `npm run test` 60/60, `npm run build` başarılı, `npm run format:check` bilinen `vercel.json` CRLF yanlış pozitifi dışında temiz (bkz. Bilinen engeller #20).
+
+**Bu dalgada oturan kural:** birlikte konumlanan bir `Partials/` alt dizini **göreli** import edilir (`./Partials/X`, kardeşler arası `./X`) — bu, önceden var olan `resources/js/Pages/Profile/Edit.jsx:6-8` deseniyle örtüşüyor. `@/` alias'ı yalnızca gerçekten dizinler arası import'lar için kullanılıyor. Dalga 1'in tüm çıktısı bu kuralı izliyor.
+
+`docs/API.md` yazılırken görülen, düzeltilmeyen kod bulguları: bkz. Bilinen engeller #24-27 (bir tanesi, #28, incelenip açık OLMADIĞI kaydedilen bir bulgu). Dalga 1'de ortaya çıkan yeni build/tooling bulguları: bkz. Bilinen engeller #21-23. Bileşen bölme sırasında görülen, bilinçli olarak düzeltilmeyen küçük kod kalitesi kusurları: bkz. Bilinen engeller #29.
+
 ---
 
 ## Bilinen engeller
@@ -385,6 +407,15 @@ tanımının yorumunda ve ADR-0012'de yazılı.
 | 18 | **Hata izleme servisi yok** — Sentry bilinçli olarak eklenmedi (Karar 8.3). Bugün istisnalar yalnızca yapılandırılmış logda; gruplama, sürüm bazlı regresyon takibi ve uyarı yönlendirme yok. | Kabul edilen karar; bir DSN sağlandığında yeniden açılmalı |
 | 19 | **`/workspaces` sayfasında biçimlendirme kusuru** — Authors Table'da bazı satırlar "h estimated" gösteriyor, sayı yok. Kaynağı `app/Http/Controllers/Api/WorkspaceController.php:121`: `'workload' => $workload.'h estimated'`; `$workload`, `SUM(cards.estimated_hours)` sonucudur ve kullanıcının kartları var ama hepsinin `estimated_hours`'ı NULL ise SQL `SUM` **NULL** döner (grup satırı var olduğu için `->get($id, 0)`'daki varsayılan 0 devreye girmiyor) — PHP'de `null.'h estimated'` → `'h estimated'`. `:126`'daki sıralama da aynı string'e `str_replace` uyguluyor, yani bu satırlar sıralamada `0` gibi davranıyor. Bu oturumda tespit edildi, düzeltilmedi. | Açık |
 | 20 | **`vercel.json` yerelde `prettier --check` tarafından hatalı bildirilir, CI hatası DEĞİLDİR.** Commit'teki blob LF satır sonlarıyla; Windows'ta `core.autocrlf=true` olduğu için çalışma kopyası CRLF görünüyor. CI (Linux) LF görür ve geçer. Bu dosyayı "düzeltmek" gereksiz bir gerçek değişiklik üretir. **Ayrıca:** CI kapıları yalnızca `pint` + `eslint`ten ibaret değil — `npm run format:check` (prettier) ve `composer analyse` (phpstan level 5) de var; bir önceki oturumda CI tam olarak bu ikisinden kırmızıya düşmüştü çünkü ajanlar yalnızca pint/eslint koşturmuştu. | Bilgi notu — davranışsal düzeltme gerekmiyor |
+| 21 | **Test bundle'ları prod'a gidiyor** — `resources/js/app.jsx:13`'teki `import.meta.glob('./Pages/**/*.jsx')` deseni `*.test.jsx` dosyalarını da eşliyor; `npm run build` bu yüzden `public/build/assets/` altına test chunk'ları basıyor (`AiInsights.test-*.js` ~60 kB, `@testing-library`'yi de sürüklüyor). Lazy chunk oldukları için çalışma zamanında yüklenmiyorlar ama indirilebilir statik varlık olarak yayınlanıyorlar — saf ölü ağırlık. Faz 7'den önce vardı, bu fazda üretilmedi. Düzeltme negatif glob olurdu (`'./Pages/**/!(*.test).jsx'`). | Açık — Dalga 1 kapsamı dışında |
+| 22 | **Windows'ta büyük/küçük harfe duyarsız modül çözümleme tuzağı** — aynı dizinde bir `Foo.js` + `Foo.jsx` çifti sessizce yanlış çözülüyor: Vite `.js`'i `.jsx`'ten önce deniyor, `import Foo from './Foo'` yardımcı modülü seçiyor ve bileşen `undefined` render ediyor. Sprints bölmesinde gerçekten yaşandı (`taskBoard.js` adlı bir yardımcı dosya `TaskBoard.jsx` ile çakıştı, 14 Sprints testinin tamamını "Element type is invalid" ile kırdı); yardımcı dosya `boardHelpers.js` olarak yeniden adlandırılarak çözüldü. | Kabul edilen ödünleşim — kural: böyle bir çift asla oluşturulmasın |
+| 23 | **Bilgi notu — `@` import alias `vite.config.js`'te DEĞİL.** `@` alias'ı `laravel-vite-plugin`'in `config` kancasındaki `defaultAliases = { "@": "/resources/js" }`'den geliyor, `vite.config.js`'ten veya `jsconfig.json`'dan değil; `vitest.config.js` kendi ayrı kopyasını tutuyor. `vite.config.js`'te `resolve.alias` olmaması bu dalgada build'i kıran bir hata olarak işaretlenmişti — bu YANLIŞTI, `npm run build` başarıyla geçiyor, ampirik doğrulandı. | Bilgi notu — yeniden bulgu olarak işaretlenmesin |
+| 24 | **`SprintController::joinTask()` yetkilendirme çağrısı içermiyor** (`app/Http/Controllers/SprintController.php:231-239`) — aynı controller'daki her kardeş eylemin aksine. Bu bir yetki AÇIĞI değil: eylem `$request->user()`'ı atıyor, yani bir çağıran yalnızca kendini katabilir. Gerçek risk yan etkide: `App\Actions\Tasks\JoinTaskAction::__invoke()` `grantStarterSkills()` çağırıyor, yani bir kullanıcı keyfi görevlere katılarak kendi profiline başlangıç yetenekleri kazandırabilir ve bu, eşleştirme motorunun rosterini besler. Veri bütünlüğü / oyunlaştırma sorunu olarak sınıflandırılmalı. `docs/API.md` yazılırken tespit edildi. | Açık |
+| 25 | **`UserController::index()` ölü kod** — hiçbir rota ona bağlanmıyor, yalnızca `show()` route'lanıyor. `docs/API.md` yazılırken tespit edildi. | Açık |
+| 26 | **`App\Http\Controllers\Api\BadgeController` tamamen route'suz ölü kod** — rozet oluşturma gerçekte `Admin\UserManagementController::storeBadge` üzerinden geçiyor. `docs/API.md` yazılırken tespit edildi. | Açık |
+| 27 | **`password.confirm` middleware tam bağlı ama hiçbir rotaya takılı değil** — `ConfirmablePasswordController` var ve çalışıyor ama hiçbir rota onu kullanmıyor. `docs/API.md` yazılırken tespit edildi. | Açık |
+| 28 | **Bilgi notu — `ChatController::show()` incelendi, açık DEĞİL.** Konuşma `Auth::id()` + rota-bağlı `$receiver`'dan türüyor (`app/Http/Controllers/ChatController.php:56-69`), yani kurcalanabilir bir ID yok; kullanıcı yalnızca kendi katıldığı konuşmalara ulaşabiliyor. "Herhangi bir kimliği doğrulanmış kullanıcı herhangi biriyle DM başlatabilir" bir takım aracı için olağan davranış. Faz 0.5'in chat IDOR düzeltmesi ID'YLE konuşma okumayı ilgilendiriyordu, farklı bir rota. `docs/API.md` yazılırken tekrar değerlendirildi. | Bilgi notu — yeniden bulgu olarak işaretlenmesin |
+| 29 | **Bileşen bölme sırasında görülen, bilinçli olarak düzeltilmeyen küçük kod kalitesi kusurları** (saf-refactor disiplini gereği): `isAdmin` `resources/js/Pages/Sprints/Index.jsx:16`'da ölü (`role === 'admin' || role === 'observer'` olarak hesaplanıyor ama hiç okunmuyor); `resources/js/Pages/Sprints/Partials/SprintCardHeader.jsx` `realIsAdmin && !isSprintOver` ile `realIsAdmin && isSprintOver` dallarında bayt-bayt aynı edit/delete markup'ını render ediyor (tek koşula indirgenir ama bu DOM yapısını değiştirirdi, olduğu gibi kopyalandı); `resources/js/Pages/Sprints/Partials/TaskCard.jsx`'teki avatar `<img>`'ları dizi index'iyle key'leniyor ve `alt` yok; `resources/js/Layouts/SidebarHeaderLayout.jsx`'te `handleNotificationClick` içinde boş bir `catch (e) {}`, `JSON.parse` başarısızlıklarını (ve başka her şeyi) sessizce yutuyor. | Kabul edilen ödünleşim — saf-refactor kapsamı dışında bırakıldı |
 
 ---
 
