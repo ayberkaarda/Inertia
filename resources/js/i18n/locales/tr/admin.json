@@ -32,6 +32,9 @@
         "title": "Yetenekleri Yönet",
         "nameLabel": "Yetenek Adı",
         "namePlaceholder": "örn. İletişim, Liderlik",
+        "categoryLabel": "Kategori",
+        "categoryHard": "Teknik (Hard)",
+        "categorySoft": "Sosyal (Soft)",
         "add": "Ekle"
     },
     "badgesCard": {

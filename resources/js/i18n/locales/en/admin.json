@@ -32,6 +32,9 @@
         "title": "Manage Skills",
         "nameLabel": "Skill Name",
         "namePlaceholder": "e.g. Communication, Leadership",
+        "categoryLabel": "Category",
+        "categoryHard": "Hard Skill",
+        "categorySoft": "Soft Skill",
         "add": "Add"
     },
     "badgesCard": {

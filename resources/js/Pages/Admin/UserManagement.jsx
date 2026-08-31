@@ -68,6 +68,10 @@ export default function UserManagement({
         reset: resetSkill,
     } = useForm({
         name: '',
+        // `skills.category` is a NOT NULL enum('hard','soft') with no default,
+        // so the form always carries one. 'hard' matches the selector's first
+        // option, which is what an admin sees before touching it.
+        category: 'hard',
     });
 
     const handleAction = (callback) => {

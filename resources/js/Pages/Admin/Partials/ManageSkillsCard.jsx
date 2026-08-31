@@ -16,26 +16,45 @@ export default function ManageSkillsCard({
             <h2 className="text-base sm:text-xl font-black text-white tracking-wide mb-6 uppercase">
                 {t('admin:skillsCard.title')}
             </h2>
-            <form onSubmit={onCreateSkill} className="flex flex-col gap-4 mb-6">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-0">
-                    {t('admin:skillsCard.nameLabel')}
-                </label>
-                <div className="flex gap-2">
+            <form
+                onSubmit={onCreateSkill}
+                className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end mb-6"
+            >
+                <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-2">
+                        {t('admin:skillsCard.nameLabel')}
+                    </label>
                     <input
                         disabled={isObserver}
                         type="text"
                         value={skillData.name}
                         onChange={(e) => onSkillDataChange('name', e.target.value)}
-                        className="bg-[#0f0822] border border-emerald-500/30 text-white text-sm rounded-xl flex-1 p-3 focus:ring-emerald-500"
+                        className="bg-[#0f0822] border border-emerald-500/30 text-white text-sm rounded-xl w-full p-3 focus:ring-emerald-500"
                         placeholder={t('admin:skillsCard.namePlaceholder')}
                     />
-                    <button
-                        type="submit"
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 rounded-xl text-xs font-black transition"
-                    >
-                        {t('admin:skillsCard.add')}
-                    </button>
                 </div>
+                <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-2">
+                        {t('admin:skillsCard.categoryLabel')}
+                    </label>
+                    {/* `skills.category` is a NOT NULL enum('hard','soft'): the
+                        two options here are the whole domain of the column. */}
+                    <select
+                        disabled={isObserver}
+                        value={skillData.category}
+                        onChange={(e) => onSkillDataChange('category', e.target.value)}
+                        className="bg-[#0f0822] border border-emerald-500/30 text-white text-sm rounded-xl w-full p-3 focus:ring-emerald-500"
+                    >
+                        <option value="hard">{t('admin:skillsCard.categoryHard')}</option>
+                        <option value="soft">{t('admin:skillsCard.categorySoft')}</option>
+                    </select>
+                </div>
+                <button
+                    type="submit"
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-xs font-black transition"
+                >
+                    {t('admin:skillsCard.add')}
+                </button>
             </form>
             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-emerald-500/20">
                 {allSkills.map((skill) => (

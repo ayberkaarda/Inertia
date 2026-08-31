@@ -138,10 +138,20 @@ class UserManagementController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:skills,name',
+
+            // `skills.category` is enum('hard','soft'), NOT NULL and without a
+            // default (create_skills_table), so it has to arrive with the
+            // request - an insert that omits it is rejected by the database.
+            // It is required rather than defaulted on purpose: category is the
+            // skill's TYPE and is an axis of its own, independent of `domain`
+            // (see App\Models\Skill), so guessing one here would manufacture
+            // data instead of recording it.
+            'category' => 'required|in:hard,soft',
         ]);
 
         Skill::create([
             'name' => $validated['name'],
+            'category' => $validated['category'],
         ]);
 
         return back()->with('message', 'Skill created successfully! 🎯');
