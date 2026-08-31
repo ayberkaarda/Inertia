@@ -9,6 +9,7 @@ import backgroundImageSrc from '@/assets/images/backgroundbg.webp';
 
 import SidebarNav from './Partials/SidebarNav';
 import HeaderBar from './Partials/HeaderBar';
+import FlashMessages from './Partials/FlashMessages';
 import { getSearchablePages, filterSearchResults } from './Partials/searchFilters';
 
 export default function SidebarHeaderLayout({ children, pageTitle }) {
@@ -167,7 +168,10 @@ export default function SidebarHeaderLayout({ children, pageTitle }) {
                         onClearAll={clearAll}
                     />
 
-                    <main className="flex-1 max-w-full overflow-x-hidden">{children}</main>
+                    <main className="flex-1 max-w-full overflow-x-hidden">
+                        <FlashMessages />
+                        {children}
+                    </main>
                 </div>
             </div>
         </div>

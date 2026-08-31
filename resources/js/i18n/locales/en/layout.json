@@ -40,5 +40,8 @@
         "markAllRead": "Mark All Read",
         "empty": "No active logs detected.",
         "justNow": "now"
+    },
+    "flash": {
+        "dismiss": "Dismiss"
     }
 }

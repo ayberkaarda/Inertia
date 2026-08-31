@@ -2,19 +2,19 @@
  * The shared Inertia page-prop contract.
  *
  * AUTHORITY: `app/Http/Middleware/HandleInertiaRequests.php` plus whatever
- * `Inertia\Middleware::share()` contributes. Between them, exactly two props
+ * `Inertia\Middleware::share()` contributes. Between them, exactly three props
  * are shared with every page:
  *
  *   - `errors` — from the parent middleware, wrapped in `Inertia::always()`,
  *     so it survives partial reloads and is present on every page.
  *   - `auth`  — this app's own block: a hand-built subset of the current user,
  *     NOT a serialized `App\Models\User`.
- *
- * There is deliberately no `flash` entry here. Several controllers redirect
- * with `->with('message' | 'error' | 'success', ...)`, but the middleware
- * never shares the session flash bag, so those values do not reach the client
- * as props. Do not add a `flash` field to this type before the middleware
- * actually shares one.
+ *   - `flash` — the session flash bag, read via `session()`. Several
+ *     controllers redirect with `->with('message' | 'error' | 'success', ...)`;
+ *     the middleware reads exactly those three keys back out and shares them
+ *     every request, so a key is `null` whenever that redirect did not just
+ *     happen. `Admin\UserManagementController::index()`'s own `passwordReset`
+ *     prop is a separate, page-specific value and is NOT part of this bag.
  */
 
 import type { Errors, ErrorBag } from '@inertiajs/core';
@@ -62,6 +62,21 @@ export interface AuthProps {
 }
 
 /**
+ * The `flash` prop — session flash data, shared on every request by
+ * `HandleInertiaRequests::share()`. Each key is `null` unless the previous
+ * request's redirect set it (e.g. `back()->with('message', ...)`).
+ *
+ * The values are server-authored, already-worded strings and are rendered
+ * verbatim — they are NOT translation keys and must not be passed through
+ * i18next.
+ */
+export interface FlashProps {
+    message: string | null;
+    error: string | null;
+    success: string | null;
+}
+
+/**
  * Validation errors as Inertia serializes them.
  *
  * `Errors` is `Record<string, string>` — one message per field, the FIRST one,
@@ -75,6 +90,7 @@ export type PageErrors = Errors & ErrorBag;
 export interface SharedProps {
     auth: AuthProps;
     errors: PageErrors;
+    flash: FlashProps;
 }
 
 /**
@@ -98,6 +114,7 @@ declare module '@inertiajs/core' {
     interface InertiaConfig {
         sharedPageProps: {
             auth: AuthProps;
+            flash: FlashProps;
         };
     }
 }

@@ -70,6 +70,22 @@ class HandleInertiaRequests extends Middleware
                         ->get(),
                 ] : null,
             ],
+
+            // Session flash bag, exposed as page props so redirects such as
+            // `->with('message', ...)`, `->with('error', ...)` and
+            // `->with('success', ...)` actually reach the client. Only the
+            // keys controllers are observed to set are listed here — do not
+            // widen this without a real call site.
+            //
+            // `Admin\UserManagementController::index()` shares its own
+            // `passwordReset` prop from a dedicated session key
+            // (PASSWORD_RESET_FLASH); that is intentionally NOT part of this
+            // bag.
+            'flash' => [
+                'message' => session('message'),
+                'error' => session('error'),
+                'success' => session('success'),
+            ],
         ];
     }
 }

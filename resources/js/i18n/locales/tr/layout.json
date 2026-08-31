@@ -40,5 +40,8 @@
         "markAllRead": "Tümünü Okundu İşaretle",
         "empty": "Aktif kayıt bulunamadı.",
         "justNow": "şimdi"
+    },
+    "flash": {
+        "dismiss": "Kapat"
     }
 }
