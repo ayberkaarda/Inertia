@@ -10,16 +10,21 @@
 
 Sohbet ekranındaki rozet Faz 0.5'te "Encrypted"tan **"TLS Secured"a** çevrildi. Bu değişiklik kozmetik değil, dürüstlük düzeltmesiydi ve bugün de doğru:
 
+> **Not:** Aşağıdaki tablo ve ona bağlı birkaç ifade, belge yazıldıktan sonra güncellendi. Faz 4'ten sonra bu belgenin 8. bölümde tavsiye ettiği ara adım uygulandı ve `messages.body` **dururken şifreli** hâle geldi. Belgenin asıl yükü — tehdit modeli, maliyet ve tavsiye — aynen geçerlidir: E2E hâlâ uygulanmadı ve uygulanması tavsiye edilmiyor.
+
 | Katman | Durum |
 |---|---|
 | Tarayıcı ↔ nginx | TLS (taşıma şifrelemesi) |
 | nginx ↔ Laravel | Aynı ağ, düz |
-| **Laravel** | Mesaj gövdesini **düz metin** olarak görür |
-| **MySQL** | `messages.body` **düz metin** olarak saklanır (`VARCHAR/TEXT`) |
+| **Laravel** | Mesaj gövdesini **düz metin** olarak görür — şifreleyen ve çözen zaten odur |
+| **MySQL** | `messages.body` **`APP_KEY` ile şifreli** saklanır: kolonda `Crypt::encryptString()` zarfı durur (`app/Models/Message.php:60-65`, `'body' => 'encrypted'`) |
 | Laravel ↔ Reverb | Yayın payload'ı düz metin |
-| Yedekler / loglar | Mesaj gövdesi düz metin olarak sızabilir |
+| Veritabanı dökümü / yedeği | Yalnızca ciphertext sızar — **ancak** `APP_KEY`'e de erişen için hiçbir şey değişmez |
+| Uygulama logları / hata izleri | Gövde hâlâ düz metin olarak sızabilir (şifreleme yalnızca kolonun kendisindedir) |
 
-Yani bugün mesajlar **taşınırken** korunuyor, **dururken ve sunucudayken** korunmuyor. "TLS Secured" tam olarak bunu söylüyor.
+Yani bugün mesajlar **taşınırken** (TLS) ve **dururken** (`APP_KEY` ile kolon şifrelemesi) korunuyor, **sunucudayken** korunmuyor.
+
+Dururken şifrelemenin ne kadar koruduğunu abartmamak şart, çünkü bu belgenin varlık sebebi tam olarak böyle bir abartıyı engellemek: anahtar `APP_KEY`'dir ve uygulamanın kendisi onu tutar. Dolayısıyla bu koruma yalnızca **veritabanına erişip uygulama anahtarına erişemeyen** tarafa karşıdır — çalınmış bir döküm, yanlış paylaşılmış bir yedek, ele geçirilmiş bir replika, DBA gözü. Uygulama anahtarına da sahip olan hiçbir tarafa karşı — sunucuyu ele geçiren saldırgan, operatörün kendisi, mahkeme celbi — **hiçbir şey ifade etmez.** "TLS Secured" rozeti bu yüzden aynen kalıyor: rozet taşımayı anlatır, bu satır ise E2E'nin yerine geçmez.
 
 E2E'nin vaadi tek cümledir: **sunucu operatörü (biz), veritabanı yedeği, hosting sağlayıcısı ve mahkeme celbi mesaj içeriğini okuyamaz.** Tehdit modeli buysa E2E gerekir. Değilse gerekmez.
 
@@ -29,7 +34,7 @@ E2E'nin vaadi tek cümledir: **sunucu operatörü (biz), veritabanı yedeği, ho
 
 ### Çözer
 - Sunucuya erişen saldırgan (veya kötü niyetli operatör) mesaj **içeriğini** okuyamaz.
-- Çalınan bir veritabanı yedeği içerik açısından değersizdir.
+- Çalınan bir veritabanı yedeği içerik açısından değersizdir. (Bu tek maddeyi dururken şifreleme **zaten** karşılıyor — 1. bölüm. E2E'nin buradaki marjinal katkısı, yedeği çalanın uygulama anahtarına da sahip olduğu senaryodur.)
 - İçerik için yasal talep karşılanamaz (elde ciphertext'ten başka bir şey yoktur).
 
 ### Çözmez (ve bu kısım genelde atlanır)
@@ -118,7 +123,7 @@ Ek tablolar: `device_keys` (cihaz başına IK/SPK + imza), `one_time_prekeys` (t
 
 **Kritik nokta:** sunucu `ciphertext`'i **hiçbir amaçla** açamaz. Bu, aşağıdaki 6. bölümdeki kayıpların kaynağıdır.
 
-**Mevcut veri ne olacak?** Düz metin geçmiş şifrelenemez (sunucunun alıcının anahtarı yok). Üç seçenek var, üçü de acı: (a) geçmişi düz bırakıp yeni mesajları şifrelemek — rozet yine yalan olur, (b) bir kesme tarihinden önceki her şeyi silmek, (c) her istemci ilk açılışta kendi geçmişini indirip şifreleyip geri yazmak — ki bu sunucunun düz metni zaten gördüğü gerçeğini değiştirmez, sadece dururken şifreler.
+**Mevcut veri ne olacak?** Mevcut geçmiş — bugün `APP_KEY` altında, yani **sunucunun okuyabildiği** biçimde duruyor — alıcının anahtarıyla şifrelenemez (sunucunun alıcının anahtarı yok). Üç seçenek var, üçü de acı: (a) geçmişi bugünkü hâlinde bırakıp yalnızca yeni mesajları E2E şifrelemek — rozet yine yalan olur, (b) bir kesme tarihinden önceki her şeyi silmek, (c) her istemci ilk açılışta kendi geçmişini indirip kendi anahtarıyla şifreleyip geri yazmak — ki bu sunucunun düz metni zaten gördüğü gerçeğini değiştirmez.
 
 ---
 
@@ -162,7 +167,7 @@ Aşağıdakiler "belki bozulur" değil, **tanım gereği çalışmaz hale gelir*
 |---|---|---|
 | **Inbox son mesaj önizlemesi** (`ChatController::index()` → `last_message`) | **Ölür.** Yerine "Şifreli mesaj" yazar | Ya da istemci tarafında çözülüp cihaz yerelinde önbelleklenir — ilk açılışta boş görünür |
 | **Bildirim metni** (`NewNotification` → "X sent you a message") | Kısmen kalır. Gönderen adı metadata olduğu için görünebilir, **içerik önizlemesi görünemez** | Push bildirimlerinde payload sunucudan gider; içerik koyulamaz |
-| **Sunucu tarafı mesaj arama** | **Ölür.** `WHERE body LIKE ...` mümkün değil | Yerine: her cihazda yerel indeks. Yeni cihazda arama geçmişi yok; mobilde depolama maliyeti |
+| ~~**Sunucu tarafı mesaj arama**~~ (dururken şifrelemeyle zaten gitti) | **Ölür.** `WHERE body LIKE ...` mümkün değil | Bu satır artık bir kayıp değil: kolon `APP_KEY` altında şifreli olduğu için `LIKE`/`ORDER BY`/FULLTEXT bugün de çalışmıyor. Her iki durumda da çözüm aynı: ayrı bir arama tasarımı |
 | **Moderasyon / kötüye kullanım raporlama** | **Ölür.** Rapor edilen mesajı kimse doğrulayamaz | Ancak "kullanıcı raporlarken ciphertext'i kendi çözüp gönderir" gibi bir akışla kısmen kurtarılır |
 | **Destek/admin içerik erişimi** | **Ölür.** "Mesajım kayboldu" talebi araştırılamaz | Ürün açısından bilinçli bir kabul olmalı |
 | **AI özellikleri** (`ai-engine`, özetleme/eşleştirme sohbete uzanırsa) | **Ölür.** Mikroservis düz metin göremez | Tek çıkış: istemcide çalışan model. Bugünkü mimaride yok |
@@ -201,7 +206,7 @@ Gerekçe:
 1. **Tehdit modeli talep etmiyor.** Neural Link bir proje/yetenek yönetim platformu; sohbet bir yan özellik. Kullanıcılar sunucu operatörünü zaten iş verisi (sprintler, dosya kasası, profiller) için güveniyor. Sadece sohbeti E2E yapmak, güvenin geri kalanını değiştirmeden en pahalı özelliği satın almak olur.
 2. **Maliyet ile kazanç arasında büyük fark var.** 9 epik + bağımsız denetim karşılığında, tehdit modelinde henüz olmayan bir maddeyi kapatıyoruz; buna karşılık arama, önizleme, moderasyon, destek ve AI yolunu kapatıyoruz.
 3. **Şu anki dürüstlük düzeyi zaten doğru.** "TLS Secured" rozeti yalan söylemiyor. Ürünün yaptığı ile söylediği bugün örtüşüyor — E2E'nin çözmesi gereken asıl sorun (yanlış vaat) Faz 0.5'te zaten çözüldü.
-4. **Daha yüksek getirili güvenlik işleri sırada.** Aynı eforun küçük bir kısmıyla: dururken şifreleme (`messages.body` için uygulama katmanı şifrelemesi ya da veritabanı düzeyinde şifreleme), yedek şifreleme, log temizliği, saklama/silme politikası, sıkı CSP. Bunlar "sunucu operatörüne güvenmiyoruz" iddiasını karşılamaz ama **çalınan yedek** ve **sızan log** senaryolarının çoğunu kapatır ve hiçbir özelliği öldürmez.
+4. **Daha yüksek getirili güvenlik işleri sırada.** Aynı eforun küçük bir kısmıyla: dururken şifreleme (`messages.body` için uygulama katmanı şifrelemesi ya da veritabanı düzeyinde şifreleme — **bu madde o zamandan beri yapıldı**, bkz. aşağıdaki "Ara adım"), yedek şifreleme, log temizliği, saklama/silme politikası, sıkı CSP. Bunlar "sunucu operatörüne güvenmiyoruz" iddiasını karşılamaz ama **çalınan yedek** ve **sızan log** senaryolarının çoğunu kapatır ve hiçbir özelliği öldürmez.
 
 **Hangi koşulda değer:**
 
@@ -209,6 +214,8 @@ Gerekçe:
 - Bir müşteri/regülasyon sözleşmede E2E şart koşarsa ve bunun bedelini (arama yok, moderasyon yok, kurtarma yok) yazılı olarak kabul ederse.
 - Sohbet, ürünün yan özelliği olmaktan çıkıp ana özelliği hâline gelirse ve rakip konumlandırma buna dayanırsa.
 
-**Ara adım (E2E'ye alternatif, tavsiye edilen):** `messages.body` için **dururken şifreleme**. Anahtar uygulama tarafında (KMS/env), sunucu hâlâ okuyabilir — yani "sunucuya güvenmiyoruz" iddiası kurulmaz — ama çalınan yedek değersizleşir. Bir epikten küçük bir iş, sıfır özellik kaybı. Rozetin "TLS Secured" kalması şartıyla dürüsttür.
+**Ara adım (E2E'ye alternatif, tavsiye edilen) — UYGULANDI:** `messages.body` için **dururken şifreleme**. Anahtar uygulama tarafında (`APP_KEY`), sunucu hâlâ okuyabilir — yani "sunucuya güvenmiyoruz" iddiası kurulmaz — ama çalınan yedek değersizleşir. Bir epikten küçük bir iş, sıfır özellik kaybı. Rozetin "TLS Secured" kalması şartıyla dürüsttür.
+
+Bu tavsiye Faz 4'ten sonra hayata geçirildi: `Message::casts()` içinde `'body' => 'encrypted'` (`app/Models/Message.php:60-65`), eski düz metin satırlar için tek seferlik ve idempotent `app/Console/Commands/EncryptMessageBodiesCommand.php`, ciphertext şişmesi için kolon genişletmesi `database/migrations/2026_08_26_150000_widen_messages_body_to_mediumtext.php`, kapsam `tests/Feature/MessageEncryptionTest.php`. Rozet "TLS Secured" kaldı ve bu belgenin E2E hakkındaki tavsiyesi değişmedi. Tek kaybedilen: şifreli kolonda sunucu tarafı `WHERE body LIKE ...` / `ORDER BY body` / FULLTEXT artık mümkün değil — bugün böyle bir sorgu yoktu, ileride mesaj araması istenirse ayrı bir arama tasarımı gerekir.
 
 **Karar alınana kadar arayüzde E2E iması olmamalıdır.** Rozet "TLS Secured" kalır.

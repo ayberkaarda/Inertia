@@ -35,7 +35,7 @@ The parts that are actually interesting are the ones that do not fit on a featur
 
 Before reading further, read **[Honesty notes](#honesty-notes)**. Two claims in this project are easy to misread — the "AI engine" is not a machine-learning model, and chat is not end-to-end encrypted — and both are stated plainly there rather than softened.
 
-The project is being moved from hobby/portfolio quality to production-grade engineering, in phases. Where things currently stand is in `docs/PROGRESS.md`, what is planned is in `docs/ROADMAP.md`, and audit findings are in `docs/AUDIT.md`. Architectural decisions — including the **rejected** ones — live under `docs/adr/`.
+The project was moved from hobby/portfolio quality to production-grade engineering in phases, and that programme is finished: every phase is closed and `docs/ROADMAP.md` holds no remaining planned work. What is still open is not a next phase but a list of recorded findings — the **Bilinen engeller** (known blockers) table at the end of `docs/PROGRESS.md`, which is also where the current state and the reasoning behind each decision live. Audit findings are in `docs/AUDIT.md`, the layer-level architecture in `docs/ARCHITECTURE.md`, and architectural decisions — including the **rejected** ones — under `docs/adr/`.
 
 ## Features
 
@@ -49,7 +49,9 @@ The project is being moved from hobby/portfolio quality to production-grade engi
 
 **Skill matching and suggestions.** Scores a candidate pool for a given task and returns each score with its reasoning. What the engine is and is not is covered in [Honesty notes](#honesty-notes).
 
-**Growth index.** Compares a user's completed work over the last 30 days against the 30 before that. **Known defect:** the calculation currently reads `cards.updated_at`, and that column is overwritten on every edit — so an old card whose title was fixed today can be counted as "completed today" (`app/Http/Controllers/Api/AiInsightsController.php`). The real fix is the `cards.completed_at` column, which Phase 8 has now introduced; migrating the calculation onto it is still open (`docs/ROADMAP.md`, Phase 8).
+**Bilingual interface (TR + EN).** The whole interface goes through `react-i18next`, and a language switcher sits in the header (`resources/js/Components/LanguageSwitcher.jsx`, placed by `Layouts/Partials/HeaderBar.jsx`). The starting language is detected rather than configured: a previously stored choice in `localStorage` wins, then the browser's own setting (`navigator`), and everything else falls back to `en` — the English bundle is the one guaranteed to carry every key. The chosen language is written back to `localStorage`. Translations are split per feature into 13 namespaces (`common`, `layout`, `sprints`, `chat`, `vault` and so on) under `resources/js/i18n/locales/{en,tr}/`, one JSON file each, so two people translating different areas never touch the same file. The conventions, the key naming rules and how to add a language are in **`docs/I18N.md`**.
+
+**Growth index.** Compares a user's completed work over the last 30 days against the 30 before that. **Known defect:** the calculation currently reads `cards.updated_at`, and that column is overwritten on every edit — so an old card whose title was fixed today can be counted as "completed today" (`app/Http/Controllers/Api/AiInsightsController.php`). The column it should read instead, `cards.completed_at` — stamped once, the first time a card enters `done` — now exists in the schema, but the calculation has not been moved onto it. The defect is tracked in **`docs/PROGRESS.md`, Bilinen engeller #39**, which carries the current line numbers.
 
 ## Quick start
 
@@ -186,7 +188,7 @@ Reading notes:
 - **The `scheduler` does not run work, it enqueues it** (`Schedule::job`); the `queue` service picks it up. The scheduled jobs are sprint expiry (every 15 min), skill decay (hourly), an orphaned vault-file sweep (daily 03:15, **dry run**) and a database backup (daily 02:30).
 - **Redis does three jobs at once** — cache, queue and session. The client is `predis` (pure PHP; the `phpredis` extension is not installed). Reasoning: `docs/adr/0001-redis-queue-cache-session.md`.
 
-> The diagram is deliberately kept at **service level**. The data model is changing right now — a card state machine is landing and the dead board layer is being dropped (`docs/ROADMAP.md`, Phase 8) — so no table or relationship schema is described here. The only trustworthy source for the schema is `database/migrations/`.
+> The diagram is deliberately kept at **service level**. The card state machine and the removal of the dead board layer have since landed (`database/migrations/2026_08_26_130000_add_status_and_completed_at_to_cards_table.php` and `..._140000_drop_dead_board_layer.php`), but no table or relationship schema is described here even so — a column list starts going stale the day it is written. The only trustworthy source for the schema is `database/migrations/`; the layer-level view sits in `docs/ARCHITECTURE.md`.
 
 ## Development
 
@@ -205,7 +207,7 @@ docker compose exec -T vite npm run test
 docker compose exec -T ai-engine python -m pytest -q
 ```
 
-(At the time of writing these were 358, 51 and 126 tests respectively, all green. The counts move as phases land.)
+(At the time of writing these were 447, 113 and 126 tests respectively, all green. The counts move as work lands.)
 
 **E2E — Playwright.** Runs on the host, because it needs a real browser. `playwright.config.js` deliberately has no `webServer` entry: it starts no server of its own and attaches to the **stack you already have running**.
 
@@ -230,6 +232,7 @@ docker compose exec -T app composer lint        # Pint (--test; writes nothing)
 docker compose exec -T app composer analyse     # PHPStan/Larastan level 5 + baseline
 
 # JavaScript
+docker compose exec -T vite npm run typecheck     # tsc --noEmit
 docker compose exec -T vite npm run lint          # ESLint
 docker compose exec -T vite npm run format:check  # Prettier (check only)
 
@@ -239,7 +242,7 @@ docker compose exec -T ai-engine ruff format --check .
 docker compose exec -T ai-engine mypy app
 ```
 
-The writing counterparts are defined in `composer.json` and `package.json`: `composer lint:fix` (Pint) and `npm run format` (Prettier).
+All three JavaScript steps are CI gates, `typecheck` first (`.github/workflows/ci.yml`). The writing counterparts are defined in `composer.json` and `package.json`: `composer lint:fix` (Pint) and `npm run format` (Prettier).
 
 ### PHPStan's result cache can replay stale results
 
@@ -263,7 +266,9 @@ docker compose exec -T app composer analyse
 | `app/Jobs/`, `routes/console.php` | The time engines: sprint expiry, skill decay, orphan file sweep, backup. All scheduled and idempotent. |
 | `app/Events/` | Real-time events (`MessageSent`, `MessagesRead`, `SprintUpdated`). |
 | `app/Logging/` | Structured JSON logging and end-to-end `request_id` correlation. |
-| `resources/js/Pages/` | Inertia + React pages (`Sprints/`, `Chat/`, `Dropbox/`, `Admin/`, `Profile/`). |
+| `resources/js/Pages/` | Inertia + React pages (`Sprints/`, `Chat/`, `Dropbox/`, `Admin/`, `Profile/`, `Workspaces/`). Five oversized page and layout files were split into focused components; the pieces live in a `Partials/` directory co-located with their page (`Pages/Sprints/Partials/`, `Pages/Admin/Partials/`, `Pages/Profile/Partials/`, `Layouts/Partials/`) or, where they are reusable, under `Components/AiInsights/` and `Components/Dashboard/`. The before/after table is in `docs/PROGRESS.md`. |
+| `resources/js/types/` | Shared TypeScript types: serialised model shapes, Inertia page props and JSON endpoint responses. `tsconfig.json` is `strict` for `.ts`, while `allowJs` + `checkJs: false` leaves the `.jsx` files compiled but unchecked (`docs/TYPESCRIPT.md`). |
+| `resources/js/i18n/` | The i18next configuration and the locale bundles — one JSON file per namespace under `locales/en/` and `locales/tr/` (`docs/I18N.md`). |
 | `ai-engine/` | The FastAPI service: `app/core/`, `app/schemas/`, `app/services/`, `app/routers/`, `app/middleware/`, `data/skill_aliases.yaml`, `eval/`. |
 | `e2e/` | Playwright smoke and regression tests (run on the host). |
 | `docker/`, `Dockerfile`, `docker-compose.yml` | The stack definition. The Dockerfile has `dev` and `prod` targets. |
@@ -281,16 +286,22 @@ The number it produces is **not a probability; it is a fit index**. You cannot s
 
 ### 2. Chat is not end-to-end encrypted
 
-Messages are protected by TLS **in transit**; they are **not protected at rest or on the server**. Laravel sees the body in plaintext, and `messages.body` is plaintext in the database. That is why the badge in the UI reads **"TLS Secured"** rather than "Encrypted". The design for E2E encryption, its cost, and why it was not implemented are in **`docs/E2E-DESIGN.md`** and **`docs/adr/0004-uctan-uca-sifreleme-yok.md`**.
+Messages are protected by TLS **in transit**, and `messages.body` is now encrypted **at rest** — `Message::casts()` applies Laravel's `encrypted` cast, so a database dump or a stray backup shows a MAC'd envelope rather than the text. The key is `APP_KEY`, so that protects only against someone holding the database without the application key.
+
+It is **not** end-to-end encryption, and none of that claim is softened: the server sees every message in plaintext, because the server is what encrypts it, decrypts it and puts it on the broadcast in the clear. That is why the badge in the UI still reads **"TLS Secured"** rather than "Encrypted". The design for E2E encryption, its cost, and why it was not implemented are in **`docs/E2E-DESIGN.md`** and **`docs/adr/0004-uctan-uca-sifreleme-yok.md`**.
 
 ## Documentation
 
 | File | Contents |
 |---|---|
 | `docs/PROGRESS.md` | Where things stand, which decisions were made, which blockers are open. **Read at the start of every session.** |
-| `docs/ROADMAP.md` | Planned phases and the **"Considered, not doing"** table. |
+| `docs/ROADMAP.md` | No planned work left — the phase programme is closed. Kept as the record of how each phase was scoped and why, plus the **"Considered, not doing"** table. |
 | `docs/AUDIT.md` | Engineering audit report: findings, evidence and phase mapping. |
+| `docs/ARCHITECTURE.md` | One level below this README: layers, data flow and why each is shaped the way it is. |
+| `docs/API.md` | The whole HTTP surface: routes, the authorisation model, JSON request/response shapes, the ai-engine HMAC contract, broadcast channels, error formats and rate limits. |
 | `docs/MATCHING.md` | The matching service contract: signing protocol, scoring formula, weight justifications, evaluation results. |
+| `docs/TYPESCRIPT.md` | What is typed today, what deliberately is not, and the migration plan for the rest. |
+| `docs/I18N.md` | i18n conventions: namespaces, key naming and how to add a language. |
 | `docs/E2E-DESIGN.md` | End-to-end encryption design, its cost, and the recommendation **not** to implement it. |
 | `docs/adr/` | Architecture decision records — accepted **and rejected**. |
 | `e2e/README.md` | Playwright prerequisites and creating the test user. |

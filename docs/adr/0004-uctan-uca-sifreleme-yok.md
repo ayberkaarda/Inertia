@@ -2,6 +2,20 @@
 
 **Durum:** reddedildi (Faz 4; tasarım `docs/E2E-DESIGN.md`'de yazıldı, uygulanmadı)
 
+---
+
+> ### ⚠ DURUM NOTU — aşağıdaki **Bağlam** tablosu güncel değildir
+>
+> **Karar değişmedi:** chat uçtan uca şifrelenmez, rozet "TLS Secured" kalır. Yeni bir ADR gerekmiyor.
+>
+> Değişen şey, bu ADR'nin **Sonuçlar** bölümünde "açık bıraktığı kapı" olarak tavsiye ettiği **ara adımın uygulanmış** olmasıdır: `messages.body` artık `APP_KEY` altında **dururken (at-rest) şifreli** saklanıyor — `app/Models/Message.php:60-65` (`'body' => 'encrypted'`), eski satırlar için `app/Console/Commands/EncryptMessageBodiesCommand.php`, kolon genişletmesi `database/migrations/2026_08_26_150000_widen_messages_body_to_mediumtext.php`, kapsam `tests/Feature/MessageEncryptionTest.php`.
+>
+> Anahtarı uygulama tuttuğu için bu koruma yalnızca **veritabanına erişip uygulama anahtarına erişemeyen** tarafa karşıdır (çalınmış döküm, yanlış paylaşılmış yedek, ele geçirilmiş replika); anahtara da sahip olan hiçbir tarafa karşı bir şey ifade etmez.
+>
+> **Dolayısıyla:** aşağıdaki **Bağlam** bölümündeki durum tablosu — özellikle "`messages.body` MySQL'de düz metin" ifadesi — ADR'nin **yazıldığı andaki** durumu tarif eder, bugünkü durumu değil. Metin, "bir ADR yazıldıktan sonra düzenlenmez" kuralı gereği (`docs/adr/README.md:19-20`) olduğu gibi bırakıldı. Güncel tablo: `docs/E2E-DESIGN.md` §1.
+
+---
+
 ## Bağlam
 
 Chat ekranında "Encrypted" yazan bir rozet vardı ve altında hiçbir şifreleme yoktu.

@@ -24,10 +24,11 @@ yazılabilir.
 
 **Dürüstlük notu (README'deki ile aynı, yumuşatılmadan):** `ai-engine` bir
 makine öğrenmesi modeli **değildir**, kural tabanlı deterministik bir
-skorlayıcıdır; sohbet uçtan uca şifreli **değildir**, `messages.body`
-veritabanında düz metindir (`app/Models/Message.php:35-40` — `casts()` yalnızca
-`read_at` taşır, `encrypted` yok). Bu belge o iki gerçeğin üzerine bir mimari
-kurmaz.
+skorlayıcıdır; sohbet uçtan uca şifreli **değildir** — sunucu her mesajı düz
+metin olarak işler. `messages.body` bunun dışında durağan hâlde (at-rest)
+`APP_KEY` altında şifrelidir (`app/Models/Message.php:59-65` — `casts()`'te
+`'body' => 'encrypted'`); bu, uçtan uca şifrelemenin yerini tutmaz (bkz. §6.2).
+Bu belge bu gerçeklerin üzerine bir mimari kurmaz.
 
 ---
 
@@ -562,20 +563,34 @@ Aynı sınıf sorun ham SQL için de geçerlidir: `DB::table('cards')->update(..
 
 ### 6.2 `APP_KEY`'in kapsamı
 
-`APP_KEY` bu projede **oturum/çerez şifrelemesi ve imzalı URL'ler** için
-kullanılır (`config/app.php:100`; imzalı rota örneği `routes/auth.php:37`).
-Kapsamına **girmeyen** üç şey var, ve üçü de bilerek:
+`APP_KEY` bu projede **oturum/çerez şifrelemesi, imzalı URL'ler ve mesaj
+gövdelerinin durağan hâldeki (at-rest) şifrelemesi** için kullanılır
+(`config/app.php:100`; imzalı rota örneği `routes/auth.php:37`).
 
-- **Mesaj gövdeleri.** `messages.body` düz metindir; `Message` modelinde
-  `encrypted` cast'i yoktur (`app/Models/Message.php:35-40`) ve migration
-  kolonu düz `text` olarak açar
-  (`database/migrations/2026_05_06_195320_create_messages_table.php`). Arayüz
-  rozeti bu yüzden "Encrypted" değil **"TLS Secured"** der.
-  `config/backup.php:111-113`'te geçen *"APP_KEY … mesaj gövdesi şifrelemesi
-  için ayrılmıştır"* ifadesi bir **niyet** beyanıdır, mevcut durumun tarifi
-  değil — bugün hiçbir mesaj gövdesi şifrelenmiyor. Tasarım ve neden
-  yapılmadığı: `docs/E2E-DESIGN.md`,
-  `docs/adr/0004-uctan-uca-sifreleme-yok.md`.
+**Mesaj gövdeleri artık kapsamda.** `messages.body`, `Message` modelinin
+`casts()`'inde `'body' => 'encrypted'` ile durağan hâlde şifrelenir
+(`app/Models/Message.php:59-65`). Geçmişte düz metin yazılmış satırlar tek
+seferlik, idempotent bir komutla geri dönüştürüldü
+(`app/Console/Commands/EncryptMessageBodiesCommand.php`); şifreli zarfın düz
+metinden uzun olması nedeniyle kolon `mediumtext`'e genişletildi
+(`database/migrations/2026_08_26_150000_widen_messages_body_to_mediumtext.php`).
+Kapsam: `tests/Feature/MessageEncryptionTest.php`. `config/backup.php:111-113`'te
+geçen *"APP_KEY … mesaj gövdesi şifrelemesi için ayrılmıştır"* ifadesi artık
+mevcut durumun doğru bir tarifi.
+
+Bunun **uçtan uca şifreleme olmadığına** dikkat: anahtarı uygulamanın kendisi
+tutuyor, dolayısıyla bu koruma yalnızca **veritabanına erişip `APP_KEY`'e
+erişemeyen** tarafa karşı işler (çalınmış bir döküm, yanlış paylaşılmış bir
+yedek, ele geçirilmiş bir replika) — uygulamayı çalıştıran süreci ele geçiren
+biri için (anahtar da elinde olduğundan) hiçbir şey değiştirmez. Arayüz rozeti
+bu yüzden hâlâ ve doğru biçimde **"TLS Secured"** der, "Encrypted" değil.
+Tasarım ve neden E2E yapılmadığı: `docs/E2E-DESIGN.md`,
+`docs/adr/0004-uctan-uca-sifreleme-yok.md` (bu ADR artık başında bir **durum
+notu** taşıyor: **Bağlam** tablosu ADR'nin yazıldığı andaki durumu tarif eder,
+bugünküyü değil — güncel tablo `docs/E2E-DESIGN.md` §1).
+
+Kapsamına **girmeyen** iki şey var, ve ikisi de bilerek:
+
 - **Vault dosyaları.** Diskte şifrelenmemiş dururlar; korunan şey **erişim**tir
   (private disk + `SprintFilePolicy` + audit log). "Vault" adı bir şifreleme
   iddiası değildir.

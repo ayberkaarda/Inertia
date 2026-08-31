@@ -36,7 +36,7 @@ Asıl ilginç kısımlar bir özellik listesine sığmayanlardır. Zamana bağl�
 
 Devam etmeden önce **[Dürüstlük notları](#dürüstlük-notları)** bölümünü okuyun. Bu projede yanlış anlaşılmaya en açık iki iddia var — "AI motoru" bir makine öğrenmesi modeli değildir ve sohbet uçtan uca şifreli değildir — ve ikisi de orada yumuşatılmadan yazılıdır.
 
-Proje hobi/portfolyo seviyesinden production-grade mühendislik standartlarına, fazlar hâlinde taşınıyor. Nerede kalındığı `docs/PROGRESS.md`'de, planlananlar `docs/ROADMAP.md`'de, denetim bulguları `docs/AUDIT.md`'de. Mimari kararlar — **reddedilenler** dâhil — `docs/adr/` altında.
+Proje hobi/portfolyo seviyesinden production-grade mühendislik standartlarına fazlar hâlinde taşındı ve bu program bitti: her faz kapandı, `docs/ROADMAP.md`'de kalan planlı iş yok. Açık kalan şey bir sonraki faz değil, kayda geçmiş bulgular listesi — `docs/PROGRESS.md`'nin sonundaki **Bilinen engeller** tablosu; nerede kalındığı ve her kararın gerekçesi de orada. Denetim bulguları `docs/AUDIT.md`'de, katman seviyesindeki mimari `docs/ARCHITECTURE.md`'de, mimari kararlar — **reddedilenler** dâhil — `docs/adr/` altında.
 
 ## Özellikler
 
@@ -50,7 +50,9 @@ Proje hobi/portfolyo seviyesinden production-grade mühendislik standartlarına,
 
 **Yetenek eşleştirme ve öneri.** Bir görev için aday havuzunu skorlar ve her skoru gerekçesiyle birlikte döndürür. Motorun ne olduğu ve ne olmadığı [Dürüstlük notları](#dürüstlük-notları) bölümünde.
 
-**Gelişim indeksi (growth).** Kullanıcının son 30 günlük tamamlanan iş hacmini, ondan önceki 30 günle karşılaştırır. **Bilinen kusur:** hesap şu anda `cards.updated_at` üzerinden yapılıyor ve o kolon her düzenlemede eziliyor — yani başlığı bugün düzeltilen eski bir kart "bugün tamamlanmış" sayılabiliyor (`app/Http/Controllers/Api/AiInsightsController.php`). Gerçek çözüm `cards.completed_at` kolonudur; Faz 8 bu kolonu getirdi, hesabın ona taşınması hâlâ açık (`docs/ROADMAP.md`, Faz 8).
+**İki dilli arayüz (TR + EN).** Arayüzün tamamı `react-i18next` üzerinden geçer ve üst çubukta bir dil seçici durur (`resources/js/Components/LanguageSwitcher.jsx`, yerleştiren `Layouts/Partials/HeaderBar.jsx`). Başlangıç dili ayarlanmış değil, algılanmıştır: önce `localStorage`'ta saklanmış bir seçim, sonra tarayıcının kendi dili (`navigator`), geri kalan her durumda `en`'e düşülür — İngilizce paket her anahtarı taşıdığı garanti edilen pakettir. Seçilen dil `localStorage`'a geri yazılır. Çeviriler özellik alanına göre 13 namespace'e bölünmüştür (`common`, `layout`, `sprints`, `chat`, `vault` ve diğerleri); her biri `resources/js/i18n/locales/{en,tr}/` altında tek bir JSON dosyasıdır, böylece farklı alanları çeviren iki kişi aynı dosyaya hiç dokunmaz. Kurallar, anahtar isimlendirmesi ve yeni dil ekleme: **`docs/I18N.md`**.
+
+**Gelişim indeksi (growth).** Kullanıcının son 30 günlük tamamlanan iş hacmini, ondan önceki 30 günle karşılaştırır. **Bilinen kusur:** hesap şu anda `cards.updated_at` üzerinden yapılıyor ve o kolon her düzenlemede eziliyor — yani başlığı bugün düzeltilen eski bir kart "bugün tamamlanmış" sayılabiliyor (`app/Http/Controllers/Api/AiInsightsController.php`). Okuması gereken kolon `cards.completed_at`'tir — bir kart `done`'a İLK girdiğinde tek seferlik damgalanır — ve o kolon artık şemada var; ama hesap henüz ona taşınmadı. Kusur **`docs/PROGRESS.md`, Bilinen engeller #39**'da izleniyor; güncel satır numaraları orada.
 
 ## Hızlı başlangıç
 
@@ -187,7 +189,7 @@ Okuma notları:
 - **`scheduler` iş yürütmez, iş kuyruğa atar** (`Schedule::job`); işi `queue` servisi çeker. Zamanlanmış işler: sprint expiry (15 dakikada bir), skill decay (saatlik), yetim vault dosyası taraması (günlük 03:15, **kuru çalışma**) ve veritabanı yedeği (günlük 02:30).
 - **Redis üç işi birden yapar** — önbellek, kuyruk ve oturum. İstemci `predis` (saf PHP; `phpredis` eklentisi kurulu değil). Gerekçe: `docs/adr/0001-redis-queue-cache-session.md`.
 
-> Diyagram bilerek **servis seviyesinde** tutulmuştur. Veri modeli şu anda değişiyor — kart durum makinesi geliyor, ölü board katmanı düşürülüyor (`docs/ROADMAP.md`, Faz 8) — bu yüzden burada tablo/ilişki seviyesinde bir şema anlatılmaz. Şemanın tek güvenilir kaynağı `database/migrations/`'dır.
+> Diyagram bilerek **servis seviyesinde** tutulmuştur. Kart durum makinesi ve ölü board katmanının düşürülmesi o zamandan beri indi (`database/migrations/2026_08_26_130000_add_status_and_completed_at_to_cards_table.php` ve `..._140000_drop_dead_board_layer.php`), ama burada yine de tablo/ilişki seviyesinde bir şema anlatılmaz — bir kolon listesi yazıldığı gün bayatlamaya başlar. Şemanın tek güvenilir kaynağı `database/migrations/`'dır; katman seviyesindeki görünüm `docs/ARCHITECTURE.md`'dedir.
 
 ## Geliştirme
 
@@ -206,7 +208,7 @@ docker compose exec -T vite npm run test
 docker compose exec -T ai-engine python -m pytest -q
 ```
 
-(Bu README yazılırken sayılar sırasıyla 358, 51 ve 126 testti; hepsi yeşil. Fazlar ilerledikçe sayılar oynar.)
+(Bu README yazılırken sayılar sırasıyla 447, 113 ve 126 testti; hepsi yeşil. İş ilerledikçe sayılar oynar.)
 
 **E2E — Playwright.** Host'ta koşar, çünkü gerçek bir tarayıcıya ihtiyacı var. `playwright.config.js`'te bilerek `webServer` girdisi yok: kendi sunucusunu başlatmaz, **zaten ayakta olan yığına** bağlanır.
 
@@ -231,6 +233,7 @@ docker compose exec -T app composer lint        # Pint (--test; hiçbir dosyayı
 docker compose exec -T app composer analyse     # PHPStan/Larastan level 5 + baseline
 
 # JavaScript
+docker compose exec -T vite npm run typecheck     # tsc --noEmit
 docker compose exec -T vite npm run lint          # ESLint
 docker compose exec -T vite npm run format:check  # Prettier (yalnızca kontrol)
 
@@ -240,7 +243,7 @@ docker compose exec -T ai-engine ruff format --check .
 docker compose exec -T ai-engine mypy app
 ```
 
-Yazan karşılıkları `composer.json` ve `package.json`'da tanımlı: `composer lint:fix` (Pint) ve `npm run format` (Prettier).
+Üç JavaScript adımının üçü de CI kapısıdır; sırada ilk olan `typecheck` (`.github/workflows/ci.yml`). Yazan karşılıkları `composer.json` ve `package.json`'da tanımlı: `composer lint:fix` (Pint) ve `npm run format` (Prettier).
 
 ### PHPStan'in sonuç önbelleği bayat sonuç oynatabilir
 
@@ -264,7 +267,9 @@ docker compose exec -T app composer analyse
 | `app/Jobs/`, `routes/console.php` | Zaman motorları: sprint expiry, skill decay, yetim dosya taraması, yedekleme. Hepsi zamanlanmış ve idempotent. |
 | `app/Events/` | Gerçek zamanlı olaylar (`MessageSent`, `MessagesRead`, `SprintUpdated`). |
 | `app/Logging/` | Yapılandırılmış JSON log ve uçtan uca `request_id` korelasyonu. |
-| `resources/js/Pages/` | Inertia + React sayfaları (`Sprints/`, `Chat/`, `Dropbox/`, `Admin/`, `Profile/`). |
+| `resources/js/Pages/` | Inertia + React sayfaları (`Sprints/`, `Chat/`, `Dropbox/`, `Admin/`, `Profile/`, `Workspaces/`). Aşırı büyümüş beş sayfa/layout dosyası tek sorumluluklu bileşenlere bölündü; parçalar sayfanın yanında birlikte konumlanan bir `Partials/` dizininde (`Pages/Sprints/Partials/`, `Pages/Admin/Partials/`, `Pages/Profile/Partials/`, `Layouts/Partials/`) ya da yeniden kullanılabilir oldukları yerde `Components/AiInsights/` ve `Components/Dashboard/` altında durur. Öncesi/sonrası tablosu `docs/PROGRESS.md`'de. |
+| `resources/js/types/` | Paylaşılan TypeScript tipleri: serileşmiş model şekilleri, Inertia sayfa propları ve JSON uç yanıtları. `tsconfig.json` `.ts` için `strict`; `allowJs` + `checkJs: false` sayesinde `.jsx` dosyaları derlenir ama denetlenmez (`docs/TYPESCRIPT.md`). |
+| `resources/js/i18n/` | i18next yapılandırması ve dil paketleri — `locales/en/` ile `locales/tr/` altında namespace başına bir JSON dosyası (`docs/I18N.md`). |
 | `ai-engine/` | FastAPI servisi: `app/core/`, `app/schemas/`, `app/services/`, `app/routers/`, `app/middleware/`, `data/skill_aliases.yaml`, `eval/`. |
 | `e2e/` | Playwright smoke ve regresyon testleri (host'ta koşar). |
 | `docker/`, `Dockerfile`, `docker-compose.yml` | Yığın tanımı. Dockerfile'ın `dev` ve `prod` hedefleri var. |
@@ -282,16 +287,22 @@ Bu bölüm README'nin en önemli kısmıdır. Aşağıdakiler ürünün kendisi 
 
 ### 2. Sohbet uçtan uca şifreli değildir
 
-Mesajlar **taşınırken** TLS ile korunur; **dururken ve sunucudayken korunmaz**. Laravel gövdeyi düz metin görür ve `messages.body` veritabanında düz metindir. Arayüzdeki rozet bu yüzden "Encrypted" değil **"TLS Secured"** yazar. E2E şifrelemenin tasarımı, maliyeti ve neden uygulanmadığı: **`docs/E2E-DESIGN.md`** ve **`docs/adr/0004-uctan-uca-sifreleme-yok.md`**.
+Mesajlar **taşınırken** TLS ile korunur ve `messages.body` artık **at-rest** şifrelidir — `Message::casts()` Laravel'in `encrypted` cast'ini uygular, yani bir veritabanı dökümü ya da yanlış paylaşılmış bir yedek metni değil, MAC'li bir zarf gösterir. Anahtar `APP_KEY` olduğu için bu koruma yalnızca veritabanına erişip uygulama anahtarına erişemeyen tarafa karşıdır.
+
+Bu **uçtan uca şifreleme değildir** ve iddianın hiçbir yanı yumuşatılmamıştır: sunucu her mesajı düz metin görür, çünkü onu şifreleyen, çözen ve yayına düz metin koyan da sunucudur. Arayüzdeki rozet bu yüzden hâlâ "Encrypted" değil **"TLS Secured"** yazar. E2E şifrelemenin tasarımı, maliyeti ve neden uygulanmadığı: **`docs/E2E-DESIGN.md`** ve **`docs/adr/0004-uctan-uca-sifreleme-yok.md`**.
 
 ## Belgeler
 
 | Dosya | İçerik |
 |---|---|
 | `docs/PROGRESS.md` | Nerede kalındı, hangi kararlar verildi, hangi engeller açık. **Her oturumun başında okunur.** |
-| `docs/ROADMAP.md` | Planlanan fazlar ve **"Değerlendirildi, yapılmayacak"** tablosu. |
+| `docs/ROADMAP.md` | Planlı iş kalmadı — faz programı kapandı. Her fazın kapsamının neden öyle çizildiğinin kaydı ve **"Değerlendirildi, yapılmayacak"** tablosu olarak duruyor. |
 | `docs/AUDIT.md` | Mühendislik denetim raporu: bulgular, kanıtlar ve faz eşlemesi. |
+| `docs/ARCHITECTURE.md` | Bu README'nin bir kademe altı: katmanlar, veri akışı ve her birinin neden öyle olduğu. |
+| `docs/API.md` | HTTP yüzeyinin tamamı: rotalar, yetkilendirme modeli, JSON istek/yanıt şekilleri, ai-engine HMAC sözleşmesi, broadcast kanalları, hata biçimleri ve rate limit'ler. |
 | `docs/MATCHING.md` | Eşleştirme servisinin sözleşmesi: imzalama protokolü, skorlama formülü, ağırlıkların gerekçesi, değerlendirme sonuçları. |
+| `docs/TYPESCRIPT.md` | Bugün ne tipli, ne bilinçli olarak tipsiz ve geri kalanın göç planı. |
+| `docs/I18N.md` | i18n kuralları: namespace'ler, anahtar isimlendirmesi ve yeni dil ekleme. |
 | `docs/E2E-DESIGN.md` | Uçtan uca şifreleme tasarımı, maliyeti ve **uygulanmama** tavsiyesi. |
 | `docs/adr/` | Mimari karar kayıtları — kabul edilenler **ve reddedilenler**. |
 | `e2e/README.md` | Playwright ön koşulları ve test kullanıcısının oluşturulması. |
