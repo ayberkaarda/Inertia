@@ -2,46 +2,51 @@
 
 > **Bu dosya yalnızca HENÜZ BAŞLANMAMIŞ planlı işleri tutar.**
 > Yürütme durumu burada değil, `docs/PROGRESS.md`'dedir: tamamlanan fazlar
-> (-1, 0, 0.5, 1, 1.5, 2, 3A–3D, 4, 5, 6, 6.5, 9, 10) ve Faz 6'nın bölünme
-> kararı orada kayıtlıdır. Faz 8 tam tamamlanmadı — beş maddesinden dördü
-> tam, biri kısmi (bkz. `docs/PROGRESS.md` Karar 11). Bir faz başladığında
-> durumu PROGRESS'e taşınır; burada yalnızca kapsam tanımı kalır.
+> (-1, 0, 0.5, 1, 1.5, 2, 3A–3D, 4, 5, 6, 6.5, 7, 8, 9, 10) ve Faz 6'nın
+> bölünme kararı orada kayıtlıdır. Faz 7 tamamen kapandı — dört karar
+> maddesinin (TypeScript çekirdek dilimi, i18n, API dokümantasyonu, bileşen
+> bölme) tamamı koda indi (`docs/PROGRESS.md:117`, "Faz 7 kapandı"). Faz
+> 8'in geriye kalan iki açık maddesi de artık kapalı — ikisi de "yapılarak"
+> değil **karar verilerek**: (a) Workspaces yeniden adlandırması reddedildi
+> (ADR-0013 — kozmetik, `/workspaces` canlı bir URL, i18n `workspaces`
+> namespace'i ve iki feature test buna bağlı), (b) `is_completed`'ın iş
+> mantığı katmanından çekilip yalnızca geriye dönük uyumluluk katmanına
+> indirgenmesi reddedildi, alttaki değişmezlik yeni bir regresyon testiyle
+> sabitlendi (ADR-0014). Bir faz başladığında durumu PROGRESS'e taşınır;
+> burada yalnızca kapsam tanımı kalır.
 >
-> Faz 7 (dokümantasyon, ADR, TS migrasyonu) zaten `docs/PROGRESS.md`'de
-> "kısmen" olarak izleniyor, bu yüzden burada tekrar tanımlanmadı. Bugün bu
-> belgede fiilen kalan tek planlanmış iş: **Faz 7'nin açık kalanları** (API
-> dokümantasyonu, i18n, TypeScript migrasyonunun tamamlanması, bileşen
-> bölme — kapsamı `docs/PROGRESS.md`'de izleniyor) ve **Faz 8'in iki açık
-> maddesi** — (a) `WorkspaceController`, `Workspaces/Index.jsx` ve
-> `/workspaces` rotası board döneminden kalma isimle duruyor, yeniden
-> adlandırılmadı; (b) `is_completed` hâlâ `AiInsightsController.php`,
-> `TalentMatrixController.php`, `DashboardStatsService.php` içinde iş
-> mantığı katmanında doğrudan sorgulanıyor, yalnızca geriye dönük uyumluluk
-> katmanına indirgenmedi (bkz. aşağıdaki Faz 8 durum kutusu ve
-> `docs/PROGRESS.md` Karar 11).
+> **Bu belgede bugün itibarıyla planlanmış, henüz başlanmamış hiçbir iş
+> kalmadı.** Aşağıdaki bölümler — Faz 6.5, 8, 9, 10 ve "Fazlar arası
+> sıralama önerisi" — tarihsel kayıt olarak duruyor: gerekçeleri ve
+> `dosya:satır` kanıtları hâlâ geçerli, çünkü "neden böyle yapıldı / neden
+> böyle karar verildi" sorusunun cevabı burada. Ama hiçbiri artık açık bir
+> görev tanımlamıyor; yürütme kaydı `docs/PROGRESS.md`'ye aittir.
 >
 > Aşağıdaki her iddia bu depodaki koda `dosya:satır` ile bağlıdır. Bir keşif
 > taramasından gelip **kodda doğrulanamayan** maddeler "Doğrulama notları"
 > bölümünde düzeltilmiş hâliyle listelendi.
 >
 > **DİKKAT — bu belgenin kapsamının büyük bölümü paralel çalışmalarla
-> uygulandı.** Faz 6.5'in tamamı (üç madde de), Faz 8'in beş maddesinden
-> dördü tam / biri kısmi, Faz 9'un beş maddesi tam ve Faz 10'un beş maddesi
-> tam çalışma ağacına indi. Bunlar aşağıda `✅ UYGULANDI` işaretiyle
-> **duruyor** (silinmediler, çünkü gerekçeleri ve `dosya:satır` kanıtları
-> hâlâ geçerli), ama artık planlanmış iş değiller: yürütme kaydı
+> uygulandı.** Faz 6.5'in tamamı (üç madde de), Faz 7'nin tamamı, Faz 8'in
+> beş maddesi (üçü doğrudan koda inerek, ikisinin kalan açığı karar ile
+> kapanarak), Faz 9'un beş maddesi ve Faz 10'un beş maddesi tam çalışma
+> ağacına indi. Bunlar aşağıda `✅ UYGULANDI` (uygulanan) veya
+> `✅ KARAR VERİLDİ` (reddedilerek kapanan) işaretiyle **duruyor**
+> (silinmediler, çünkü gerekçeleri ve `dosya:satır` kanıtları hâlâ
+> geçerli), ama artık planlanmış iş değiller: yürütme kaydı
 > `docs/PROGRESS.md`'ye aittir ve oraya o dosyanın sahibi tarafından
-> yazılmalıdır. Kalan işler `⬜` ile işaretli. Faz 10'un `start_date` yazma
-> yolu ve sprint sahiplik yetki kararı bu belge yazılırken hâlâ paralel bir
-> çalışmada yürütülüyordu; ikisi de o zamandan beri kapandı — sahiplik
-> kararı reddedilerek (ADR-0012, bkz. Faz 10 madde 4b ve "Değerlendirildi,
-> yapılmayacak" #9), `start_date` yazma yolu uygulanarak (bkz. Faz 10 madde
-> 4a ve `docs/PROGRESS.md` Karar 15).
+> yazılmalıdır. Faz 10'un `start_date` yazma yolu ve sprint sahiplik yetki
+> kararı bu belge ilk yazılırken hâlâ paralel bir çalışmada yürütülüyordu;
+> ikisi de o zamandan beri kapandı — sahiplik kararı reddedilerek
+> (ADR-0012, bkz. Faz 10 madde 4b ve "Değerlendirildi, yapılmayacak" #9),
+> `start_date` yazma yolu uygulanarak (bkz. Faz 10 madde 4a ve
+> `docs/PROGRESS.md` Karar 15). Aynı şekilde Faz 8'in son iki açık maddesi
+> de bu belge güncellenirken paralel bir çalışmada kapandı — ikisi de
+> reddedilerek (ADR-0013, ADR-0014).
 >
-> Son güncelleme: 2026-08-30 (Faz 6.5, 8, 9, 10 doğrulandı ve işaretlendi;
-> sprint sahiplik yetki kararı ADR-0012 ile kapandı, `start_date` yazma
-> yolu koda indi — Faz 10 artık tamamen kapandı)
-
+> Son güncelleme: 2026-08-31 (Faz 7 ve Faz 8 tamamen kapandı; Faz 8'in son
+> iki açık maddesi ADR-0013 ve ADR-0014 ile reddedilerek kapatıldı — bu
+> belgede artık başlanmamış planlı iş kalmadı)
 ---
 
 ## Faz 6.5 — Operasyonel güvenlik ağı (S) · tamamen UYGULANDI
@@ -149,13 +154,16 @@ güvenliğiyle ilgili — bu yüzden ürün fazlarının (8, 9, 10) önüne konu
 
 ---
 
-## Faz 8 — Kanban dürüstleştirme (M) · büyük ölçüde UYGULANDI
+## Faz 8 — Kanban dürüstleştirme (M) · tamamen kapandı
 
-> **Durum:** beş iş kaleminden dördü (1, 2, 3, 5) tam, biri (4 — ölü board
-> katmanının düşürülmesi) tabloların/modellerin kaldırılması bakımından tam
-> ama "Workspaces" sayfasının yeniden adlandırılması yapılmamış. Aşağıda
-> hepsi duruyor — gerekçeler ve `dosya:satır` kanıtları hâlâ geçerli — ama
-> yürütme kaydı `docs/PROGRESS.md`'ye aittir (bkz. Karar 11).
+> **Durum:** beş iş kaleminin tamamı kapandı. Üçü (2, 3, 5) doğrudan koda
+> indi. Kalan ikisinin (1, 4) asıl gövdesi de koda indi; geriye kalan açık
+> kuyruk ise **karar olarak** kapatıldı: madde 1'in `is_completed`'ı geriye
+> dönük uyumluluk katmanına indirgeme kuyruğu reddedildi, değişmez kural
+> yeni bir regresyon testiyle sabitlendi (ADR-0014); madde 4'ün
+> "Workspaces" sayfasını yeniden adlandırma kuyruğu reddedildi (ADR-0013).
+> Aşağıda hepsi duruyor — gerekçeler ve `dosya:satır` kanıtları hâlâ
+> geçerli — ama yürütme kaydı `docs/PROGRESS.md`'ye aittir (bkz. Karar 11).
 
 ### Amaç
 
@@ -217,6 +225,15 @@ rotalarda **hiç** geçmiyor.
    doğruluyor; kolon düşürülürse index migration'ı ve bu test birlikte
    güncellenmelidir.
 
+   ~~Kısmi kalan: `is_completed` iş mantığı katmanından çekilip yalnızca
+   geriye dönük uyumluluk katmanına indirgenecekti.~~ ✅ **KARAR VERİLDİ —
+   indirgenmeyecek** (ADR-0014, reddedildi). Yukarıdaki tablodaki dosyalar
+   olduğu gibi kalıyor; `is_completed` iş mantığı katmanında doğrudan
+   okunmaya devam ediyor. Karar altındaki değişmezlik (`status` ile
+   `is_completed` arasındaki senkron) yeni bir regresyon testiyle sabitlendi.
+   Gerekçe ve yeniden açılma koşulu
+   `docs/adr/0014-red-is-completed-okuma-yollarinin-degistirilmesi.md`.
+
 2. **KRİTİK ÖN KOŞUL — `done → in_progress` geçişi, yan etkiler telafi
    edilebilir olmadan AÇILAMAZ.** · `✅ UYGULANDI` (geçiş kapalı tutularak)
    **Durum:** yan etkiler telafi edilebilir hâle getirilmedi; onun yerine
@@ -258,7 +275,7 @@ rotalarda **hiç** geçmiyor.
    (`resources/js/Pages/Sprints/Index.jsx`, `is_completed` koşullu sınıflar).
 
 4. **Ölü board katmanı düşürülür.** · `✅ UYGULANDI` (tablolar/modeller) /
-   `⬜ KALAN İŞ VAR` (sayfa adı)
+   `✅ KARAR VERİLDİ` (sayfa adı — ADR-0013, reddedildi)
    **Durum:** `2026_08_26_140000_drop_dead_board_layer.php:36-44`
    `cards.list_id` FK'sini, ardından `board_user`, `lists`, `boards`,
    `workspaces` tablolarını düşürüyor. `app/Models/{Workspace,Board,BoardList}.php`
@@ -266,11 +283,11 @@ rotalarda **hiç** geçmiyor.
    `resolveBoardListId()` **yok** — kaldırılmış. `AppServiceProvider.php`'de
    `Workspace::observe(...)` **yok**; `DashboardStatsService.php:32`'deki
    yorum `search_workspaces` alanının kaldırıldığını doğruluyor.
-   **⬜ Kalan iş:** `WorkspaceController.php` (`app/Http/Controllers/Api/`),
+   ~~**Kalan iş:**~~ `WorkspaceController.php` (`app/Http/Controllers/Api/`),
    `resources/js/Pages/Workspaces/Index.jsx` sayfası ve `routes/web.php:57`'deki
    `/workspaces` rotası **hâlâ bu adla duruyor** — içerik zaten yalnızca
    sprint/kart agregasyonu döndürüyor ama isim yeniden adlandırılmadı/Dashboard'a
-   katılmadı. `SidebarHeaderLayout.jsx:77,198`'deki nav etiketi de "Workspaces".
+   katılmadı.
    Sonuç: `grep -r "BoardList\|Workspace" app/ resources/ routes/` **boş
    dönmüyor** (yalnızca isim eşleşmesi; board/list veri modeli tamamen gitti).
    `workspaces`, `boards`, `lists` (model adı
@@ -284,10 +301,22 @@ rotalarda **hiç** geçmiyor.
      hiç açılamıyor.
    - `DashboardStatsService.php:90` `search_workspaces` alanı ve
      `AppServiceProvider.php:183` `Workspace::observe(...)` kaydı kalkar.
-   - "Workspaces" sayfası (`resources/js/Pages/Workspaces/Index.jsx`,
+   - ~~"Workspaces" sayfası (`resources/js/Pages/Workspaces/Index.jsx`,
      `routes/web.php:38`) yeniden adlandırılır veya Dashboard'a katılır;
      içeriği zaten sprint istatistiği — `Api\WorkspaceController` sprint ve kart
-     agregasyonları döndürüyor, tek bir board satırı okumuyor.
+     agregasyonları döndürüyor, tek bir board satırı okumuyor.~~ ✅ **KARAR
+     VERİLDİ — yeniden adlandırılmayacak** (ADR-0013, reddedildi). Kozmetik
+     bir değişiklik: `/workspaces` canlı bir URL, Faz 7'nin i18n çalışması
+     ayrı bir `workspaces` namespace'i açtı
+     (`resources/js/i18n/locales/{en,tr}/workspaces.json`,
+     `resources/js/i18n/types/workspaces.d.ts`) ve sayfa bu paketten
+     `workspaces:sprints.columns.*` anahtarları okuyor
+     (`resources/js/Pages/Workspaces/Index.jsx:54,57,60`); iki feature test de isme ve rota
+     adına bağlı (`tests/Feature/MetricHonestyTest.php`,
+     `tests/Feature/QueryEfficiencyTest.php`). Rota başka bir gerekçeyle
+     (URL yeniden yapılandırması, versiyonlu rota şeması) zaten değişirse
+     yeniden adlandırma o değişikliğe biner. Gerekçe ve yeniden açılma
+     koşulu `docs/adr/0013-red-workspaces-yeniden-adlandirma.md`.
 
 5. **Kazanç.** · `✅ UYGULANDI` — `completed_at` artık şemada var ve
    `CardStatusTransitionTest.php:122-144`'te `completed_at - created_at`
@@ -303,19 +332,22 @@ rotalarda **hiç** geçmiyor.
 
 - ~~`cards.status` ve `cards.completed_at` migration'ı çalışır; mevcut satırlar
   `is_completed`'dan doğru şekilde geriye doldurulur (`true → done`).~~ ✅
-- **⬜ Kısmen:** `is_completed` referansı yalnızca geriye dönük uyumluluk
-  katmanında kalır; yukarıdaki tablodaki dosyaların tamamı taranmış olur. —
+- ~~`is_completed` referansı yalnızca geriye dönük uyumluluk katmanında
+  kalır; yukarıdaki tablodaki dosyaların tamamı taranmış olur.~~ ✅ **Karar
+  verildi: kalmayacak** (ADR-0014, reddedildi).
   `AiInsightsController.php:93,144,242`, `TalentMatrixController.php:49`,
   `DashboardStatsService.php:79,86,117,190` hâlâ `is_completed`'ı doğrudan
-  okuyor.
+  okuyor ve bu kalıcı — değişmezlik yeni bir regresyon testiyle sabitlendi.
 - ~~Sprint ekranında bir görev tıklamayla `todo → in_progress → done` yürür ve
   `done → in_progress` **kapalıdır** (madde 2 karşılanana kadar 403 /
   disabled).~~ ✅ (`CardStatusTransitionTest.php:218-250`)
-- **⬜ Kısmen:** `workspaces`, `boards`, `lists`, `board_user` tabloları
-  migration ile düşürülür (✅, `2026_08_26_140000_drop_dead_board_layer.php`);
-  `grep -r "BoardList\|Workspace" app/ resources/ routes/` **boş dönmüyor** —
-  `WorkspaceController.php`, `Workspaces/Index.jsx` ve `/workspaces` rotası
-  isim olarak duruyor (veri modeli tamamen kalktı, bkz. madde 4).
+- ~~`workspaces`, `boards`, `lists`, `board_user` tabloları migration ile
+  düşürülür; `grep -r "BoardList\|Workspace" app/ resources/ routes/` boş
+  döner.~~ ✅ **Tablolar düşürüldü, isim karar verilerek kaldı**
+  (`2026_08_26_140000_drop_dead_board_layer.php`; isim — ADR-0013,
+  reddedildi). `WorkspaceController.php`, `Workspaces/Index.jsx` ve
+  `/workspaces` rotası bilerek bu adla kalıyor (veri modeli tamamen gitti,
+  bkz. madde 4).
 - ~~Bir kart için `completed_at - created_at` sorgulanabilir ve bunu
   doğrulayan bir test vardır.~~ ✅ (`CardStatusTransitionTest.php:122-144`)
 - `php artisan test` yeşil kalır; `DatabaseIntegrityTest`'in index beklentileri
@@ -610,16 +642,15 @@ iddiasının dürüst değerlendirmesi") o işin kaydıdır.
 
 ## Fazlar arası sıralama önerisi
 
-> **Güncelleme (2026-08-30):** bu bölümdeki sıralama, aşağıdaki gerekçeler
+> **Güncelleme (2026-08-31):** bu bölümdeki sıralama, aşağıdaki gerekçeler
 > hâlâ geçerli olduğu için **tarihsel kayıt olarak** duruyor, ama fiilen
-> geride kaldı: 6.5 tamamen, 9 tamamen, 10 tamamen ve 8 büyük ölçüde
-> tamamlandı (bkz. yukarıdaki durum kutuları). Gerçekte kalan iş yalnızca
-> **Faz 8'in iki küçük açığıdır** (Workspaces sayfasının yeniden
-> adlandırılması, `is_completed`'ın compat katmanına indirgenmesi) — Faz 10
-> tamamen kapandı (`start_date` yazma yolu uygulandı; sprint sahiplik yetki
-> kararı ADR-0012 ile "yapılmayarak" kapandı, bkz. "Değerlendirildi,
-> yapılmayacak" #9). Bunların hiçbiri bir sıralama gerektirmiyor; bağımsız ve
-> küçükler.
+> geride kaldı: 6.5, 7, 8, 9 ve 10 artık tamamen kapandı (bkz. yukarıdaki
+> durum kutuları). Faz 8'in son iki küçük açığı da karar olarak kapandı —
+> Workspaces sayfasının yeniden adlandırılması reddedildi (ADR-0013),
+> `is_completed`'ın compat katmanına indirgenmesi reddedildi (ADR-0014) —
+> tıpkı Faz 10'un sprint sahiplik yetki kararının ADR-0012 ile
+> "yapılmayarak" kapanması gibi (bkz. "Değerlendirildi, yapılmayacak" #9).
+> Bu belgede artık başlanmamış planlı iş kalmadı.
 
 **6.5 (kalan) → 8 → 9 → 10 (kalan)** *(özgün öneri, aşağıda korunuyor)*
 

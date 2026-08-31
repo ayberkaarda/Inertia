@@ -35,6 +35,8 @@ eskisinin durumu güncellenir — böylece kararın geçmişi de okunabilir kal�
 | [0010](0010-red-cok-kiracililik.md) | Çok-kiracılılık / workspace scoping | reddedildi |
 | [0011](0011-red-embedding-tabanli-eslestirme.md) | Embedding tabanlı eşleştirme | reddedildi |
 | [0012](0012-red-sahiplik-tabanli-sprint-yetkisi.md) | Sahiplik tabanlı sprint yetkisi (`sprints.user_id` salt köken kaydı) | reddedildi |
+| [0013](0013-red-workspaces-yeniden-adlandirma.md) | Workspaces yeniden adlandırılması | reddedildi |
+| [0014](0014-red-is-completed-okuma-yollarinin-degistirilmesi.md) | `is_completed` okuma yollarının `status`'a çevrilmesi | reddedildi |
 
 ## Kaynaklar
 
